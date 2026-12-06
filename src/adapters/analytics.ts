@@ -20,6 +20,9 @@ export type AnalyticsEventName =
   | 'script_import'
   | 'animatic_play'
   | 'github_star_click'
+  | 'share_link_created'
+  | 'share_link_imported'
+  | 'template_loaded'
 
 export type AnalyticsProps = Record<string, string | number | boolean>
 
