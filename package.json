@@ -4,13 +4,24 @@
   "private": false,
   "license": "MIT",
   "description": "Open-source, local-first storyboard & webtoon canvas in your browser (AUF v2 compatible).",
+  "homepage": "https://nickmoong.github.io/frameiea/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NickMoong/frameiea.git"
+  },
+  "bugs": {
+    "url": "https://github.com/NickMoong/frameiea/issues"
+  },
+  "author": "Frameiea Contributors",
   "keywords": [
     "storyboard",
     "webtoon",
-    "conti",
+    "animatic",
+    "comic",
     "canvas",
     "local-first",
     "react",
+    "typescript",
     "auf"
   ],
   "engines": {

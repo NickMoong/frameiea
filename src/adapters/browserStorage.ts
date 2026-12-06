@@ -161,7 +161,7 @@ export async function loadInitialWorkspace(): Promise<{
     }
   }
 
-  // 기존 단일 문서 스토리지(v1) 마이그레이션
+  // Migrate legacy single-document storage (v1).
   const legacy = await loadBrowserDocument()
   if (legacy) {
     try {

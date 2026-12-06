@@ -121,22 +121,15 @@ export function FloatingToolbar() {
     updateSketch,
     showToast,
   } = useFrameieaStore()
-  const { t, lang } = useT()
-  const isKo = lang === 'ko'
+  const { t } = useT()
 
   const toolHint =
     tool === 'stamp'
-      ? isKo
-        ? '스탬프를 눌러 컷에 구도를 추가하거나 Esc로 선택 복귀'
-        : 'Pick a stamp or click a cut to frame · Esc to exit'
+      ? t('toolbar.hint.stamp')
       : tool === 'sketch'
-        ? isKo
-          ? '컷 프레임 위에서 자유롭게 스케치 · Esc로 선택 복귀'
-          : 'Draw directly on any cut frame · Esc to exit'
+        ? t('toolbar.hint.sketch')
         : tool === 'bubble'
-          ? isKo
-            ? '컷 위를 클릭해 말풍선 배치 · Esc로 선택 복귀'
-            : 'Click any cut frame to place overlay · Esc to exit'
+          ? t('toolbar.hint.bubble')
           : null
 
   const targetCut =

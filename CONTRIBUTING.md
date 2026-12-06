@@ -1,32 +1,82 @@
 # Contributing to Frameiea
 
-Frameiea에 기여해 주셔서 감사합니다! 버그 리포트, 기능 제안, 문서 개선, 코드 PR 모두 환영합니다.
+Thank you for your interest in contributing to Frameiea! Bug reports, feature ideas, documentation improvements, and pull requests are all welcome.
 
-## Development Setup
+---
 
-Node.js 18 이상이 필요합니다.
+## Prerequisites
+
+- **Node.js**: `>= 20` recommended (`20 LTS` or `22 LTS`; minimum supported engine is `>= 18.0.0`)
+- **npm**: bundled with Node.js
+- **Git**
+
+---
+
+## Local Setup
 
 ```bash
-git clone https://github.com/<your-org>/frameiea.git
+git clone https://github.com/NickMoong/frameiea.git
 cd frameiea
 npm install
 npm run dev
 ```
 
-## Before Submitting a PR
+Vite will start a local development server (default `http://localhost:5173`).
 
-1. **타입체크 및 빌드 확인**
-   ```bash
-   npm run typecheck
-   npm run build
-   ```
-2. **AUF v2 스키마 호환성 유지**
-   - `src/types/storyboard.ts`와 `src/core/schema.ts`의 `.auf.json` 포맷 하위 호환성을 깨뜨리지 않도록 주의해주세요.
-   - 캔버스 UI 전용 상태(예: 노드 위치, 툴바 설정)는 `useFrameieaStore` 또는 `localStorage`에 분리하는 것을 권장합니다.
-3. **작고 명확한 PR**
-   - 한 번에 하나의 기능이나 버그 수정에 집중해 주세요.
-   - UI 변경이 포함된 경우 스크린샷이나 간단한 동작 설명을 함께 적어주시면 리뷰에 큰 도움이 됩니다.
+---
+
+## Verification Scripts
+
+Before opening a pull request, run the verification suite locally:
+
+```bash
+npm run typecheck   # Strict TypeScript check (tsc --noEmit)
+npm test            # Vitest unit test suite
+npm run build       # TypeScript build + Vite production bundle (dist/)
+npm run test:e2e    # Playwright E2E suite (runs against vite preview on port 4173)
+```
+
+> **Note:** `npm run test:e2e` serves the built `dist/` bundle via `vite preview`. Always run `npm run build` before `npm run test:e2e`. If running Playwright for the first time, install Chromium with `npx playwright install chromium`.
+
+---
+
+## Architecture Overview
+
+Frameiea separates pure story logic from browser I/O and UI rendering:
+
+- **`src/core/`** — Pure, framework-agnostic domain logic with zero React or DOM dependencies:
+  - `schema.ts`: AUF v2 Zod schemas, validation (`parseStoryboardDocument`), and cut/document factories.
+  - `ops.ts`: Immutable document operations (add/split/merge/reorder cuts, overlays, candidates, anchors).
+  - `formats.ts`: Multi-format projections (`webtoon`, `film`, `shorts`, `sns`, `animation`), `.srt` generation, and live format audit diagnostics.
+  - `storyArc.ts`, `scriptImport.ts`, `cellRefs.ts`, `sketchSvg.ts`, `stamps.ts`, `presets.ts`, `handoff.ts`, `dialogue.ts`.
+- **`src/adapters/`** — Browser storage and export boundaries:
+  - `browserStorage.ts`: IndexedDB persistence via `idb-keyval`, project list indexing, and quota error handling.
+  - `browserExport.ts`: Client-side file downloads (`.auf.json`, PNG/Webtoon sliced ZIP via `jszip`, print PDF, `.srt`, CSV, Markdown, AI continuity packs).
+- **`src/store/`** — Zustand workspace state (`useFrameieaStore.ts`) managing the active document, 40-step undo/redo history, active view/tool, and debounced saves.
+- **`src/components/`** — Studio UI components (`TopBar`, `StoryRail`, `CanvasMode`, `BoardMode`, `ScrollMode`, `CutStageModal`, `CutInspector`, `AnimaticModal`, `ExportModal`, `ScriptImportModal`, `CommandPaletteModal`, `ShortcutsModal`, `ErrorBoundary`, etc.).
+- **`src/i18n/`** — English-first localization (`index.ts`, `useT.ts`) with `EN_MESSAGES`, `KO_MESSAGES`, `getInitialLang()`, and `saveLang()`.
+
+---
+
+## Key Contribution Rules
+
+### 1. AUF v2 Compatibility
+- Never introduce breaking changes to the `.auf.json` (`formatVersion: 2`) schema in `src/types/storyboard.ts` and `src/core/schema.ts`.
+- Keep `.passthrough()` intact on all AUF v2 Zod object schemas so unknown metadata from external tools (such as Aether AI) round-trips losslessly. See [docs/AUF_V2_SPEC.md](docs/AUF_V2_SPEC.md) for the full specification.
+- Store ephemeral UI-only state (viewport pan/zoom, toolbar tool selection, modal visibility, theme/language) in `useFrameieaStore` or `localStorage`, not inside the persisted AUF v2 document.
+
+### 2. English-First i18n Parity
+- Frameiea uses **English (`en`) as the canonical default language** (`getInitialLang()` defaults to `'en'`), with full **Korean (`ko`) parity**.
+- Never hardcode user-facing strings directly in JSX components. Add every new UI key to **both** `EN_MESSAGES` and `KO_MESSAGES` in `src/i18n/index.ts`.
+- Keep code comments and JSDoc in clear English.
+
+### 3. Focused Pull Requests
+- Keep each PR scoped to a single feature, fix, or doc improvement.
+- Add unit tests under `tests/unit/` for `src/core/` or store changes, and update E2E tests under `tests/e2e/` when changing core flows.
+- Include screenshots or a short recording when modifying UI layouts or interactions.
+
+---
 
 ## Code of Conduct
 
-모든 참여자는 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)를 준수해 주세요.
+All contributors are expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

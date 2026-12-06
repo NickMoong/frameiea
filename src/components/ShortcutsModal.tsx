@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Keyboard, X } from 'lucide-react'
+import { ExternalLink, Keyboard, X } from 'lucide-react'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 
@@ -100,9 +100,41 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           ))}
         </div>
 
-        <p className="mt-5 border-t border-zinc-100 pt-3 text-center text-[11px] text-zinc-400 dark:border-zinc-800">
-          {t('shortcuts.tagline')}
-        </p>
+        <div className="mt-5 border-t border-zinc-100 pt-3 text-center dark:border-zinc-800">
+          <p className="text-[11px] text-zinc-400">{t('shortcuts.tagline')}</p>
+          <div className="mt-2.5 flex flex-col items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-[11px] text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400 sm:flex-row">
+            <span>{t('shortcuts.ossNote')}</span>
+            <div className="flex flex-wrap items-center justify-center gap-3 font-medium">
+              <a
+                href="https://github.com/NickMoong/frameiea"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-indigo-600 hover:underline dark:text-indigo-400"
+              >
+                {t('shortcuts.githubRepo')}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://github.com/NickMoong/frameiea/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-900 hover:underline dark:text-zinc-300 dark:hover:text-white"
+              >
+                {t('shortcuts.reportIssue')}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://github.com/NickMoong/frameiea/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-zinc-600 hover:text-zinc-900 hover:underline dark:text-zinc-300 dark:hover:text-white"
+              >
+                {t('shortcuts.mitLicense')}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )

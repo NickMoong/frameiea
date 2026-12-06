@@ -15,8 +15,8 @@ const SPEAKER_QUOTE_REGEX = /^[^:："\n]{1,20}\s*[:：]\s*["“「](.+?)["”」
 const WRAPPED_QUOTE_REGEX = /^["“「](.+?)["”」]$/
 
 /**
- * 원고/대본 텍스트를 빈 줄 또는 `---` 구분자 기준으로 컷 배열로 변환한다.
- * AI API 키 없이 100% 브라우저 로컬에서 즉시 동작한다.
+ * Convert raw script or story text into an array of cuts split on blank lines or `---` dividers.
+ * Runs 100% locally in the browser without requiring any AI API key.
  */
 export function parseScriptToCuts(
   rawText: string,

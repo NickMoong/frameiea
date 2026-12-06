@@ -1,8 +1,8 @@
 ﻿/**
- * storyboardOps — AUF Storyboard v2 불변 문서 연산 (Pure State Transitions)
+ * storyboardOps — AUF Storyboard v2 immutable document operations (pure state transitions).
  *
- * UI/스토어와 분리해 모든 컷·버전·오버레이·참조 변경과 고아 이미지 URL 계산을
- * 단일 순수 모듈로 테스트 가능하게 유지한다.
+ * Kept decoupled from UI and store layers so all cut, visual take, overlay, reference,
+ * and orphaned image URL calculations remain testable in a single pure module.
  */
 import { addCellRef, removeCellRef, type CellRef } from '@/core/cellRefs'
 import { getFormatMeta } from '@/core/formats'
@@ -193,7 +193,7 @@ export function opDuplicateCut(doc: StoryboardDocument, cutId: string): Storyboa
       }
     : undefined
 
-  // 복제된 컷은 독립 컷이므로 v1 이관 추적(sourceNodeId/sourceCellId)은 비운다.
+  // A duplicated cut is independent, so clear v1 migration tracking IDs (sourceNodeId/sourceCellId).
   const { sourceNodeId: _sn, sourceCellId: _sc, ...restOrig } = orig
   const copy: StoryboardCut = {
     ...restOrig,

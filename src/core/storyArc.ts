@@ -7,36 +7,36 @@ export const ACT_META: Record<
   StoryboardAct,
   {
     label: string
-    enLabel: string
+    labelKo: string
     barClass: string
     badgeClass: string
     borderClass: string
   }
 > = {
   intro: {
-    label: '도입',
-    enLabel: 'Intro',
+    label: 'Intro',
+    labelKo: '도입',
     barClass: 'bg-emerald-500 hover:bg-emerald-400',
     badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
     borderClass: 'border-emerald-500/40',
   },
   event: {
-    label: '전개',
-    enLabel: 'Event',
+    label: 'Event',
+    labelKo: '전개',
     barClass: 'bg-sky-500 hover:bg-sky-400',
     badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
     borderClass: 'border-sky-500/40',
   },
   tension: {
-    label: '위기',
-    enLabel: 'Tension',
+    label: 'Tension',
+    labelKo: '위기',
     barClass: 'bg-amber-500 hover:bg-amber-400',
     badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
     borderClass: 'border-amber-500/40',
   },
   climax: {
-    label: '절정',
-    enLabel: 'Climax',
+    label: 'Climax',
+    labelKo: '절정',
     barClass: 'bg-rose-500 hover:bg-rose-400',
     badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
     borderClass: 'border-rose-500/40',
@@ -44,7 +44,7 @@ export const ACT_META: Record<
 }
 
 export function getActLabel(act: StoryboardAct, lang: Lang): string {
-  return lang === 'ko' ? ACT_META[act].label : ACT_META[act].enLabel
+  return lang === 'ko' ? ACT_META[act].labelKo : ACT_META[act].label
 }
 
 export interface StoryArcStats {

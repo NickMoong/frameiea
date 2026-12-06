@@ -1,7 +1,7 @@
 ﻿/**
- * AUF Storyboard v2 — 모델 독립적 스토리보드 OS 데이터 타입 정본 (SSOT)
+ * AUF Storyboard v2 — Model-agnostic storyboard OS canonical data types (SSOT).
  *
- * 상세 설계: `docs/03_Technical_Arch/design-docs/storyboard_os_architecture.md`
+ * Design spec: `docs/03_Technical_Arch/design-docs/storyboard_os_architecture.md`
  */
 import type { CellRef } from '@/core/cellRefs'
 
@@ -28,7 +28,7 @@ export type SketchPoint = [number, number] | [number, number, number]
 export interface SketchStroke {
   id: string
   points: SketchPoint[]
-  /** 레거시 SVG path 문자열 호환(예: AnimationPictureCell 마이그레이션) */
+  /** Legacy SVG path string compatibility (e.g. AnimationPictureCell migration). */
   path?: string
   color: string
   width: number
@@ -97,7 +97,7 @@ export interface StoryboardCutVisuals {
 export interface StoryboardCut {
   id: string
   order: number
-  /** v1 캔버스 비파괴 이관 시 중복 이관 방지용 원본 추적 ID */
+  /** Source tracking ID to prevent duplicate migration during non-destructive v1 canvas import. */
   sourceNodeId?: string
   sourceCellId?: string
   narrative: StoryboardCutNarrative

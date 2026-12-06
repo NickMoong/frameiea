@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/NickMoong/frameiea/security/advisories/new
+    about: Please report security vulnerabilities privately instead of opening a public issue.
+  - name: Philosophy & AUF v2 Spec
+    url: https://github.com/NickMoong/frameiea/blob/main/docs/AUF_V2_SPEC.md
+    about: Review the AUF v2 (.auf.json) format specification and design philosophy.

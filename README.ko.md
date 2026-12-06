@@ -16,7 +16,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-[3단계 사용법](#-3단계-사용법) · [추천 사용자](#-이런-분께-추천합니다) · [3가지 작업 뷰](#-내-스토리를-보는-3가지-화면) · [5가지 제작 포맷](#-하나의-스토리--5가지-제작-포맷) · [개발자 안내](#-개발자-안내) · **[English](README.md)**
+[3단계 사용법](#-3단계-사용법) · [추천 사용자](#-이런-분께-추천합니다) · [3가지 작업 뷰](#-내-스토리를-보는-3가지-화면) · [5가지 제작 포맷](#-하나의-스토리--5가지-제작-포맷) · [개발자 안내](#-개발자-안내) · [오픈소스 및 문서](#-오픈소스-및-문서) · **[English](README.md)**
 
 <br />
 
@@ -165,7 +165,16 @@ npm run test:e2e    # Playwright E2E 테스트
 
 ---
 
-## 🤝 기여 및 라이선스
+## 📚 오픈소스 및 문서
 
-버그 제보, 기능 제안, PR 모두 환영합니다! [CONTRIBUTING.md](CONTRIBUTING.md) 및 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)를 참고해주세요.  
-[MIT License](LICENSE)로 배포됩니다.
+버그 제보, 기능 제안, PR 모두 환영합니다! Frameiea는 [MIT License](LICENSE)로 배포됩니다.
+
+| 문서 | 설명 |
+| :--- | :--- |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | **"Story First, Drawing Optional."** 디자인 철학 및 기능 기준 |
+| [docs/AUF_V2_SPEC.md](docs/AUF_V2_SPEC.md) | 오픈 표준 **AUF v2 (`.auf.json`)** 스키마 명세 및 호환성 규칙 |
+| [docs/CUSTOM_DOMAIN.md](docs/CUSTOM_DOMAIN.md) | GitHub Pages 커스텀 도메인 및 HTTPS 연결 가이드 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 로컬 개발 환경, 아키텍처 개요, AUF v2 및 한/영 i18n 기여 규칙 |
+| [CHANGELOG.md](CHANGELOG.md) | 버전별 변경 이력 |
+| [SECURITY.md](SECURITY.md) | 100% 로컬 저장 프라이버시 구조 및 보안 취약점 비공개 제보 안내 |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | 커뮤니티 행동 강령 |

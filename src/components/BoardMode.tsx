@@ -230,7 +230,7 @@ function SortableCutCard({
                 setInspectorOpen(true)
               }}
               className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              title={lang === 'ko' ? '상세 설정' : 'Details'}
+              title={t('board.details')}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
             </button>

@@ -1,5 +1,5 @@
 ﻿/**
- * storyboardSchema — AUF Storyboard v2 Zod 스키마 · 생성기 · 파서 (SSOT)
+ * storyboardSchema — AUF Storyboard v2 Zod schema, factory helpers, and parser (SSOT).
  */
 import { z } from 'zod'
 import type { CellRef } from '@/core/cellRefs'
@@ -235,7 +235,7 @@ export function createEmptyStoryboard(
   }
 }
 
-/** 컷 순서(order)를 0부터 다시 매기고, 사라진 activeCandidateId를 안전하게 복구한다. */
+/** Re-index cut order starting from 0 and safely recover any missing activeCandidateId. */
 export function reindexCuts(cuts: StoryboardCut[]): StoryboardCut[] {
   return cuts.map((cut, index) => {
     const candidates = cut.visuals.candidates
@@ -274,8 +274,8 @@ export type StoryboardParseResult =
   | { ok: false; reason: string }
 
 /**
- * 저장된 스토리보드 JSON을 엄격하게 검증한다.
- * 깨졌거나 스키마가 어긋나면 빈 문서로 뭉개지 않고 `{ ok: false, reason }`을 반환한다(SB-INV-1).
+ * Strictly validate serialized storyboard JSON.
+ * Returns `{ ok: false, reason }` instead of silently falling back to an empty document on corruption or schema mismatch (SB-INV-1).
  */
 export function parseStoryboardDocument(raw: string): StoryboardParseResult {
   let parsed: unknown

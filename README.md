@@ -16,7 +16,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-[How It Works](#-how-it-works-3-simple-steps) · [Who It's For](#-who-is-frameiea-for) · [3 Workspace Views](#-3-ways-to-view-your-story) · [5 Production Formats](#-one-story--5-production-formats) · [For Developers](#-for-developers) · **[한국어](README.ko.md)**
+[How It Works](#-how-it-works-3-simple-steps) · [Who It's For](#-who-is-frameiea-for) · [3 Workspace Views](#-3-ways-to-view-your-story) · [5 Production Formats](#-one-story--5-production-formats) · [For Developers](#-for-developers) · [Open Source & Docs](#-open-source--docs) · **[한국어](README.ko.md)**
 
 <br />
 
@@ -165,7 +165,16 @@ Static builds (`dist/`) auto-deploy to **GitHub Pages** via `.github/workflows/d
 
 ---
 
-## 🤝 Contributing & License
+## 📚 Open Source & Docs
 
-Bug reports, feature ideas, and pull requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).  
-Released under the [MIT License](LICENSE).
+Bug reports, feature ideas, and pull requests are welcome! Frameiea is released under the [MIT License](LICENSE).
+
+| Document | Purpose |
+| :--- | :--- |
+| [PHILOSOPHY.md](PHILOSOPHY.md) | **"Story First, Drawing Optional."** Design principles and feature filter |
+| [docs/AUF_V2_SPEC.md](docs/AUF_V2_SPEC.md) | Open **AUF v2 (`.auf.json`)** data schema, types, and passthrough guarantees |
+| [docs/CUSTOM_DOMAIN.md](docs/CUSTOM_DOMAIN.md) | Connecting a custom domain and HTTPS to GitHub Pages |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup, architecture overview, AUF v2 & EN/KO i18n rules |
+| [CHANGELOG.md](CHANGELOG.md) | Release history and notable updates |
+| [SECURITY.md](SECURITY.md) | 100% local-first privacy architecture & private vulnerability reporting |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards and Contributor Covenant |

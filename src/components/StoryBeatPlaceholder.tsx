@@ -82,7 +82,7 @@ export function StoryBeatPlaceholder({
         <div className="my-auto flex flex-col items-center justify-center px-2 text-center">
           {!dimmed && cut.visuals.overlays.length === 0 && (
             <span className="text-[11px] text-zinc-400/80 dark:text-zinc-500">
-              {lang === 'ko' ? '스케치 · 스탬프 · 이미지 드롭' : 'Sketch · Stamp · Drop image'}
+              {t('placeholder.minimalHint')}
             </span>
           )}
         </div>

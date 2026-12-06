@@ -1,0 +1,67 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Frameiea.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue! Frameiea runs 100% locally in your browser—please avoid pasting confidential scripts unless necessary.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Describe what went wrong and what you expected to happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: view_mode
+    attributes:
+      label: Workspace View / Area
+      options:
+        - Board Mode
+        - Canvas Mode
+        - Scroll Mode (Webtoon)
+        - Cut Focus Stage
+        - Animatic Player
+        - Script Import
+        - Export / .auf.json Import
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Active Production Format
+      options:
+        - Webtoon (3:4)
+        - Film / Video (16:9)
+        - Shorts / Reels (9:16)
+        - SNS Carousel (1:1)
+        - Animation (4:3)
+        - N/A
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: How can maintainers reproduce this behavior?
+      value: |
+        1. Go to '...'
+        2. Click or trigger '...'
+        3. Observe error '...'
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & OS
+      placeholder: e.g. Chrome 131 on Windows 11, Safari 18 on macOS
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console Errors or Screenshots
+      description: Optional browser console logs, ErrorBoundary details, or screenshots.
+      render: text

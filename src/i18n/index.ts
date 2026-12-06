@@ -139,6 +139,9 @@ export const EN_MESSAGES = {
   'toolbar.toolLockOn': 'Lock tool (place multiple overlays)',
   'toolbar.lockShort': 'Lock',
   'toolbar.shotQuickLabel': 'Shot',
+  'toolbar.hint.stamp': 'Pick a stamp or click a cut to frame · Esc to exit',
+  'toolbar.hint.sketch': 'Draw directly on any cut frame · Esc to exit',
+  'toolbar.hint.bubble': 'Click any cut frame to place overlay · Esc to exit',
 
   // Launchpad (Zero-Ceremony Empty State)
   'launchpad.title': 'Story First, Drawing Optional.',
@@ -168,6 +171,7 @@ export const EN_MESSAGES = {
   'board.imageAdded': 'Added image to cut.',
   'board.empty': 'No cuts yet. Add your first storyboard cut.',
   'board.addFirstCut': 'Add First Cut',
+  'board.details': 'Details',
 
   // CanvasMode
   'canvas.nodeTitle': 'Click: select · Drag: move freely · Double-click: open Cut Focus Stage',
@@ -316,6 +320,7 @@ export const EN_MESSAGES = {
   'arc.cycleActHint': 'Click to select · Alt/Right-click to cycle Act',
   'arc.diagnostics': '{count} audit note(s)',
   'placeholder.tagline': 'Story First, Drawing Optional — focus on your narrative.',
+  'placeholder.minimalHint': 'Sketch · Stamp · Drop image',
 
   // AnimaticModal
   'animatic.badge': 'ANIMATIC',
@@ -461,13 +466,17 @@ export const EN_MESSAGES = {
   'shortcuts.del': 'Delete Selected Overlay',
   'shortcuts.esc': 'Close Modal / Drawer / Clear Selection',
   'shortcuts.tagline': 'Story First, Drawing Optional — your story comes first.',
+  'shortcuts.ossNote': 'Open Source (MIT) · 100% local-first in your browser · zero telemetry',
+  'shortcuts.githubRepo': 'GitHub Repo',
+  'shortcuts.reportIssue': 'Report Issue',
+  'shortcuts.mitLicense': 'MIT License',
 
   // Store & Storage Errors
   'store.projectLoadError': 'Failed to load project.',
   'storage.invalidFileType': 'Only image files (PNG, JPG, WebP, GIF, SVG) can be attached.',
   'storage.fileTooLarge': 'Image exceeds the 12MB local-storage limit.',
   'storage.fileReadError': 'Failed to read the selected image file.',
-  'storage.quotaExceeded': 'Browser storage quota is full — export .auf.json backup or remove unused takes.',
+  'storage.quotaExceeded': 'Browser storage quota is full — export an .auf.json backup or remove unused takes.',
   'clipboard.copyFailed': 'Clipboard copy failed. Please copy manually or download the file.',
 } as const
 
@@ -588,6 +597,9 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'toolbar.toolLockOn': '도구 잠금 (연속 배치)',
   'toolbar.lockShort': '잠금',
   'toolbar.shotQuickLabel': '샷',
+  'toolbar.hint.stamp': '스탬프를 눌러 컷에 구도를 추가하거나 Esc로 선택 복귀',
+  'toolbar.hint.sketch': '컷 프레임 위에서 자유롭게 스케치 · Esc로 선택 복귀',
+  'toolbar.hint.bubble': '컷 위를 클릭해 말풍선 배치 · Esc로 선택 복귀',
 
   // Launchpad
   'launchpad.title': '그림이 아닌, 창작자의 스토리가 중요하다.',
@@ -617,6 +629,7 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'board.imageAdded': '이미지를 컷에 추가했습니다.',
   'board.empty': '아직 컷이 없습니다. 첫 번째 콘티 컷을 추가해보세요.',
   'board.addFirstCut': '첫 번째 컷 추가하기',
+  'board.details': '상세 설정',
 
   // CanvasMode
   'canvas.nodeTitle': '클릭: 선택 · 드래그: 자유 배치 · 더블클릭: 컷 포커스 스테이지',
@@ -765,6 +778,7 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'arc.cycleActHint': '클릭: 선택 · Alt/우클릭: 막(Act) 전환',
   'arc.diagnostics': '진단 {count}건',
   'placeholder.tagline': '글만 써도 스토리가 됩니다 · 그림은 선택입니다',
+  'placeholder.minimalHint': '스케치 · 스탬프 · 이미지 드롭',
 
   // AnimaticModal
   'animatic.badge': '애니매틱',
@@ -910,6 +924,10 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'shortcuts.del': '선택된 오버레이 삭제',
   'shortcuts.esc': '모달·드로어 닫기 / 선택 해제',
   'shortcuts.tagline': 'Story First, Drawing Optional — 그림이 아닌, 창작자의 스토리가 중요합니다.',
+  'shortcuts.ossNote': '오픈소스 (MIT) · 브라우저 100% 로컬 저장 · 텔레메트리 없음',
+  'shortcuts.githubRepo': 'GitHub 저장소',
+  'shortcuts.reportIssue': '이슈 제보',
+  'shortcuts.mitLicense': 'MIT 라이선스',
 
   // Store & Storage Errors
   'store.projectLoadError': '프로젝트를 불러오지 못했습니다.',

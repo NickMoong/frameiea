@@ -1,8 +1,8 @@
 ﻿/**
- * sketchSvg — perfect-freehand 기반 컷 러프 스케치 SVG 패스 헬퍼
+ * sketchSvg — perfect-freehand SVG path helpers for cut rough sketches.
  *
- * CutSketchPad(인터랙티브), CutVisualFrame(렌더링), storyboardExport(PDF/Webtoon 출력)가
- * 단일 경로 공식을 공유한다.
+ * Shared single path formula across CutSketchPad (interactive), CutVisualFrame (rendering),
+ * and storyboardExport (PDF/Webtoon output).
  */
 import { getStroke } from 'perfect-freehand'
 import type { SketchStroke, StoryboardAspectRatio } from '@/types/storyboard'
@@ -11,7 +11,7 @@ export const SKETCH_VIEWBOX_W = 400
 export const SKETCH_VIEWBOX_H = 225
 export const DEFAULT_SKETCH_VIEWBOX = `0 0 ${SKETCH_VIEWBOX_W} ${SKETCH_VIEWBOX_H}`
 
-/** 컷 비율에 맞춘 기본 러프 스케치 viewBox (그리기 패드 ↔ 컷 프레임 비율 일치) */
+/** Default rough-sketch viewBox matching the cut aspect ratio (keeps drawing pad and cut frame aligned). */
 export function getDefaultSketchViewBox(aspectRatio?: StoryboardAspectRatio): string {
   switch (aspectRatio) {
     case '16:9': return '0 0 400 225'
@@ -27,7 +27,7 @@ function average(a: number, b: number): number {
   return (a + b) / 2
 }
 
-/** perfect-freehand 외곽 점 배열 → 매끄러운 닫힌 SVG path 문자열 */
+/** Convert perfect-freehand outline points into a smooth closed SVG path string. */
 export function getSvgPathFromStroke(points: number[][], closed = true): string {
   const len = points.length
   if (len < 2) return ''
@@ -54,7 +54,7 @@ export interface RenderedSketchStroke {
   isFilledPolygon: boolean
 }
 
-/** SketchStroke → SVG 렌더링용 정규화 객체 (신규 포인트 스트로크 + 레거시 SVG path 호환) */
+/** Normalize a SketchStroke into an SVG-renderable descriptor (supports point strokes and legacy SVG paths). */
 export function renderSketchStroke(stroke: SketchStroke): RenderedSketchStroke | null {
   if (stroke.points.length > 0) {
     const outline = getStroke(stroke.points, {
@@ -65,7 +65,7 @@ export function renderSketchStroke(stroke: SketchStroke): RenderedSketchStroke |
       simulatePressure: stroke.points.every((p) => p.length < 3),
     })
     if (outline.length < 2) {
-      // 단일 클릭 점은 작은 원형 닷 path로 표현
+      // Render a single-click dot as a small circular SVG path.
       const [x, y] = stroke.points[0]
       const r = Math.max(1.2, stroke.width)
       const d = `M${(x - r).toFixed(2)},${y.toFixed(2)} a${r},${r} 0 1,0 ${(r * 2).toFixed(2)},0 a${r},${r} 0 1,0 -${(r * 2).toFixed(2)},0 Z`
@@ -89,7 +89,7 @@ export function renderSketchStroke(stroke: SketchStroke): RenderedSketchStroke |
   return null
 }
 
-/** viewBox 문자열(`0 0 400 225`)을 안전하게 숫자 튜플로 파싱 */
+/** Safely parse a viewBox string (e.g. `0 0 400 225`) into a 4-number tuple. */
 export function parseSketchViewBox(viewBox?: string): [number, number, number, number] {
   if (viewBox) {
     const parts = viewBox.trim().split(/\s+/).map(Number)
