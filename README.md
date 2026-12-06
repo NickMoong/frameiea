@@ -1,101 +1,78 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="76" height="76" />
+<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
 
 # Frameiea
 
 ### Turn your story into a storyboard or webtoon — right in your browser.
-**No drawing skills required. No installation. No sign-up. 100% free & private.**
+**No drawing skills · No install · No sign-up · 100% free & saved on your device**
 
 <br />
 
-[![Open Frameiea](https://img.shields.io/badge/LAUNCH_APP-Free_%26_No_Login-6366f1?style=for-the-badge)](https://nickmoong.github.io/frameiea/)
+[![Open Frameiea](https://img.shields.io/badge/LAUNCH_APP-Free_%26_No_Login-6366f1?style=for-the-badge)](https://frameiea.com/)
 
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-[How It Works](#-how-it-works-3-simple-steps) · [Who It's For](#-who-is-frameiea-for) · [3 Workspace Views](#-3-ways-to-view-your-story) · [5 Production Formats](#-one-story--5-production-formats) · [For Developers](#-for-developers) · [Open Source & Docs](#-open-source--docs) · **[한국어](README.ko.md)**
+[How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [Shortcuts](#-keyboard-shortcuts) · [For Developers](#-for-developers) · **[한국어](README.ko.md)**
 
 <br />
 
-<a href="https://nickmoong.github.io/frameiea/">
+<a href="https://frameiea.com/">
   <img src="docs/screenshots/board.png" alt="Frameiea Studio Board Mode" width="100%" />
 </a>
 
-<sub><i>Click the image above to open Frameiea instantly in your browser. Everything stays saved on your device.</i></sub>
+<sub><i>Click to launch instantly. Your scripts and images stay private on your device.</i></sub>
 
 </div>
 
 ---
 
-## 💡 Why Frameiea?
-
 > **"Story First, Drawing Optional."** — [Read our philosophy](PHILOSOPHY.md)
 
-Most storyboard and webtoon tools expect you to draw like an illustrator from cut #1.  
-**Frameiea flips that around:** write your scenes and dialogue first, drop in simple framing stamps or reference images, test your pacing like a video, and export ready-to-use files for webtoons, film, Shorts, or AI video tools.
-
-- **Zero friction:** Opens instantly in your browser — no download, no account, no subscription.
-- **100% Private & Offline-First:** Your scripts and images never leave your browser (saved locally on your device).
-- **English & Korean UI:** Switch between `EN` and `KO` in one click.
+Write your scenes and dialogue first, drop in reference images or simple framing stamps, preview your pacing like a video, and export ready-to-use files for webtoons, Shorts, film, or AI video tools. Works offline in **English & Korean**.
 
 ---
 
-## ⚡ How It Works (3 Simple Steps)
+## ⚡ How It Works
 
-| Step | What you do | What Frameiea gives you |
+| Step | What you do | What you get |
 | :---: | :--- | :--- |
-| **1. Write** | Paste a novel/script or add cuts one by one | Auto-splits text (`"dialogue"`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`) into structured cuts & speech bubbles |
-| **2. Frame** | Drop images (`Ctrl+V`), use composition stamps, or sketch lightly | Switch live between **Canvas**, **Board**, and **Webtoon Scroll** — plus play back timing with the built-in **Animatic Player** |
-| **3. Export** | Pick your target format and export in one click | **Webtoon Sliced PNGs**, **PDF**, **`.srt` Subtitles**, **Shotlists (CSV/MD)**, or **AI Video Prompts** (Midjourney, Kling, Runway, Veo, ComfyUI) |
+| **1. Write** | Paste a script or add cuts one by one | Auto-splits dialogue, narration, and SFX into structured cuts & speech bubbles |
+| **2. Frame** | Paste images (`Ctrl+V`), drop framing stamps, or sketch lightly | Live **Canvas**, **Board**, and **Webtoon Scroll** views + video-style timing preview |
+| **3. Export** | Pick your format and export in one click | **Webtoon Sliced PNGs**, **PDF**, **`.srt` Subtitles**, **Shotlists (CSV/MD)**, or **AI Prompts** (Midjourney, Kling, Runway, Veo, ComfyUI) |
 
 ---
 
-## 🎯 Who Is Frameiea For?
+## 🖼 3 Views
 
-- **Webtoon & Comic Writers:** Plan vertical scroll pacing, check `1280px` slice seams before drawing, and export sliced PNGs.
-- **YouTube Shorts / Reels Creators:** Check your 3-second hook, `<= 60s` runtime, and HUD safe zones automatically.
-- **Indie Filmmakers & Animators:** Organize shotlists, preview cut timing in the Animatic Player, and export `.srt` subtitles or print-ready PDFs.
-- **AI Video / Image Creators:** Keep character & style consistency across cuts with a project **Style Bible**, **Character Anchors**, and multi-take image comparisons (`T1`, `T2`).
+Switch views anytime — every edit stays in sync across all three:
 
----
-
-## 🖼 3 Ways to View Your Story
-
-Work on the **same story** from whichever angle feels natural — changes stay synced across all three views:
-
-| Canvas Mode *(Spatial Flow)* | Scroll Mode *(Webtoon Vertical Preview)* |
+| Canvas *(Story Flow)* | Scroll *(Webtoon Preview)* |
 | :---: | :---: |
 | <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
-| Arrange scenes freely, connect story flow, and see the big picture. | Preview `390 / 560 / 720px` mobile widths with `1280px` slice seam warnings. |
+| Arrange scenes freely and connect story beats visually. | Preview mobile widths (`390 / 560 / 720px`) with cut-line warnings. |
 
-- **Board Mode** *(top hero screenshot)*: Clean card grid for fast drag-and-drop cut ordering, writing dialogue, and splitting/merging beats.
-- **Cut Focus Stage (`E` or `Enter`)**: Double-click any cut for a distraction-free workspace with composition stamps, framing guides, onion skinning, speech bubbles, and freehand sketching.
+- **Board Mode** *(top screenshot)*: Drag-and-drop cards to reorder cuts and edit dialogue fast.
+- **Focus Stage (`E` or `Enter`)**: Double-click any cut to add framing stamps, speech bubbles, or light sketches distraction-free.
 
 ---
 
-## 🧩 One Story → 5 Production Formats
+## 🧩 5 Formats
 
-Write your story once, then switch formats anytime without losing your work. Frameiea's live **Format Audit** checks real-world production issues automatically:
+Write your story once, then switch formats anytime. Built-in checks catch common production issues automatically:
 
-| Format | Aspect Ratio | Built-in Live Checks |
+| Format | Ratio | Built-in Checks |
 | :--- | :---: | :--- |
-| **Webtoon** | `3:4` | `1280px` vertical slice-seam collision warnings |
-| **Film / Video** | `16:9` | Shot variety & pacing balance |
-| **Shorts / Reels** | `9:16` | 3-second hook, `<= 60s` runtime, and mobile HUD safe-zone guide |
-| **SNS Carousel** | `1:1` | Slide text density & `1/N` card flow |
-| **Animation** | `4:3` | Classic storyboard framing & animatic timing |
+| **Webtoon** | `3:4` | Warns if text or cuts cross vertical slice lines |
+| **Film / Video** | `16:9` | Checks shot variety and pacing balance |
+| **Shorts / Reels** | `9:16` | Checks 3-second hook, `<= 60s` length, and on-screen button safe zones |
+| **SNS Carousel** | `1:1` | Checks text density and slide flow |
+| **Animation** | `4:3` | Classic storyboard framing and timing preview |
 
----
-
-## 📦 Export Everything You Need
-
-- **Images & Print:** Format-aware PNG ZIP (`1280px`), Webtoon Sliced PNG ZIP (`800px` / `1600px`), Clean PDF Print
-- **Production Docs:** Timed `.srt` Subtitles, SNS Carousel Caption Pack, Markdown Shotlist (`.md`), Excel-ready CSV (`.csv`)
-- **AI Continuity Packs:** Ready-to-use prompts & JSON with Style Bible + Character Anchors for **Midjourney**, **Kling**, **Runway**, **Google Veo**, and **ComfyUI**
-- **Open Standard File:** Lossless **AUF v2 (`.auf.json`)** project import/export (compatible with [Aether AI](https://nickmoong.com))
+*Creating with AI?* Set a shared **Style Guide** and **Character Notes** once to keep every cut consistent across AI image and video tools.
 
 ---
 
@@ -121,7 +98,10 @@ Write your story once, then switch formats anytime without losing your work. Fra
 
 ## 🛠 For Developers
 
-Want to run Frameiea locally, self-host it, or contribute?
+<details>
+<summary><b>Local setup, tech stack, scripts & open schema</b></summary>
+
+<br />
 
 ```bash
 git clone https://github.com/NickMoong/frameiea.git
@@ -129,11 +109,6 @@ cd frameiea
 npm install
 npm run dev
 ```
-
-<details>
-<summary><b>Tech Stack, Scripts & Architecture</b></summary>
-
-<br />
 
 ![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -159,22 +134,15 @@ npm run build       # Production static bundle (dist/)
 npm run test:e2e    # Playwright E2E tests
 ```
 
-Static builds (`dist/`) auto-deploy to **GitHub Pages** via `.github/workflows/deploy.yml`.
+- **Open Standard:** Projects import/export as lossless **AUF v2 (`.auf.json`)** ([spec](docs/AUF_V2_SPEC.md), compatible with [Aether AI](https://nickmoong.com)).
+- **Deployment:** Static builds (`dist/`) auto-deploy to GitHub Pages via `.github/workflows/deploy.yml`.
 
 </details>
 
 ---
 
-## 📚 Open Source & Docs
+## 📚 Docs & License
 
-Bug reports, feature ideas, and pull requests are welcome! Frameiea is released under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE). Bug reports, feature ideas, and pull requests are welcome!
 
-| Document | Purpose |
-| :--- | :--- |
-| [PHILOSOPHY.md](PHILOSOPHY.md) | **"Story First, Drawing Optional."** Design principles and feature filter |
-| [docs/AUF_V2_SPEC.md](docs/AUF_V2_SPEC.md) | Open **AUF v2 (`.auf.json`)** data schema, types, and passthrough guarantees |
-| [docs/CUSTOM_DOMAIN.md](docs/CUSTOM_DOMAIN.md) | Connecting a custom domain and HTTPS to GitHub Pages |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup, architecture overview, AUF v2 & EN/KO i18n rules |
-| [CHANGELOG.md](CHANGELOG.md) | Release history and notable updates |
-| [SECURITY.md](SECURITY.md) | 100% local-first privacy architecture & private vulnerability reporting |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Community standards and Contributor Covenant |
+[Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)

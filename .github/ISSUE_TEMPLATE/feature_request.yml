@@ -1,29 +1,29 @@
 name: Feature Request
-description: Suggest an enhancement, workflow improvement, or new export adapter.
+description: Suggest a new feature or workflow improvement.
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Frameiea follows the **"Story First, Drawing Optional"** philosophy (`PHILOSOPHY.md`). Share how your idea improves story pacing, multi-format projection, or zero-ceremony authoring!
+        We'd love to hear your idea! Frameiea is built around **"Story First, Drawing Optional"**—tell us what would make planning or exporting your story easier.
   - type: textarea
     id: summary
     attributes:
-      label: Feature Summary
-      description: What would you like Frameiea to do?
-      placeholder: Describe the capability or workflow improvement clearly.
+      label: What's your idea?
+      description: Describe what you'd like Frameiea to do.
+      placeholder: "Example: Let me drag and drop multiple reference images at once to create new cuts."
     validations:
       required: true
   - type: textarea
     id: use_case
     attributes:
-      label: Creator Use Case / Problem Solved
-      description: Which workflow (Webtoon, Film, Shorts, SNS, Animation, AI Handoff) does this help, and why?
+      label: Why would this help?
+      description: What are you making (e.g. Webtoon, Film, Shorts, AI video), and what feels slow or missing today?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed Solution or UX
-      description: Optional sketches, keyboard shortcuts, export structure, or AUF v2 notes.
+      label: Examples or Rough Ideas (Optional)
+      description: Feel free to drop screenshots, links, or how you imagine it working.
