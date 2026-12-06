@@ -17,7 +17,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-[3단계 사용법](#-3단계-사용법) · [3가지 화면](#-3가지-화면) · [5가지 포맷](#-5가지-포맷) · [단축키](#-단축키) · [개발자 안내](#-개발자-안내) · **[English](README.md)**
+[English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+
+[3단계 사용법](#-3단계-사용법) · [3가지 화면](#-3가지-화면) · [5가지 포맷](#-5가지-포맷) · [단축키](#-단축키) · [개발자 안내](#-개발자-안내)
 
 <br />
 

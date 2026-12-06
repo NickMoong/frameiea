@@ -17,7 +17,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-[How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [Shortcuts](#-keyboard-shortcuts) · [For Developers](#-for-developers) · **[한국어](README.ko.md)**
+**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+
+[How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [Shortcuts](#-keyboard-shortcuts) · [For Developers](#-for-developers)
 
 <br />
 
