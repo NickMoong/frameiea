@@ -26,6 +26,8 @@ import {
 } from '@/core/ops'
 import { createPresetDocument, type FrameieaPresetKey } from '@/core/presets'
 import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
+import { getDefaultSketchViewBox } from '@/core/sketchSvg'
+import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
 import type {
   CutOverlay,
   CutSketch,
@@ -38,6 +40,7 @@ import type {
 export type FrameieaMode = 'canvas' | 'board' | 'scroll'
 export type FrameieaTool = 'select' | 'pan' | 'cut' | 'sketch' | 'bubble'
 export type SketchSubTool = 'pen' | 'eraser' | 'arrow' | 'rect'
+export type GuideMode = 'none' | 'thirds' | 'shorts_safe'
 
 export interface SketchToolConfig {
   mode: SketchSubTool
@@ -57,6 +60,7 @@ function createSampleDocument(): StoryboardDocument {
     createEmptyCut(0, {
       direction: { shotSize: 'EWS', cameraAngle: 'High', aspectRatio: 'webtoon', gutterAfterPx: 48 },
       narrative: {
+        act: 'intro',
         action: '비 내리는 네온 골목길, 검은 우산을 쓴 주인공이 멈춰 선다.',
         dialogue: '결국 여기까지 왔네.',
         narration: '',
@@ -73,6 +77,7 @@ function createSampleDocument(): StoryboardDocument {
     createEmptyCut(1, {
       direction: { shotSize: 'CU', cameraAngle: 'Eye', aspectRatio: 'webtoon', gutterAfterPx: 64 },
       narrative: {
+        act: 'tension',
         action: '우산 아래로 드러나는 날카로운 눈빛.',
         dialogue: '이번엔 놓치지 않아.',
         narration: '',
@@ -89,6 +94,7 @@ function createSampleDocument(): StoryboardDocument {
     createEmptyCut(2, {
       direction: { shotSize: 'MS', cameraAngle: 'Low', aspectRatio: 'webtoon', gutterAfterPx: 48 },
       narrative: {
+        act: 'climax',
         action: '골목 끝 셔터가 열리며 붉은 빛이 새어 나온다.',
         dialogue: '',
         narration: '그 문 너머에 모든 답이 있었다.',
@@ -116,6 +122,8 @@ interface FrameieaState {
   tempPan: boolean
   toolLock: boolean
   inspectorOpen: boolean
+  guideMode: GuideMode
+  onionSkin: boolean
   sketchTool: SketchToolConfig
   selectedCutId: string | null
   canvasPositions: Record<string, { x: number; y: number }>
@@ -128,8 +136,12 @@ interface FrameieaState {
   setTempPan: (active: boolean) => void
   setToolLock: (locked: boolean) => void
   setInspectorOpen: (open: boolean) => void
+  setGuideMode: (mode: GuideMode) => void
+  setOnionSkin: (enabled: boolean) => void
   setSketchTool: (patch: Partial<SketchToolConfig>) => void
   selectCut: (cutId: string | null) => void
+  selectAdjacentCut: (delta: -1 | 1) => void
+  insertStampToCut: (cutId: string, stampId: StoryStampId) => void
   setCanvasPosition: (cutId: string, pos: { x: number; y: number }) => void
   showToast: (message: string, tone?: 'info' | 'error') => void
   clearToast: () => void
@@ -222,6 +234,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     tempPan: false,
     toolLock: false,
     inspectorOpen: typeof window !== 'undefined' ? window.innerWidth >= 1280 : false,
+    guideMode: 'none',
+    onionSkin: false,
     sketchTool: { mode: 'pen', color: '#18181b', width: 4 },
     selectedCutId: null,
     canvasPositions: {},
@@ -256,8 +270,37 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     setTempPan: (tempPan) => set({ tempPan }),
     setToolLock: (toolLock) => set({ toolLock }),
     setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
+    setGuideMode: (guideMode) => set({ guideMode }),
+    setOnionSkin: (onionSkin) => set({ onionSkin }),
     setSketchTool: (patch) => set({ sketchTool: { ...get().sketchTool, ...patch } }),
     selectCut: (selectedCutId) => set({ selectedCutId }),
+
+    selectAdjacentCut: (delta) => {
+      const cuts = get().doc.cuts
+      if (cuts.length === 0) return
+      const currentIdx = cuts.findIndex((c) => c.id === get().selectedCutId)
+      const nextIdx =
+        currentIdx === -1
+          ? 0
+          : Math.max(0, Math.min(cuts.length - 1, currentIdx + delta))
+      set({ selectedCutId: cuts[nextIdx]?.id ?? null })
+    },
+
+    insertStampToCut: (cutId, stampId) => {
+      const { doc, sketchTool } = get()
+      const cut = doc.cuts.find((c) => c.id === cutId)
+      if (!cut) return
+      const viewBox =
+        cut.visuals.sketch?.viewBox ||
+        getDefaultSketchViewBox(cut.direction.aspectRatio ?? doc.defaultAspectRatio)
+      const addedStrokes = buildStampStrokes(stampId, viewBox, sketchTool.color)
+      const nextSketch: CutSketch = {
+        viewBox,
+        strokes: [...(cut.visuals.sketch?.strokes ?? []), ...addedStrokes],
+      }
+      const next = opUpdateCutSketch(doc, cutId, nextSketch)
+      commitDoc(next)
+    },
 
     setCanvasPosition: (cutId, pos) => {
       const nextPositions = { ...get().canvasPositions, [cutId]: pos }

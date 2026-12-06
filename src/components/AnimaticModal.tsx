@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, Repeat, X } from 'lucide-react'
 import { getAspectRatioClass } from '@/core/presets'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 interface AnimaticModalProps {
@@ -103,12 +104,13 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               {visual?.url ? (
                 <img src={visual.url} alt="" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center text-zinc-400">
-                  <span className="mb-1 text-xs font-bold text-zinc-500">
-                    CUT {String(index + 1).padStart(2, '0')} · {cut.direction.shotSize || 'MS'}
-                  </span>
-                  <p className="text-sm">{cut.narrative.action || '(지문 없음)'}</p>
-                </div>
+                <StoryBeatPlaceholder
+                  cut={cut}
+                  index={index}
+                  defaultAspectRatio={doc.defaultAspectRatio}
+                  darkSurface
+                  dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+                />
               )}
               <CutSketchCanvas
                 sketch={cut.visuals.sketch}

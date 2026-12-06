@@ -13,6 +13,7 @@ import {
   Play,
   Redo2,
   ScrollText,
+  Search,
   Sparkles,
   Sun,
   Undo2,
@@ -27,6 +28,7 @@ const MODES: { id: FrameieaMode; label: string; icon: typeof Network }[] = [
 ]
 
 interface TopBarProps {
+  onOpenCommandPalette: () => void
   onOpenProjects: () => void
   onOpenScriptImport: () => void
   onOpenAnimatic: () => void
@@ -35,6 +37,7 @@ interface TopBarProps {
 }
 
 export function TopBar({
+  onOpenCommandPalette,
   onOpenProjects,
   onOpenScriptImport,
   onOpenAnimatic,
@@ -174,6 +177,18 @@ export function TopBar({
       </nav>
 
       <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          title="퀵 커맨드 팔레트 (Ctrl/Cmd + K)"
+          className="hidden items-center gap-1.5 rounded-lg border border-zinc-200 px-2 py-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 md:flex"
+        >
+          <Search className="h-3.5 w-3.5" />
+          <kbd className="rounded bg-zinc-100 px-1 text-[10px] font-medium dark:bg-zinc-800">
+            Ctrl+K
+          </kbd>
+        </button>
+
         <button
           type="button"
           onClick={onOpenScriptImport}

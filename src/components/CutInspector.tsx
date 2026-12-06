@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Copy, CopyPlus, ImagePlus, Trash2, X } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
 import { formatCutForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
+import { ACT_META, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { StoryboardAspectRatio, StoryboardPreset } from '@/types/storyboard'
 
@@ -346,6 +347,31 @@ export function CutInspector() {
             <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
               서사 · 사운드 (Narrative)
             </span>
+            <div>
+              <label className="mb-1 block text-[11px] text-zinc-500">스토리 막 (Story Act)</label>
+              <div className="grid grid-cols-4 gap-1">
+                {STORY_ACT_ORDER.map((act) => {
+                  const meta = ACT_META[act]
+                  const active = cut.narrative.act === act
+                  return (
+                    <button
+                      key={act}
+                      type="button"
+                      onClick={() =>
+                        updateNarrative(cut.id, { act: active ? undefined : act })
+                      }
+                      className={`rounded-lg border px-1.5 py-1 text-[11px] font-medium transition ${
+                        active
+                          ? `${meta.badgeClass} ${meta.borderClass}`
+                          : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900'
+                      }`}
+                    >
+                      {meta.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <div>
               <label className="mb-1 block text-[11px] text-zinc-500">지문 / 액션</label>
               <textarea

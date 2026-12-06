@@ -5,13 +5,13 @@
 # Frameiea
 
 **Open-source, local-first multi-format storyboard & webtoon studio in your browser.**  
-Sketch cuts, split scripts into panels, compare AI image takes, preview animatics, and export to any format — zero install, zero login.
+*Story First, Drawing Optional.* — Sketch cuts, structure story arcs, split scripts into panels, compare AI takes, and export anywhere. Zero install, zero login.
 
 [![Live Demo](https://img.shields.io/badge/Demo-Try_Live-6366f1?style=for-the-badge)](https://nickmoong.github.io/frameiea/)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg?style=for-the-badge)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
 
-[Features](#-features) · [Multi-Format Pipeline](#-multi-format-pipeline) · [Tech Stack](#-tech-stack) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [한국어](README.ko.md)
+[Philosophy](PHILOSOPHY.md) · [Features](#-core-features) · [Multi-Format Pipeline](#-multi-format-pipeline) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [한국어](README.ko.md)
 
 <br />
 
@@ -23,14 +23,16 @@ Sketch cuts, split scripts into panels, compare AI image takes, preview animatic
 
 ## ✨ Overview
 
+> **"Story First, Drawing Optional."** — Read the full [Frameiea Philosophy](PHILOSOPHY.md).
+
 Frameiea brings **Excalidraw-like instant speed** to **multi-format storyboarding, webtoon conti, and AI video pre-production**.  
 Every project auto-saves locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`) and uses the open **AUF v2 (`.auf.json`)** format.
 
 | Mode | Purpose | Core Interaction |
 | :--- | :--- | :--- |
 | **Canvas** | Spatial scene clustering | Free drag & persist cut positions, `Space`-hold pan, double-click to edit |
-| **Board** | Cut sequencing & scripting | Drag-handle reorder, duplicate cuts, adaptive aspect frames, AI prompt copy |
-| **Scroll** | Webtoon & vertical strip | `390px` strip, per-cut gutter (`0–240px`), inline cut insert, white/dark bg |
+| **Board** | Cut sequencing & scripting | Drag-handle reorder, Story Beat cards, adaptive aspect frames, AI prompt copy |
+| **Scroll** | Webtoon & vertical strip | `390px` strip, direct gutter dragging (`0–240px`), inline cut insert, white/dark bg |
 
 ### 📸 Mode Previews
 
@@ -57,8 +59,10 @@ Frameiea is built as a **format-agnostic foundation** — start from text, image
 
 ## 🚀 Core Features
 
-- **Rough Sketching** — Pressure-aware freehand pen, motion arrows, composition boxes, and stroke eraser (`4` colors, `3` widths).
-- **Inline Speech Bubbles** — Click to place, drag to move, double-click for inline editing, toggle bubble ↔ narration box, `Lock` for continuous placement.
+- **Story Arc Bar & Beat Cards** — Tag cuts by dramatic act (`Intro / Event / Tension / Climax`), monitor total runtime, and play text-only Story Beat cards before drawing a single line.
+- **Directing Assists (No Art Skill Needed)** — Rule-of-thirds & Shorts Safe Area guides, previous-cut Onion Skinning, and 1-click composition stamps (`Bust`, `Two-Shot`, `Full Body`, `Focus Lines`).
+- **Rough Sketching & Inline Bubbles** — Pressure-aware freehand pen, motion arrows, boxes, stroke eraser, draggable inline-editable bubbles, and `Lock` for continuous placement.
+- **Zero-Friction Keyboard Flow** — `Ctrl/Cmd + K` command palette, `J / K` cut navigation, `1 / 2 / 3` mode switching, and `?` shortcut cheatsheet.
 - **Instant Assets & Smart Drop** — `Ctrl/Cmd + V` clipboard image paste, plus multi-image drag-and-drop with automatic filename-to-cut matching (`cut_01.png`, `02.png`, etc.).
 - **Light & Dark Mode** — System-aware theme toggle persisted locally.
 
@@ -91,11 +95,11 @@ Frameiea is built as a **format-agnostic foundation** — start from text, image
 
 | Key | Action | Key | Action |
 | :--- | :--- | :--- | :--- |
-| `V` | Select | `Ctrl/Cmd + Z` | Undo |
-| `H` / `Space` | Pan / Hold to pan | `Ctrl/Cmd + Shift + Z` | Redo |
-| `C` | Add cut | `Ctrl/Cmd + V` | Paste image to cut |
-| `B` | Sketch mode | `Delete` / `Backspace` | Delete selected bubble |
-| `T` | Bubble mode | | |
+| `Ctrl/Cmd + K` | Command palette | `Ctrl/Cmd + Z` | Undo |
+| `1 / 2 / 3` | Canvas / Board / Scroll | `Ctrl/Cmd + Shift + Z` | Redo |
+| `J / K` | Next / Previous cut | `Ctrl/Cmd + V` | Paste image to cut |
+| `V / H / Space` | Select / Pan / Hold pan | `Delete` / `Backspace` | Delete selected bubble |
+| `C / B / T` | Add cut / Sketch / Bubble | `?` | Shortcut cheatsheet |
 
 ---
 

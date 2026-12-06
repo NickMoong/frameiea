@@ -1,18 +1,26 @@
 import {
   ArrowUpRight,
   Eraser,
+  Grid3X3,
   Hand,
+  Layers,
   Lock,
+  Maximize2,
   MessageSquarePlus,
   MousePointer2,
   PenTool,
   PlusSquare,
+  Sparkles,
   Square,
   Unlock,
+  User,
+  Users,
 } from 'lucide-react'
+import type { StoryStampId } from '@/core/stamps'
 import {
   useFrameieaStore,
   type FrameieaTool,
+  type GuideMode,
   type SketchSubTool,
 } from '@/store/useFrameieaStore'
 
@@ -31,12 +39,41 @@ const SKETCH_MODES: { id: SketchSubTool; label: string; icon: typeof PenTool }[]
   { id: 'eraser', label: '지우개', icon: Eraser },
 ]
 
+const STAMP_BUTTONS: { id: StoryStampId; label: string; icon: typeof User }[] = [
+  { id: 'bust', label: '상반신 스탬프', icon: User },
+  { id: 'two_shot', label: '2인 대치 스탬프', icon: Users },
+  { id: 'full_body', label: '전신 · 지평선 스탬프', icon: Maximize2 },
+  { id: 'focus_lines', label: '집중선 스탬프', icon: Sparkles },
+]
+
 const SKETCH_COLORS = ['#18181b', '#2563eb', '#dc2626', '#16a34a']
 const SKETCH_WIDTHS = [2, 4, 8]
 
+const GUIDE_LABELS: Record<GuideMode, string> = {
+  none: '구도 가이드 끄기',
+  thirds: '3분할 구도선',
+  shorts_safe: '쇼츠 안전영역',
+}
+
 export function FloatingToolbar() {
-  const { tool, tempPan, toolLock, sketchTool, setTool, setToolLock, setSketchTool, addCut } =
-    useFrameieaStore()
+  const {
+    doc,
+    selectedCutId,
+    tool,
+    tempPan,
+    toolLock,
+    guideMode,
+    onionSkin,
+    sketchTool,
+    setTool,
+    setToolLock,
+    setGuideMode,
+    setOnionSkin,
+    setSketchTool,
+    addCut,
+    insertStampToCut,
+    showToast,
+  } = useFrameieaStore()
 
   const handleClick = (id: FrameieaTool) => {
     if (id === 'cut') {
@@ -47,10 +84,27 @@ export function FloatingToolbar() {
     setTool(id)
   }
 
+  const cycleGuide = () => {
+    const order: GuideMode[] = ['none', 'thirds', 'shorts_safe']
+    const next = order[(order.indexOf(guideMode) + 1) % order.length]
+    setGuideMode(next)
+    showToast(GUIDE_LABELS[next])
+  }
+
+  const handleStamp = (stampId: StoryStampId, label: string) => {
+    const targetId = selectedCutId ?? doc.cuts[0]?.id
+    if (!targetId) {
+      showToast('먼저 컷을 추가해 주세요.', 'error')
+      return
+    }
+    insertStampToCut(targetId, stampId)
+    showToast(`${label}를 추가했습니다.`)
+  }
+
   return (
     <div className="no-print fixed bottom-5 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
       {tool === 'sketch' && (
-        <div className="flex items-center gap-2 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
           <div className="flex items-center gap-0.5">
             {SKETCH_MODES.map((m) => {
               const Icon = m.icon
@@ -78,7 +132,12 @@ export function FloatingToolbar() {
               <button
                 key={c}
                 type="button"
-                onClick={() => setSketchTool({ color: c, mode: sketchTool.mode === 'eraser' ? 'pen' : sketchTool.mode })}
+                onClick={() =>
+                  setSketchTool({
+                    color: c,
+                    mode: sketchTool.mode === 'eraser' ? 'pen' : sketchTool.mode,
+                  })
+                }
                 style={{ backgroundColor: c }}
                 className={`h-4 w-4 rounded-full border transition ${
                   sketchTool.color === c && sketchTool.mode !== 'eraser'
@@ -109,6 +168,50 @@ export function FloatingToolbar() {
                 />
               </button>
             ))}
+          </div>
+          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={cycleGuide}
+              title={`구도 가이드 전환 (현재: ${GUIDE_LABELS[guideMode]})`}
+              className={`rounded-lg p-1.5 transition ${
+                guideMode !== 'none'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+              }`}
+            >
+              <Grid3X3 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnionSkin(!onionSkin)}
+              title="어니언 스킨 (이전 컷 잔상 투과)"
+              className={`rounded-lg p-1.5 transition ${
+                onionSkin
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+          <div className="flex items-center gap-0.5">
+            {STAMP_BUTTONS.map((st) => {
+              const Icon = st.icon
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => handleStamp(st.id, st.label)}
+                  title={st.label}
+                  className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              )
+            })}
           </div>
         </div>
       )}

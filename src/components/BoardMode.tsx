@@ -14,13 +14,16 @@ import { fileToDataUrl } from '@/adapters/browserStorage'
 import { formatCutForExternalTool } from '@/core/handoff'
 import { getAspectRatioClass } from '@/core/presets'
 import { getActiveCutVisual } from '@/core/schema'
+import { ACT_META } from '@/core/storyArc'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
-import type { StoryboardCut } from '@/types/storyboard'
+import type { CutSketch, StoryboardCut } from '@/types/storyboard'
 
 interface SortableCutCardProps {
   cut: StoryboardCut
+  prevSketch?: CutSketch
   idx: number
   isSelected: boolean
   copiedId: string | null
@@ -30,6 +33,7 @@ interface SortableCutCardProps {
 
 function SortableCutCard({
   cut,
+  prevSketch,
   idx,
   isSelected,
   copiedId,
@@ -99,6 +103,15 @@ function SortableCutCard({
             <GripVertical className="h-3.5 w-3.5" />
           </button>
           <span>CUT {String(idx + 1).padStart(2, '0')}</span>
+          {cut.narrative.act && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                ACT_META[cut.narrative.act].badgeClass
+              }`}
+            >
+              {ACT_META[cut.narrative.act].label}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <select
@@ -159,8 +172,16 @@ function SortableCutCard({
           onUpload(cut.id, file)
         }}
       >
-        {visual?.url && (
+        {visual?.url ? (
           <img src={visual.url} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <StoryBeatPlaceholder
+            cut={cut}
+            index={idx}
+            defaultAspectRatio={doc.defaultAspectRatio}
+            compact
+            dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+          />
         )}
         {takeCount > 1 && (
           <span className="no-print absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
@@ -169,6 +190,7 @@ function SortableCutCard({
         )}
         <CutSketchCanvas
           sketch={cut.visuals.sketch}
+          prevSketch={prevSketch}
           aspectRatio={cut.direction.aspectRatio}
           editable={tool === 'sketch'}
           onChange={(next) => updateSketch(cut.id, next)}
@@ -301,6 +323,7 @@ export function BoardMode() {
               <SortableCutCard
                 key={cut.id}
                 cut={cut}
+                prevSketch={idx > 0 ? doc.cuts[idx - 1]?.visuals.sketch : undefined}
                 idx={idx}
                 isSelected={cut.id === selectedCutId}
                 copiedId={copiedId}

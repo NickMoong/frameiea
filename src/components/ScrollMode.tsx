@@ -1,9 +1,11 @@
+import { useRef, useState } from 'react'
 import { Moon, Plus, Sun } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
 import { getAspectRatioClass } from '@/core/presets'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 export function ScrollMode() {
@@ -24,6 +26,9 @@ export function ScrollMode() {
     showToast,
   } = useFrameieaStore()
   const isDarkBg = doc.webtoonBackground === 'dark'
+
+  const [dragGutter, setDragGutter] = useState<{ cutId: string; px: number } | null>(null)
+  const gutterDragRef = useRef<{ cutId: string; startY: number; basePx: number } | null>(null)
 
   const handleDropImage = async (cutId: string, e: React.DragEvent) => {
     const file = e.dataTransfer.files?.[0]
@@ -70,9 +75,12 @@ export function ScrollMode() {
         )}
         {doc.cuts.map((cut, idx) => {
           const visual = getActiveCutVisual(cut)
-          const gutter = cut.direction.gutterAfterPx ?? doc.defaultGutterPx ?? 64
+          const savedGutter = cut.direction.gutterAfterPx ?? doc.defaultGutterPx ?? 64
+          const gutter = dragGutter?.cutId === cut.id ? dragGutter.px : savedGutter
           const ratio = cut.direction.aspectRatio ?? doc.defaultAspectRatio
           const isSelected = cut.id === selectedCutId
+          const prevSketch = idx > 0 ? doc.cuts[idx - 1]?.visuals.sketch : undefined
+
           return (
             <div key={cut.id}>
               <div
@@ -98,13 +106,17 @@ export function ScrollMode() {
                 {visual?.url ? (
                   <img src={visual.url} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center opacity-50">
-                    <span className="mb-1 text-[11px] font-bold">CUT {idx + 1}</span>
-                    <p className="text-xs">{cut.narrative.action || '이미지를 드롭/붙여넣기 하거나 스케치하세요'}</p>
-                  </div>
+                  <StoryBeatPlaceholder
+                    cut={cut}
+                    index={idx}
+                    defaultAspectRatio={doc.defaultAspectRatio}
+                    darkSurface={isDarkBg}
+                    dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+                  />
                 )}
                 <CutSketchCanvas
                   sketch={cut.visuals.sketch}
+                  prevSketch={prevSketch}
                   aspectRatio={ratio}
                   editable={tool === 'sketch'}
                   onChange={(next) => updateSketch(cut.id, next)}
@@ -113,9 +125,49 @@ export function ScrollMode() {
               </div>
               <div
                 style={{ height: Math.max(24, gutter) }}
-                className="no-print group relative flex items-center justify-center gap-2 border-y border-transparent hover:border-dashed hover:border-indigo-300/60"
+                title="위아래로 드래그하여 여백 직접 조절"
+                onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest('button, input')) return
+                  e.preventDefault()
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  gutterDragRef.current = {
+                    cutId: cut.id,
+                    startY: e.clientY,
+                    basePx: savedGutter,
+                  }
+                  setDragGutter({ cutId: cut.id, px: savedGutter })
+                }}
+                onPointerMove={(e) => {
+                  const st = gutterDragRef.current
+                  if (!st || st.cutId !== cut.id) return
+                  const dy = e.clientY - st.startY
+                  const raw = Math.max(0, Math.min(240, st.basePx + dy))
+                  const snapped = Math.round(raw / 4) * 4
+                  setDragGutter({ cutId: cut.id, px: snapped })
+                }}
+                onPointerUp={() => {
+                  const st = gutterDragRef.current
+                  if (st && st.cutId === cut.id && dragGutter?.cutId === cut.id) {
+                    if (dragGutter.px !== savedGutter) {
+                      updateDirection(cut.id, { gutterAfterPx: dragGutter.px })
+                    }
+                  }
+                  gutterDragRef.current = null
+                  setDragGutter(null)
+                }}
+                className={`no-print group relative flex cursor-ns-resize select-none items-center justify-center gap-2 border-y transition ${
+                  dragGutter?.cutId === cut.id
+                    ? 'border-dashed border-indigo-500 bg-indigo-500/10'
+                    : 'border-transparent hover:border-dashed hover:border-indigo-300/60'
+                }`}
               >
-                <div className="flex items-center gap-2 rounded-full bg-zinc-900/80 px-2.5 py-1 text-[10px] text-white opacity-0 shadow transition group-hover:opacity-100 dark:bg-zinc-800">
+                <div
+                  className={`flex items-center gap-2 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[10px] text-white shadow transition dark:bg-zinc-800 ${
+                    dragGutter?.cutId === cut.id
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-100'
+                  }`}
+                >
                   <span className="w-8 text-center font-mono">{gutter}px</span>
                   <input
                     type="range"

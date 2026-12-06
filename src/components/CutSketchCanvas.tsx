@@ -6,6 +6,7 @@ import type { CutSketch, SketchPoint, SketchStroke, StoryboardAspectRatio } from
 
 interface CutSketchCanvasProps {
   sketch?: CutSketch
+  prevSketch?: CutSketch
   aspectRatio?: StoryboardAspectRatio
   editable: boolean
   onChange: (next: CutSketch) => void
@@ -71,9 +72,17 @@ function isPointNearStroke(pt: SketchPoint, stroke: SketchStroke, radius = 14): 
   return false
 }
 
-export function CutSketchCanvas({ sketch, aspectRatio, editable, onChange }: CutSketchCanvasProps) {
+export function CutSketchCanvas({
+  sketch,
+  prevSketch,
+  aspectRatio,
+  editable,
+  onChange,
+}: CutSketchCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const sketchTool = useFrameieaStore((s) => s.sketchTool)
+  const guideMode = useFrameieaStore((s) => s.guideMode)
+  const onionSkin = useFrameieaStore((s) => s.onionSkin)
   const [draftPoints, setDraftPoints] = useState<SketchPoint[] | null>(null)
   const [shapeOrigin, setShapeOrigin] = useState<SketchPoint | null>(null)
   const [erasedIds, setErasedIds] = useState<Set<string> | null>(null)
@@ -183,6 +192,54 @@ export function CutSketchCanvas({ sketch, aspectRatio, editable, onChange }: Cut
           : 'pointer-events-none'
       }`}
     >
+      {/* Composition Guides */}
+      {guideMode === 'thirds' && (
+        <g className="pointer-events-none" stroke="#6366f1" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4">
+          <line x1={vbW / 3} y1={0} x2={vbW / 3} y2={vbH} />
+          <line x1={(vbW * 2) / 3} y1={0} x2={(vbW * 2) / 3} y2={vbH} />
+          <line x1={0} y1={vbH / 3} x2={vbW} y2={vbH / 3} />
+          <line x1={0} y1={(vbH * 2) / 3} x2={vbW} y2={(vbH * 2) / 3} />
+        </g>
+      )}
+      {guideMode === 'shorts_safe' && (
+        <g className="pointer-events-none">
+          <rect
+            x={vbW * 0.8}
+            y={vbH * 0.42}
+            width={vbW * 0.18}
+            height={vbH * 0.4}
+            rx={6}
+            fill="#ef4444"
+            fillOpacity={0.14}
+            stroke="#ef4444"
+            strokeOpacity={0.45}
+            strokeDasharray="3 3"
+          />
+          <rect
+            x={vbW * 0.04}
+            y={vbH * 0.78}
+            width={vbW * 0.74}
+            height={vbH * 0.18}
+            rx={6}
+            fill="#ef4444"
+            fillOpacity={0.14}
+            stroke="#ef4444"
+            strokeOpacity={0.45}
+            strokeDasharray="3 3"
+          />
+        </g>
+      )}
+
+      {/* Onion Skin (previous cut ghost) */}
+      {onionSkin &&
+        editable &&
+        (prevSketch?.strokes ?? []).map((stroke) => {
+          const rendered = renderSketchStroke(stroke)
+          return rendered?.d ? (
+            <path key={`onion-${stroke.id}`} d={rendered.d} fill="#6366f1" opacity={0.22} />
+          ) : null
+        })}
+
       {visibleStrokes.map((stroke) => {
         const rendered = renderSketchStroke(stroke)
         return rendered?.d ? (

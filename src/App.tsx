@@ -5,12 +5,15 @@ import { fileToDataUrl } from '@/adapters/browserStorage'
 import { AnimaticModal } from '@/components/AnimaticModal'
 import { BoardMode } from '@/components/BoardMode'
 import { CanvasMode } from '@/components/CanvasMode'
+import { CommandPaletteModal } from '@/components/CommandPaletteModal'
 import { CutInspector } from '@/components/CutInspector'
 import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
 import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
 import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
+import { ShortcutsModal } from '@/components/ShortcutsModal'
+import { StoryArcBar } from '@/components/StoryArcBar'
 import { TopBar } from '@/components/TopBar'
 import { matchFilenameToCutIndex } from '@/core/handoff'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -23,8 +26,10 @@ export default function App() {
     inspectorOpen,
     toast,
     hydrate,
+    setMode,
     setTool,
     setTempPan,
+    selectAdjacentCut,
     addCut,
     undo,
     redo,
@@ -34,6 +39,8 @@ export default function App() {
     showToast,
   } = useFrameieaStore()
 
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [projectsOpen, setProjectsOpen] = useState(false)
   const [scriptImportOpen, setScriptImportOpen] = useState(false)
   const [animaticOpen, setAnimaticOpen] = useState(false)
@@ -41,7 +48,13 @@ export default function App() {
   const [aetherModalOpen, setAetherModalOpen] = useState(false)
 
   const anyModalOpen =
-    projectsOpen || scriptImportOpen || animaticOpen || exportOpen || aetherModalOpen
+    commandPaletteOpen ||
+    shortcutsOpen ||
+    projectsOpen ||
+    scriptImportOpen ||
+    animaticOpen ||
+    exportOpen ||
+    aetherModalOpen
 
   useEffect(() => {
     void hydrate()
@@ -54,8 +67,13 @@ export default function App() {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (anyModalOpen) return
       const mod = e.ctrlKey || e.metaKey
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCommandPaletteOpen((v) => !v)
+        return
+      }
+      if (anyModalOpen) return
       if (mod && e.key.toLowerCase() === 'z') {
         if (isTypingTarget(e.target)) return
         e.preventDefault()
@@ -71,6 +89,12 @@ export default function App() {
       }
       if (isTypingTarget(e.target)) return
 
+      if (e.key === '?') {
+        e.preventDefault()
+        setShortcutsOpen(true)
+        return
+      }
+
       if (e.code === 'Space') {
         e.preventDefault()
         if (!e.repeat) setTempPan(true)
@@ -83,6 +107,11 @@ export default function App() {
       else if (key === 'b') setTool('sketch')
       else if (key === 't') setTool('bubble')
       else if (key === 'c') addCut()
+      else if (key === 'j') selectAdjacentCut(1)
+      else if (key === 'k') selectAdjacentCut(-1)
+      else if (key === '1') setMode('canvas')
+      else if (key === '2') setMode('board')
+      else if (key === '3') setMode('scroll')
     }
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -99,7 +128,7 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [addCut, anyModalOpen, redo, setTempPan, setTool, undo])
+  }, [addCut, anyModalOpen, redo, selectAdjacentCut, setMode, setTempPan, setTool, undo])
 
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
@@ -183,14 +212,16 @@ export default function App() {
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <TopBar
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenProjects={() => setProjectsOpen(true)}
         onOpenScriptImport={() => setScriptImportOpen(true)}
         onOpenAnimatic={() => setAnimaticOpen(true)}
         onOpenExport={() => setExportOpen(true)}
         onOpenAetherModal={() => setAetherModalOpen(true)}
       />
+      <StoryArcBar />
 
-      <div className="flex min-h-[calc(100vh-3.5rem)]">
+      <div className="flex min-h-[calc(100vh-5.75rem)]">
         <main className="min-w-0 flex-1">
           {mode === 'canvas' && <CanvasMode />}
           {mode === 'board' && <BoardMode />}
@@ -231,6 +262,16 @@ export default function App() {
         <span>AUF v2 (.auf.json)</span>
       </div>
 
+      <CommandPaletteModal
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onOpenProjects={() => setProjectsOpen(true)}
+        onOpenScriptImport={() => setScriptImportOpen(true)}
+        onOpenAnimatic={() => setAnimaticOpen(true)}
+        onOpenExport={() => setExportOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <ProjectSwitcherModal open={projectsOpen} onClose={() => setProjectsOpen(false)} />
       <ScriptImportModal open={scriptImportOpen} onClose={() => setScriptImportOpen(false)} />
       <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
