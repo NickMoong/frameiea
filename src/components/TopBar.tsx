@@ -23,7 +23,7 @@ import { trackEvent } from '@/adapters/analytics'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
 import { createShareLink } from '@/core/shareLink'
-import type { MessageKey } from '@/i18n'
+import { SUPPORTED_LANGS, type MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
 import type { FrameieaFormatId } from '@/types/storyboard'
@@ -43,12 +43,14 @@ const FORMAT_SHORT_KEYS: Record<FrameieaFormatId, MessageKey> = {
 }
 
 interface TopBarProps {
+  onGoHome?: () => void
   onOpenCommandPalette: () => void
   onOpenAnimatic: () => void
   onOpenExport: () => void
 }
 
 export function TopBar({
+  onGoHome,
   onOpenCommandPalette,
   onOpenAnimatic,
   onOpenExport,
@@ -63,7 +65,7 @@ export function TopBar({
     leftRailOpen,
     inspectorOpen,
     lang,
-    toggleLang,
+    setLang,
     setMode,
     setTitle,
     setActiveFormat,
@@ -78,6 +80,10 @@ export function TopBar({
 
   const [formatMenuOpen, setFormatMenuOpen] = useState(false)
   const formatMenuRef = useRef<HTMLDivElement | null>(null)
+  const [langMenuOpen, setLangMenuOpen] = useState(false)
+  const langMenuRef = useRef<HTMLDivElement | null>(null)
+  const activeLangMeta =
+    SUPPORTED_LANGS.find((item) => item.code === lang) ?? SUPPORTED_LANGS[0]
 
   const [darkMode, setDarkMode] = useState(() => {
     try {
@@ -100,10 +106,13 @@ export function TopBar({
   }, [darkMode])
 
   useEffect(() => {
-    if (!formatMenuOpen) return
+    if (!formatMenuOpen && !langMenuOpen) return
     const onPointerDown = (e: MouseEvent) => {
       if (formatMenuRef.current && !formatMenuRef.current.contains(e.target as Node)) {
         setFormatMenuOpen(false)
+      }
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -112,6 +121,7 @@ export function TopBar({
         e.stopPropagation()
         e.stopImmediatePropagation()
         setFormatMenuOpen(false)
+        setLangMenuOpen(false)
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -120,7 +130,7 @@ export function TopBar({
       window.removeEventListener('mousedown', onPointerDown)
       window.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [formatMenuOpen])
+  }, [formatMenuOpen, langMenuOpen])
 
   const activeMeta = getFormatMeta(activeFormat)
   const activeDisplay = getFormatDisplay(activeMeta, lang)
@@ -181,14 +191,19 @@ export function TopBar({
           <PanelLeft className="h-3.5 w-3.5" />
         </button>
 
-        <div className="hidden items-center gap-2 font-semibold tracking-tight sm:flex">
+        <button
+          type="button"
+          onClick={onGoHome}
+          title="Frameiea Home"
+          className="hidden items-center gap-2 rounded-lg px-1 py-0.5 font-semibold tracking-tight transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80 sm:flex"
+        >
           <img
             src="./favicon.svg"
             alt="Frameiea"
             className="h-6 w-6 shrink-0"
           />
           <span className="hidden text-sm xl:inline">Frameiea</span>
-        </div>
+        </button>
 
         <input
           value={doc.title}
@@ -408,15 +423,54 @@ export function TopBar({
           <span className="hidden whitespace-nowrap xl:inline">{t('topbar.githubStarShort')}</span>
         </a>
 
-        <button
-          type="button"
-          onClick={toggleLang}
-          title={t('topbar.langToggle')}
-          aria-label={t('topbar.langToggle')}
-          className="rounded-lg border border-zinc-200 px-1.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:px-2"
-        >
-          {lang === 'en' ? 'EN' : 'KO'}
-        </button>
+        <div className="relative" ref={langMenuRef}>
+          <button
+            type="button"
+            onClick={() => setLangMenuOpen((v) => !v)}
+            title={t('topbar.langToggle')}
+            aria-label={t('topbar.langToggle')}
+            aria-expanded={langMenuOpen}
+            data-testid="lang-selector"
+            className="flex items-center gap-0.5 rounded-lg border border-zinc-200 px-1.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:px-2"
+          >
+            <span>{activeLangMeta.shortLabel}</span>
+            <ChevronDown className="h-3 w-3 opacity-60" />
+          </button>
+
+          {langMenuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-50 mt-1.5 w-36 rounded-xl border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+            >
+              {SUPPORTED_LANGS.map((item) => {
+                const active = item.code === lang
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => {
+                      setLang(item.code)
+                      setLangMenuOpen(false)
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                      active
+                        ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                        : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900'
+                    }`}
+                  >
+                    <span>{item.nativeLabel}</span>
+                    <span className="flex items-center gap-1 text-[10px] opacity-60">
+                      {item.shortLabel}
+                      {active && <Check className="h-3 w-3 text-indigo-500 opacity-100" />}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
 
         <button
           type="button"

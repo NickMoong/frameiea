@@ -14,6 +14,7 @@
  */
 
 export type AnalyticsEventName =
+  | 'landing_launch_studio'
   | 'mode_switch'
   | 'format_switch'
   | 'export_done'

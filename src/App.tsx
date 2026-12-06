@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, ExternalLink, Share2, Sparkles, X } from 'lucide-react'
+import { Download, Share2, X } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
 import { importAufJsonFile } from '@/adapters/browserExport'
 import { fileToDataUrl } from '@/adapters/browserStorage'
@@ -11,6 +11,7 @@ import { CutInspector } from '@/components/CutInspector'
 import { CutStageModal } from '@/components/CutStageModal'
 import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
+import { LandingPage, type LaunchOptions } from '@/components/LandingPage'
 import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
 import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
@@ -21,11 +22,73 @@ import { TopBar } from '@/components/TopBar'
 import { matchFilenameToCutIndex } from '@/core/handoff'
 import { parseShareHash, SHARE_HASH_PREFIX } from '@/core/shareLink'
 import { createTemplateDocument, isStarterTemplateId } from '@/core/templates'
+import { isSupportedLang } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { FrameieaFormatId, StoryboardDocument } from '@/types/storyboard'
 
+function shouldOpenStudioFromUrl(): boolean {
+  if (typeof window === 'undefined') return true
+  const path = window.location.pathname.replace(/\/+$/, '')
+  if (path.endsWith('/app') || path.endsWith('/studio')) return true
+  const hash = window.location.hash
+  if (hash === '#app' || hash === '#studio' || hash.startsWith(SHARE_HASH_PREFIX)) return true
+  const params = new URLSearchParams(window.location.search)
+  if (params.has('template') || params.has('format') || params.has('app')) return true
+  return false
+}
+
 export default function App() {
+  const { lang, toggleLang, setActiveFormat, setMode } = useFrameieaStore()
+  const [inStudio, setInStudio] = useState<boolean>(() => shouldOpenStudioFromUrl())
+
+  useEffect(() => {
+    const syncRoute = () => setInStudio(shouldOpenStudioFromUrl())
+    window.addEventListener('popstate', syncRoute)
+    window.addEventListener('hashchange', syncRoute)
+    return () => {
+      window.removeEventListener('popstate', syncRoute)
+      window.removeEventListener('hashchange', syncRoute)
+    }
+  }, [])
+
+  const handleLaunchStudio = (options?: LaunchOptions) => {
+    if (options?.format) setActiveFormat(options.format)
+    if (options?.mode) setMode(options.mode)
+    try {
+      const basePath = window.location.pathname.replace(/\/+$/, '')
+      const targetUrl = basePath === '' || basePath === '/' ? '/app' : `${basePath}#app`
+      window.history.pushState({ view: 'studio' }, '', targetUrl)
+    } catch {
+      // ignore history errors
+    }
+    setInStudio(true)
+  }
+
+  const handleGoHome = () => {
+    try {
+      const cleaned = window.location.pathname.replace(/\/(app|studio)\/?$/, '/') || '/'
+      window.history.pushState({ view: 'landing' }, '', cleaned)
+    } catch {
+      // ignore history errors
+    }
+    setInStudio(false)
+  }
+
+  if (!inStudio) {
+    return (
+      <LandingPage
+        lang={lang}
+        onToggleLang={toggleLang}
+        onLaunchStudio={handleLaunchStudio}
+      />
+    )
+  }
+
+  return <StudioWorkspace onGoHome={handleGoHome} />
+}
+
+function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
   const {
     doc,
     mode,
@@ -62,7 +125,6 @@ export default function App() {
   const [scriptImportOpen, setScriptImportOpen] = useState(false)
   const [animaticOpen, setAnimaticOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
-  const [aetherModalOpen, setAetherModalOpen] = useState(false)
   const [sharedDocPreview, setSharedDocPreview] = useState<StoryboardDocument | null>(null)
   const urlLaunchHandledRef = useRef(false)
 
@@ -73,7 +135,6 @@ export default function App() {
     scriptImportOpen ||
     animaticOpen ||
     exportOpen ||
-    aetherModalOpen ||
     Boolean(sharedDocPreview) ||
     Boolean(focusCutId)
 
@@ -88,8 +149,8 @@ export default function App() {
 
     const params = new URLSearchParams(window.location.search)
     const langParam = params.get('lang')
-    const resolvedLang = langParam === 'ko' || langParam === 'en' ? langParam : lang
-    if (langParam === 'ko' || langParam === 'en') {
+    const resolvedLang = isSupportedLang(langParam) ? langParam : lang
+    if (isSupportedLang(langParam)) {
       setLang(langParam)
     }
 
@@ -181,11 +242,6 @@ export default function App() {
         if (shortcutsOpen) {
           e.preventDefault()
           setShortcutsOpen(false)
-          return
-        }
-        if (aetherModalOpen) {
-          e.preventDefault()
-          setAetherModalOpen(false)
           return
         }
         if (focusCutId) {
@@ -288,7 +344,6 @@ export default function App() {
     }
   }, [
     addCut,
-    aetherModalOpen,
     animaticOpen,
     anyModalOpen,
     commandPaletteOpen,
@@ -402,6 +457,7 @@ export default function App() {
   return (
     <div className="studio-shell flex h-screen w-screen flex-col overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <TopBar
+        onGoHome={onGoHome}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
         onOpenAnimatic={() => setAnimaticOpen(true)}
         onOpenExport={() => setExportOpen(true)}
@@ -412,7 +468,6 @@ export default function App() {
           onOpenProjects={() => setProjectsOpen(true)}
           onOpenScriptImport={() => setScriptImportOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
-          onOpenAetherModal={() => setAetherModalOpen(true)}
         />
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -559,59 +614,6 @@ export default function App() {
                 <Download className="h-3.5 w-3.5" />
                 {t('share.importBtn')}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {aetherModalOpen && (
-        <div
-          onClick={() => setAetherModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold">
-                <Sparkles className="h-4 w-4 text-indigo-500" />
-                <span>{t('app.aetherTitle')}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAetherModalOpen(false)}
-                aria-label={t('inspector.closePanel')}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mb-4 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-              {t('app.aetherDesc1')} {t('app.aetherDesc2')}{' '}
-              <strong>{t('app.aetherDesktop')}</strong> {t('app.aetherDesc3')}{' '}
-              <code className="mx-1 rounded bg-zinc-100 px-1 py-0.5 dark:bg-zinc-800">
-                .auf.json
-              </code>
-              .
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAetherModalOpen(false)}
-                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
-              >
-                {t('app.keepUsing')}
-              </button>
-              <a
-                href="https://nickmoong.com"
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
-              >
-                {t('app.learnAether')}
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
             </div>
           </div>
         </div>

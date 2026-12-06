@@ -49,12 +49,23 @@ async function ensureDesktopInspectorOpen(page: Page) {
 }
 
 test.describe('Frameiea Studio E2E Verification', () => {
+  test('landing page renders cleanly and launches into Studio', async ({ page }) => {
+    const guards = attachRuntimeGuards(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/')
+    await expect(page.getByTestId('landing-launch-studio')).toBeVisible()
+    await page.getByTestId('landing-launch-studio').click()
+    await waitForSaved(page)
+    await expect(page.getByRole('textbox', { name: 'Board title' })).toBeVisible()
+    guards.assertClean()
+  })
+
   test('zero-drawing story-first workflow, stamps, overlays, cut stage, IndexedDB persistence & empty launchpad', async ({
     page,
   }) => {
     const guards = attachRuntimeGuards(page)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
+    await page.goto('/app')
     await waitForSaved(page)
 
     // Initial sample storyboard loads with zero modal blocker
@@ -210,7 +221,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
   }) => {
     const guards = attachRuntimeGuards(page)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
+    await page.goto('/app')
     await waitForSaved(page)
 
     const switcher = page.getByTestId('format-projection-switcher')
@@ -317,7 +328,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
   }) => {
     const guards = attachRuntimeGuards(page)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto('/')
+    await page.goto('/app')
     await waitForSaved(page)
 
     // Open Project Switcher via StoryRail project button
@@ -379,7 +390,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     page,
   }) => {
     const guards = attachRuntimeGuards(page)
-    await page.goto('/')
+    await page.goto('/app')
     await waitForSaved(page)
 
     const viewports = [
