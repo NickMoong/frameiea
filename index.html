@@ -11,7 +11,8 @@
     />
     <link rel="canonical" href="https://frameiea.com/" />
     <link rel="alternate" hreflang="en" href="https://frameiea.com/" />
-    <link rel="alternate" hreflang="ko" href="https://frameiea.com/ko/ai-video-storyboard/" />
+    <link rel="alternate" hreflang="ko" href="https://frameiea.com/ko/ai-video-storyboard" />
+    <link rel="alternate" hreflang="ja" href="https://frameiea.com/ja/manga-name" />
     <link rel="alternate" hreflang="x-default" href="https://frameiea.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://frameiea.com/" />
@@ -28,22 +29,43 @@
       content="Paste a script to auto-split cuts and export Webtoon PNGs, PDF, SRT subtitles & Kling/Veo/Runway AI prompts. Free, open-source, no login."
     />
     <meta name="twitter:image" content="https://frameiea.com/og-image.png" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "Frameiea",
-        "url": "https://frameiea.com/",
-        "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Web Browser",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "description": "Free, open-source, local-first storyboard, webtoon conti, YouTube Shorts, and AI video prompt studio in your browser."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Frameiea",
+            "url": "https://frameiea.com/",
+            "logo": "https://frameiea.com/icon-512.png",
+            "sameAs": ["https://github.com/NickMoong/frameiea"]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Frameiea",
+            "url": "https://frameiea.com/"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Frameiea",
+            "url": "https://frameiea.com/",
+            "image": "https://frameiea.com/icon-512.png",
+            "applicationCategory": "MultimediaApplication",
+            "operatingSystem": "Web Browser",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "description": "Free, open-source, local-first storyboard, webtoon conti, YouTube Shorts, and AI video prompt studio in your browser."
+          }
+        ]
       }
     </script>
   </head>
@@ -54,12 +76,13 @@
         <h1>Frameiea — Free Online Storyboard, Webtoon &amp; AI Video Prompt Studio</h1>
         <p>Story First, Drawing Optional. Create storyboards for Webtoon (3:4), YouTube Shorts (9:16), Film (16:9), SNS Carousels (1:1), and AI video prompts (Kling, Veo, Runway, Midjourney) directly in your browser with no login.</p>
         <ul>
-          <li><a href="/ai-video-storyboard/">AI Video Storyboard &amp; Prompt Generator (Kling, Veo, Runway)</a></li>
-          <li><a href="/webtoon-storyboard/">Free Webtoon Storyboard &amp; Vertical Scroll Conti Maker</a></li>
-          <li><a href="/shorts-storyboard/">YouTube Shorts &amp; Reels Storyboard Maker (9:16 + SRT)</a></li>
-          <li><a href="/ko/ai-video-storyboard/">무료 AI 영상 스토리보드 &amp; Kling · Veo 프롬프트 생성기</a></li>
-          <li><a href="/ko/webtoon-conti/">무료 웹툰 콘티 사이트 — 그림 없이 만드는 세로 스크롤 스토리보드</a></li>
-          <li><a href="/ko/shorts-storyboard/">유튜브 쇼츠 · 릴스 스토리보드 무료 제작 (9:16 · SRT 자막)</a></li>
+          <li><a href="/ai-video-storyboard">AI Video Storyboard &amp; Prompt Generator (Kling, Veo, Runway)</a></li>
+          <li><a href="/webtoon-storyboard">Free Webtoon Storyboard &amp; Vertical Scroll Conti Maker</a></li>
+          <li><a href="/shorts-storyboard">YouTube Shorts &amp; Reels Storyboard Maker (9:16 + SRT)</a></li>
+          <li><a href="/ko/ai-video-storyboard">무료 AI 영상 스토리보드 &amp; Kling · Veo 프롬프트 생성기</a></li>
+          <li><a href="/ko/webtoon-conti">무료 웹툰 콘티 사이트 — 그림 없이 만드는 세로 스크롤 스토리보드</a></li>
+          <li><a href="/ko/shorts-storyboard">유튜브 쇼츠 · 릴스 스토리보드 무료 제작 (9:16 · SRT 자막)</a></li>
+          <li><a href="/ja/manga-name">無料 漫画ネーム・Webtoonコンテ作成ツール</a></li>
         </ul>
       </main>
     </noscript>
