@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nickmoong.github.io/frameiea/sitemap.xml
+Sitemap: https://frameiea.com/sitemap.xml

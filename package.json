@@ -4,7 +4,7 @@
   "private": false,
   "license": "MIT",
   "description": "Open-source, local-first storyboard & webtoon canvas in your browser (AUF v2 compatible).",
-  "homepage": "https://nickmoong.github.io/frameiea/",
+  "homepage": "https://frameiea.com/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/NickMoong/frameiea.git"

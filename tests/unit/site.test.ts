@@ -3,7 +3,7 @@ import { SITE_CONFIG } from '@/config/site'
 
 describe('SITE_CONFIG single source of truth', () => {
   it('defines canonical HTTPS URLs for the site and repository', () => {
-    expect(SITE_CONFIG.siteUrl).toBe('https://nickmoong.github.io/frameiea/')
+    expect(SITE_CONFIG.siteUrl).toBe('https://frameiea.com/')
     expect(SITE_CONFIG.repoUrl).toBe('https://github.com/NickMoong/frameiea')
     expect(SITE_CONFIG.issuesUrl).toBe('https://github.com/NickMoong/frameiea/issues')
     expect(SITE_CONFIG.licenseUrl).toBe('https://github.com/NickMoong/frameiea/blob/main/LICENSE')

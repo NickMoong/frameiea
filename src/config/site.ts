@@ -1,5 +1,5 @@
 export const SITE_CONFIG = {
-  siteUrl: 'https://nickmoong.github.io/frameiea/',
+  siteUrl: 'https://frameiea.com/',
   repoUrl: 'https://github.com/NickMoong/frameiea',
   issuesUrl: 'https://github.com/NickMoong/frameiea/issues',
   licenseUrl: 'https://github.com/NickMoong/frameiea/blob/main/LICENSE',
