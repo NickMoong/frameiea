@@ -46,21 +46,22 @@ Always read `compatibility.warnings` from the manifest:
 - **Audio handoff**: Hailuo and Runway Gen-4.5 do not generate native dialogue/SFX; pair them with **`export_storyboard_format` (`target: "srt"`)** or external TTS/SFX.
 
 ### Step 4: Generate Clips (When Requested)
-- **Google Veo 3.1**: Use the `gemini-api` CLI / `@google/genai` or `google-genai` SDK if available in the user's environment, feeding each cut's `promptPasteReady`, `snappedDurationSec` (`4`/`6`/`8`), and `engineAspectRatio` (`16:9`/`9:16`).
-- **Kling 3.0 / Seedance 2.5 / Hailuo / Runway Gen-4.5 / OpenAI Sora**: Feed `promptPasteReady` (or `multiShotPasses[].prompt` for multi-shot engines) into the user's configured provider CLI/API or web studio. Save outputs with cut-identifying filenames (e.g. `veo3_cut01.mp4`, `kling_cut02.mp4`).
+- **Runway Gen-4.5 (Closed-Loop Multi-MCP):** If **Runway Creative MCP** (`https://mcp.runwayml.com/mcp`) is connected alongside `frameiea`, call `runway_generateImage` (optional keyframe) and `runway_generateVideo` using each cut's positive-only `promptPasteReady`, `snappedDurationSec` (`5`/`10`), and `engineAspectRatio`. Poll `runway_getTask` until finished — Runway output URLs expire in 24 hours, so immediately ingest them in Step 5 via `mediaUrl`.
+- **Google Veo 3.1:** Use the `gemini-api` CLI / `@google/genai` or `google-genai` SDK if available in the user's environment, feeding each cut's `promptPasteReady`, `snappedDurationSec` (`4`/`6`/`8`), and `engineAspectRatio` (`16:9`/`9:16`).
+- **Kling 3.0 / Seedance 2.5 / Hailuo / OpenAI Sora:** Feed `promptPasteReady` (or `multiShotPasses[].prompt` for multi-shot engines) into the user's configured provider MCP/CLI/API or web studio. Save outputs with cut-identifying filenames (e.g. `veo3_cut01.mp4`, `kling_cut02.mp4`) or pass the remote download URL directly in Step 5.
 
-### Step 5: Attach Rendered Video Takes Back Into Frameiea
-For each generated video clip (`.mp4`, `.webm`, `.mov`) or keyframe image (`.png`, `.jpg`, `.webp`), call **`attach_cut_media`**:
+### Step 5: Attach Rendered Video Takes Back Into Frameiea (Local File or Remote URL)
+For each generated video clip (`.mp4`, `.webm`, `.mov`) or keyframe image (`.png`, `.jpg`, `.webp`), call **`attach_cut_media`** with either `mediaPath` (local disk file) **or** `mediaUrl` (remote HTTP/HTTPS URL such as Runway Creative MCP's 24h expiring output link):
 ```json
 {
   "filePath": "./storyboard",
   "cutNumber": 1,
-  "mediaPath": "./renders/veo3_cut01.mp4",
-  "engine": "veo_video",
+  "mediaUrl": "https://dnznrvs05pmza.cloudfront.net/.../cut01.mp4?...",
+  "engine": "runway_video",
   "promptUsed": "<exact promptPasteReady used>"
 }
 ```
-This hashes the file via SHA-256, writes `<workspaceDir>/assets/<sha256>.<ext>`, registers `doc.assets` + C2PA AI provenance, and sets the take as the active visual (`kind: "video"`) in `board.auf.json`. When the user opens the folder in Frameiea, every cut plays its AI video take in Board/Canvas cards and the synchronized Animatic player.
+This downloads (for `mediaUrl`) or reads (for `mediaPath`) the clip, hashes it via SHA-256, writes `<workspaceDir>/assets/<sha256>.<ext>` permanently (stripping expiring query tokens), registers `doc.assets` + C2PA AI provenance, and attaches the take (`kind: "video"`) onto the cut in `board.auf.json`. Generating a second take on the same cut (e.g., Runway Gen-4.5 + Veo 3.1) preserves both takes so the director can compare them side-by-side in **Focus Stage → A/B Compare** or toggle live inside **Animatic Player**.
 
 ### Step 6: Export Editorial Timeline (Optional)
 Once takes are approved, call **`export_storyboard_format`** with `target: "otio"` (DaVinci Resolve / Premiere Pro), `target: "capcut"`, or `target: "srt"` (subtitles). If timing changes in the NLE, call **`conform_storyboard_otio`** to sync cut durations back into `board.auf.json` non-destructively.

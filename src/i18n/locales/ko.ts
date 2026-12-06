@@ -640,5 +640,15 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'override.cropZoom': '크롭 줌',
   'override.durationSec': '포맷별 시간(초)',
   'override.overlayVisibility': '오버레이 표시 (현재 포맷 전용)',
+  'take.compareAb': 'A/B 비교',
+  'take.exitCompare': '단독 보기',
+  'take.pickActive': '이 테이크 선택',
+  'take.activeBadge': '선택됨',
+  'take.syncPlay': '동시 재생',
+  'take.syncPause': '동시 정지',
+  'take.syncRestart': '처음부터',
+  'take.provenancePrompt': '사용 프롬프트',
+  'animatic.clipAudio': '클립 오디오',
+  'animatic.takesLabel': '테이크',
 }
 

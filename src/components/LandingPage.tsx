@@ -59,7 +59,7 @@ interface LandingCopy {
 
 const COPY: Record<Lang, LandingCopy> = {
   en: {
-    metaTag: 'STORYBOARD & WEBTOON STUDIO · LOCAL-FIRST · MIT',
+    metaTag: "DIRECTOR'S DESK · STORYBOARD, WEBTOON & AI VIDEO HUB · MIT",
     navHow: 'Workflow',
     navFormats: 'Formats',
     navGithub: 'GitHub',
@@ -68,27 +68,27 @@ const COPY: Record<Lang, LandingCopy> = {
     heroTitle1: 'Story first.',
     heroTitle2: 'Drawing optional.',
     heroSub:
-      'Turn any idea or script into a structured storyboard, webtoon, or short video plan right in your browser — no sign-up, saved privately on your device.',
+      'Block scenes, verify pacing with TTS/BGM animatics before burning AI video credits, capture Runway/Veo/Kling takes into a local board via MCP, and export to Webtoon or DaVinci/Premiere — no login.',
     heroPrimary: 'Open Frameiea Studio',
-    heroMicro: 'No account · Free forever · Offline ready',
+    heroMicro: 'No account · Local folder & AUF v3 · Pairs with Claude & Runway MCP',
     tryViewLive: 'Open this view',
     stepsLabel: 'WORKFLOW',
-    stepsHeading: 'Three steps from rough draft to export.',
+    stepsHeading: 'Block the rhythm first. Render and finish anywhere.',
     steps: [
       {
         num: '01',
         title: 'Write or paste your story',
-        desc: 'Type scenes or paste a script. Dialogue, narration, and sound effects are split into structured cuts and bubbles automatically.',
+        desc: 'Paste a script or rough outline. Dialogue, narration, and SFX split into structured cuts, timing beats, and speech bubbles automatically.',
       },
       {
         num: '02',
-        title: 'Frame scenes your way',
-        desc: 'Drop in reference images, framing stamps, or quick sketches. Switch live between Board, Canvas, and vertical Webtoon Scroll.',
+        title: 'Test pacing before rendering',
+        desc: 'Use stamps, references, or rough sketches across Board, Canvas, and Webtoon Scroll—and play a TTS/BGM animatic before spending a single AI credit.',
       },
       {
         num: '03',
-        title: 'Export ready-to-use files',
-        desc: 'Download sliced Webtoon PNGs, PDFs, subtitles (.srt), shotlists, or consistent prompt batches for AI video tools.',
+        title: 'Ingest takes & ship to any tool',
+        desc: 'Pair Frameiea MCP with Claude + Runway/Veo/Kling to save takes locally, compare A/B video takes, and export .otio timelines, sliced Webtoon PNGs, PDFs, or .srt.',
       },
     ],
     formatsLabel: 'FORMATS',
@@ -107,7 +107,7 @@ const COPY: Record<Lang, LandingCopy> = {
     footerGuidesLabel: 'GUIDES',
     footerGuides: [
       { label: 'Free Storyboard Maker', href: '/free-storyboard-maker' },
-      { label: 'AI Video Prompts', href: '/ai-video-storyboard' },
+      { label: 'AI Video Pre-Production', href: '/ai-video-storyboard' },
       { label: 'Webtoon Conti', href: '/webtoon-storyboard' },
       { label: 'Shorts & Reels', href: '/shorts-storyboard' },
     ],
@@ -125,7 +125,7 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   ko: {
-    metaTag: '스토리보드 & 웹툰 스튜디오 · 내 기기 저장 · MIT 오픈소스',
+    metaTag: '스토리보드 · 웹툰 · AI 영상 프리프로덕션 허브 · 내 기기 저장 · MIT',
     navHow: '작업 흐름',
     navFormats: '포맷',
     navGithub: 'GitHub',
@@ -134,27 +134,27 @@ const COPY: Record<Lang, LandingCopy> = {
     heroTitle1: '스토리를 먼저.',
     heroTitle2: '그림은 그다음.',
     heroSub:
-      '그림을 못 그려도 괜찮습니다. 대본과 아이디어만으로 웹툰·쇼츠·영상 스토리보드를 브라우저에서 바로 완성하세요.',
+      'AI 크레딧을 태우기 전에 애니매틱으로 리듬부터 확정하세요. 대본 분할부터 Claude · Runway/Veo/Kling MCP 테이크 회수, A/B 비교, 웹툰·편집기(.otio) 내보내기까지 로그인 없이 내 기기에서 끝냅니다.',
     heroPrimary: 'Frameiea 스튜디오 열기',
-    heroMicro: '회원가입 없음 · 100% 무료 · 오프라인 동작',
+    heroMicro: '회원가입 없음 · 로컬 폴더 & AUF v3 · Claude + Runway MCP 연동',
     tryViewLive: '이 화면으로 열기',
     stepsLabel: 'WORKFLOW',
-    stepsHeading: '아이디어에서 내보내기까지, 딱 3단계.',
+    stepsHeading: '리듬을 먼저 검증하고, 어떤 툴로든 완성하세요.',
     steps: [
       {
         num: '01',
         title: '이야기나 대본 쓰기',
-        desc: '대본이나 소설을 붙여넣기만 하세요. 대사·나레이션·효과음이 깔끔한 컷과 말풍선으로 자동 정리됩니다.',
+        desc: '대본이나 소설을 붙여넣기만 하세요. 대사·나레이션·효과음이 컷과 예상 시간, 말풍선으로 자동 정리됩니다.',
       },
       {
         num: '02',
-        title: '편한 화면으로 연출하기',
-        desc: '이미지 붙여넣기, 구도 스탬프, 가벼운 스케치로 장면을 채우고 Board · Canvas · 세로 스크롤로 미리 보세요.',
+        title: '렌더링 전에 호흡 먼저 검증',
+        desc: '구도 스탬프·레퍼런스·간단 스케치로 Board · Canvas · 세로 스크롤을 구성하고, TTS+BGM 애니매틱으로 크레딧 0원 단계에서 리듬을 확정합니다.',
       },
       {
         num: '03',
-        title: '원클릭으로 내보내기',
-        desc: '웹툰 분할 PNG, PDF, 자막(.srt), 샷리스트, AI 영상용 프롬프트까지 클릭 한 번으로 저장합니다.',
+        title: '테이크 회수부터 최종 내보내기까지',
+        desc: 'Claude + Runway/Veo/Kling MCP 결과물을 로컬 보드로 모아 A/B 비교하고, DaVinci/Premiere(.otio), 웹툰 분할 PNG, PDF, 자막(.srt)으로 넘깁니다.',
       },
     ],
     formatsLabel: 'FORMATS',
@@ -191,7 +191,7 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   ja: {
-    metaTag: '絵コンテ & WEBTOON スタジオ · ローカル保存 · MIT',
+    metaTag: '絵コンテ・WEBTOON・AI動画プリプロハブ · ローカル保存 · MIT',
     navHow: 'ワークフロー',
     navFormats: 'フォーマット',
     navGithub: 'GitHub',
@@ -200,27 +200,27 @@ const COPY: Record<Lang, LandingCopy> = {
     heroTitle1: 'まず物語を。',
     heroTitle2: '絵はあとから。',
     heroSub:
-      '絵が描けなくても大丈夫。ブラウザだけでWebtoon・ショート動画・映像の絵コンテを直感的に作れます。',
+      'AIクレジットを消費する前にアニマティックでテンポを検証。脚本分割からClaude・Runway/Veo/Kling MCPのテイク取り込み、A/B比較、Webtoonや編集ソフト(.otio)書き出しまでブラウザで完結します。',
     heroPrimary: 'Frameiea スタジオを開く',
-    heroMicro: '登録不要 · 完全無料 · オフライン対応',
+    heroMicro: '登録不要 · ローカル保存 & AUF v3 · Claude + Runway MCP対応',
     tryViewLive: 'この画面で開く',
     stepsLabel: 'WORKFLOW',
-    stepsHeading: 'アイデアから書き出しまで、3ステップ。',
+    stepsHeading: 'まずリズムを固め、あらゆる制作ツールへ。',
     steps: [
       {
         num: '01',
         title: '脚本や物語を書く',
-        desc: '文章や台本を貼り付けるだけ。セリフ・ナレーション・効果音が自動でカットと吹き出しに整理されます。',
+        desc: '文章や台本を貼り付けるだけ。セリフ・ナレーション・効果音が自動でカットと尺、吹き出しに整理されます。',
       },
       {
         num: '02',
-        title: '好きなビューで演出する',
-        desc: '画像貼り付けや構図スタンプで直感的に配置。ボード・キャンバス・縦スクロールをいつでも切替できます。',
+        title: '生成前にテンポを検証する',
+        desc: '構図スタンプや参考画像でボード・キャンバス・縦スクロールを組み、TTS/BGM付きアニマティックで0円のまま演出を固めます。',
       },
       {
         num: '03',
-        title: 'ワンクリックで書き出し',
-        desc: 'Webtoon分割PNG、PDF、字幕(.srt)、ショットリスト、AI動画プロンプトまで一括で出力できます。',
+        title: 'テイク比較から編集・書き出しへ',
+        desc: 'Claude + Runway/Veo/Kling MCPで生成した動画をローカル保存してA/B比較し、.otio・Webtoon分割PNG・PDF・.srtへ一括出力します。',
       },
     ],
     formatsLabel: 'FORMATS',
@@ -257,7 +257,7 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   zh: {
-    metaTag: '分镜 & 条漫工作室 · 本地保存 · MIT 开源',
+    metaTag: '分镜 · 条漫 · AI 视频前期制作中枢 · 本地保存 · MIT',
     navHow: '工作流程',
     navFormats: '格式',
     navGithub: 'GitHub',
@@ -266,27 +266,27 @@ const COPY: Record<Lang, LandingCopy> = {
     heroTitle1: '故事先行。',
     heroTitle2: '不会画画也能做。',
     heroSub:
-      '无需安装，无需注册。直接在浏览器里把灵感和剧本变成清晰的分镜、条漫或短视频脚本。',
+      '在消耗 AI 视频积分前，先用动态分镜验证节奏。免登录本地保存，衔接 Claude + Runway/Veo/Kling MCP 回收本地素材、A/B 对比视频镜头，并一键导出条漫或 DaVinci/Premiere (.otio)。',
     heroPrimary: '打开 Frameiea 工作室',
-    heroMicro: '免登录 · 永久免费 · 支持离线',
+    heroMicro: '免登录 · 本地文件夹 & AUF v3 · 支持 Claude + Runway MCP',
     tryViewLive: '打开此视图',
     stepsLabel: 'WORKFLOW',
-    stepsHeading: '从灵感到成品，只需 3 步。',
+    stepsHeading: '先锁定节奏，再衔接任意生成与剪辑工具。',
     steps: [
       {
         num: '01',
         title: '输入或粘贴剧本',
-        desc: '粘贴小说或脚本，对白、旁白和音效会自动拆分成清晰的分镜格与对话气泡。',
+        desc: '粘贴小说或脚本，对白、旁白和音效会自动拆分成带时长的分镜格与对话气泡。',
       },
       {
         num: '02',
-        title: '自由编排画面',
-        desc: '粘贴参考图、使用构图印章或简单草图，在看板、画布与条漫长图之间随时切换预览。',
+        title: '渲染前先验证节奏',
+        desc: '用参考图、构图印章或草图在看板、画布与条漫视图间编排，并通过 TTS/BGM 动态分镜零成本打磨节奏。',
       },
       {
         num: '03',
-        title: '一键导出成品',
-        desc: '支持导出条漫切片 PNG、PDF、字幕 (.srt)、分镜表以及风格一致的 AI 视频提示词。',
+        title: '回收素材并多格式交付',
+        desc: '搭配 Claude + Runway/Veo/Kling MCP 将生成的视频收回本地进行 A/B 挑选，一键导出 .otio、条漫切片 PNG、PDF 与 .srt 字幕。',
       },
     ],
     formatsLabel: 'FORMATS',
@@ -323,7 +323,7 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   es: {
-    metaTag: 'ESTUDIO DE STORYBOARD Y WEBTOON · LOCAL-FIRST · MIT',
+    metaTag: 'STORYBOARD, WEBTOON Y PREPRODUCCIÓN VIDEO IA · LOCAL-FIRST · MIT',
     navHow: 'Flujo',
     navFormats: 'Formatos',
     navGithub: 'GitHub',
@@ -332,27 +332,27 @@ const COPY: Record<Lang, LandingCopy> = {
     heroTitle1: 'Primero la historia.',
     heroTitle2: 'Dibujar es opcional.',
     heroSub:
-      'Convierte cualquier idea o guion en un storyboard, webtoon o plan de video corto directo en tu navegador — sin registro y guardado en tu dispositivo.',
+      'Valida el ritmo con animáticas antes de gastar créditos de video IA. Captura tomas de Claude + Runway/Veo/Kling MCP en tu carpeta local, compara tomas A/B y exporta a Webtoon o DaVinci/Premiere (.otio) sin cuenta.',
     heroPrimary: 'Abrir Frameiea Studio',
-    heroMicro: 'Sin cuenta · Gratis para siempre · Funciona sin conexión',
+    heroMicro: 'Sin cuenta · Carpeta local y AUF v3 · Compatible con Claude y Runway MCP',
     tryViewLive: 'Abrir esta vista',
     stepsLabel: 'WORKFLOW',
-    stepsHeading: 'Tres pasos del borrador a la exportación.',
+    stepsHeading: 'Valida el ritmo primero. Renderiza y edita donde quieras.',
     steps: [
       {
         num: '01',
         title: 'Escribe o pega tu guion',
-        desc: 'Pega tu historia o diálogo. Frameiea separa escenas, narración y efectos en viñetas limpias automáticamente.',
+        desc: 'Pega tu historia o diálogo. Frameiea separa escenas, tiempos, narración y efectos en viñetas limpias automáticamente.',
       },
       {
         num: '02',
-        title: 'Organiza a tu ritmo',
-        desc: 'Agrega imágenes de referencia, sellos de encuadre o bocetos simples. Cambia entre Tablero, Lienzo y Scroll.',
+        title: 'Prueba el ritmo antes de generar',
+        desc: 'Usa referencias, sellos de encuadre o bocetos en Tablero, Lienzo y Scroll, y reproduce la animática con TTS/BGM sin gastar créditos.',
       },
       {
         num: '03',
-        title: 'Exporta en un clic',
-        desc: 'Descarga PNGs cortados para webtoon, PDF, subtítulos (.srt), listas de planos o prompts para video IA.',
+        title: 'Reúne tomas y exporta a cualquier flujo',
+        desc: 'Combina Frameiea MCP con Claude + Runway/Veo/Kling para guardar tomas locales, comparar A/B y exportar .otio, PNGs de webtoon, PDF o .srt.',
       },
     ],
     formatsLabel: 'FORMATS',
@@ -695,20 +695,20 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
           <div className="mt-4 grid grid-cols-1 divide-y divide-[#23262f] rounded-xl border border-[#23262f] bg-[#0c0d10]/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
             {[
               {
-                label: 'AI VIDEO & IMAGE',
-                value: 'Kling · Veo · Runway · Midjourney · ComfyUI',
+                label: 'AGENT & AI VIDEO LOOP',
+                value: 'Claude + Runway MCP · Veo 3.1 · Kling 3.0 · Seedance · Sora · ComfyUI',
               },
               {
-                label: 'NLE & ANIMATIC',
-                value: 'DaVinci · Premiere (.otio/.otioz) · WebM · SRT',
+                label: 'PRE-VIZ & NLE CONFORM',
+                value: 'TTS/BGM Animatic · A/B Video Takes · DaVinci & Premiere (.otio) · SRT',
               },
               {
-                label: 'ART & SCREENPLAY',
-                value: 'Clip Studio & Photoshop (.psd) · Krita · Final Draft (.fdx)',
+                label: 'WEBTOON & SCREENPLAY',
+                value: '3:4 Scroll Slices · Clip Studio & PSD · Krita (.ora) · Fountain & FDX',
               },
               {
-                label: 'OPEN STANDARD & AGENTS',
-                value: 'Claude & Cursor MCP · Remix PNG · Obsidian Canvas · AUF v3',
+                label: 'LOCAL-FIRST OPEN HUB',
+                value: 'board.auf.json + assets/ · AUF v3 · Remix PNG · Zero-Server #share=',
               },
             ].map((item) => (
               <div key={item.label} className="px-4 py-3">

@@ -17,12 +17,12 @@ Drawing skill should never gatekeep visual storytelling. A cut with just action 
 ### 2. Beat & Pacing First
 A storyboard is a tool for **time and rhythm**, not polished art. Story arcs (`Intro / Event / Tension / Climax`), webtoon spacing, and cut durations are interactive controls you can adjust and play back as an animatic.
 
-### 3. One Story, Any Format
-Webtoon (`3:4`), Film (`16:9`), Shorts/Reels (`9:16`), SNS (`1:1`), and AI video prompts (`Midjourney`, `Kling`, `Runway`, `Veo`, `ComfyUI`) are just different views of the same story. Write it once and export it anywhere.
+### 3. One Story, Any Format or Engine
+Webtoon (`3:4`), Film (`16:9`), Shorts/Reels (`9:16`), SNS (`1:1`), NLE timelines (`.otio`), and AI video engines (`Runway`, `Veo`, `Kling`, `Seedance`, `Hailuo`, `Sora`, `ComfyUI`) are just projections of the same story. Plan it once, verify timing at $0 before spending generation credits, and never get locked into a single vendor.
 
-### 4. Grow at Your Own Pace
-Never switch apps between writing and visual planning. Inside a single cut, move smoothly from idea to final output:
-> **Text Beat / Script → Framing Guides & Stamps / Rough Sketch → Reference or AI Image Takes → Final Export**
+### 4. Grow at Your Own Pace — Your Director's Desk
+Never switch apps between writing, blocking, and take review. Inside a single cut, move smoothly from idea to final assembly—whether you draw by hand or pair Frameiea MCP with AI agents like Claude + Runway MCP:
+> **Text Beat / Script → Framing Guides & Animatic Pre-Viz → Multi-Engine Image/Video Takes (A/B Compare) → NLE / Webtoon Export**
 
 ### 5. Your Files, Zero Friction
 No accounts, no onboarding walls, and no cloud lock-in. Everything saves automatically in your browser and exports to open, portable formats (`.auf.json`, PNG, PDF, Markdown, CSV).

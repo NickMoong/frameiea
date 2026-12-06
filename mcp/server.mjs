@@ -18,6 +18,8 @@ const rl = readline.createInterface({
   crlfDelay: Infinity,
 })
 
+let requestQueue = Promise.resolve()
+
 rl.on('line', (line) => {
   const trimmed = line.trim()
   if (!trimmed) return
@@ -31,24 +33,34 @@ rl.on('line', (line) => {
       id: null,
       error: { code: -32700, message: 'Parse error' },
     }
-    process.stdout.write(`${JSON.stringify(errRes)}\n`)
+    requestQueue = requestQueue.then(() => {
+      process.stdout.write(`${JSON.stringify(errRes)}\n`)
+    })
     return
   }
 
-  try {
-    const res = handleJsonRpcRequest(req)
-    if (res !== null) {
-      process.stdout.write(`${JSON.stringify(res)}\n`)
+  requestQueue = requestQueue.then(async () => {
+    try {
+      const res = await handleJsonRpcRequest(req)
+      if (res !== null) {
+        process.stdout.write(`${JSON.stringify(res)}\n`)
+      }
+    } catch (err) {
+      const errRes = {
+        jsonrpc: '2.0',
+        id: req?.id ?? null,
+        error: {
+          code: -32603,
+          message: err instanceof Error ? err.message : 'Internal error',
+        },
+      }
+      process.stdout.write(`${JSON.stringify(errRes)}\n`)
     }
-  } catch (err) {
-    const errRes = {
-      jsonrpc: '2.0',
-      id: req?.id ?? null,
-      error: {
-        code: -32603,
-        message: err instanceof Error ? err.message : 'Internal error',
-      },
-    }
-    process.stdout.write(`${JSON.stringify(errRes)}\n`)
-  }
+  })
+})
+
+rl.on('close', () => {
+  void requestQueue.finally(() => {
+    process.exit(0)
+  })
 })

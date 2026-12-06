@@ -1,58 +1,22 @@
-# Frameiea MCP Server & Official Agent Plugin (Zero-Dependency)
+# Frameiea MCP Server (Zero-Dependency · AUF v3)
 
-Connect **Claude Code**, **Google Antigravity**, **Cursor**, **Windsurf**, or **Claude Desktop** directly to **Frameiea** so your coding/creative agent can run the full storyboard and AI video loop locally — **zero backend, zero login, zero `npm install`**.
-
-- **Read / Write / Patch Local Boards**: Directly creates and edits `board.auf.json` + `assets/<sha256>.<ext>` folders 100% compatible with Frameiea's browser **Local Folder Sync**.
-- **Universal 6-Engine AI Video Compiler**: Compiles native prompts, multi-shot sequences, and `auf-ai-video-pack/1.0` execution manifests for **Google Veo 3.1**, **Kling 3.0**, **Seedance 2.5**, **Hailuo (MiniMax)**, **Runway Gen-4.5**, and **OpenAI Sora** (plus Midjourney & ComfyUI).
-- **Closed-Loop Video Take Ingestion**: Attaches rendered `.mp4`/`.webm`/`.mov` video clips and keyframe images back onto cuts with SHA-256 deduplication and C2PA provenance so Frameiea plays them live.
-- **Zero-Backend Preview & NLE Round-Trip**: Mints clickable `https://frameiea.com/#share=v1...` live preview links and exports/conforms OpenTimelineIO (`.otio`), `.srt`, Fountain, Final Draft (`.fdx`), Obsidian Canvas, and CapCut.
+Connect **Claude Desktop, Claude Code, Cursor, Windsurf, or Antigravity** directly to **Frameiea** (`board.auf.json` + `assets/`) so your agent can plan storyboards, let you verify pacing with a `$0` TTS/BGM animatic, compile 6-engine AI video manifests, **permanently capture expiring cloud video URLs (like Runway Creative MCP's 24h links) into local `assets/`**, and export OpenTimelineIO (`.otio`) timelines — with **zero backend and zero login**.
 
 ---
 
-## 1. Install in Claude Code
+## Quick Setup (Node.js >= 18, Zero External Dependencies)
 
-### Option A: Official Plugin (Recommended — installs MCP Server + Skills together)
-```text
+### Option A: Claude Code / Antigravity Plugin (Recommended)
+
+```bash
+# Claude Code (installs Frameiea MCP + Storyboard & 6-Engine AI Video skills)
 /plugin install frameiea --marketplace NickMoong/frameiea
-```
-*(Or in two steps on older versions: `/plugin marketplace add NickMoong/frameiea` then `/plugin install frameiea@frameiea`.)*
 
-### Option B: Standalone MCP Server via CLI
-```bash
-# Via npx (once published to npm)
-claude mcp add frameiea -- npx -y -p frameiea frameiea-mcp
-
-# Or directly from a local clone (Node.js >= 18, zero npm install required)
-claude mcp add frameiea -- node /absolute/path/to/frameiea/mcp/server.mjs
-```
-
----
-
-## 2. Install in Google Antigravity
-
-### Option A: Official Antigravity Plugin (Recommended — installs MCP Server + Skills together)
-```bash
+# Google Antigravity
 agy plugin install https://github.com/NickMoong/frameiea
 ```
-*(Or from a local clone: `agy plugin install ./path/to/frameiea`.)*
 
-### Option B: Manual Global MCP Config (`~/.gemini/config/mcp_config.json`)
-```json
-{
-  "mcpServers": {
-    "frameiea": {
-      "command": "node",
-      "args": ["/absolute/path/to/frameiea/mcp/server.mjs"]
-    }
-  }
-}
-```
-
----
-
-## 3. Install in Cursor, Windsurf, or Claude Desktop
-
-Add to your MCP configuration (`mcp.json` / `claude_desktop_config.json`):
+### Option B: Direct Stdio Config (Claude Desktop / Cursor / Windsurf)
 
 ```json
 {
@@ -65,40 +29,64 @@ Add to your MCP configuration (`mcp.json` / `claude_desktop_config.json`):
 }
 ```
 
+Or via `npx` once published:
+
+```json
+{
+  "mcpServers": {
+    "frameiea": {
+      "command": "npx",
+      "args": ["-y", "-p", "frameiea", "frameiea-mcp"]
+    }
+  }
+}
+```
+
 ---
 
-## Exposed MCP Tools (10)
+## Closed-Loop Recipe: Frameiea MCP + Runway Creative MCP in Claude
 
-| Tool | Purpose | Key Inputs / Output |
+Runway Creative MCP (`https://mcp.runwayml.com/mcp`) renders clips on demand, while **Frameiea MCP** acts as your local-first **Director's Desk & Asset Hub**:
+
+1. **Connect both MCPs in Claude:**
+   - **Claude Code:**
+     ```bash
+     /plugin install frameiea --marketplace NickMoong/frameiea
+     claude mcp add --transport http runway https://mcp.runwayml.com/mcp
+     ```
+   - **Claude Desktop:** Add `frameiea` in `claude_desktop_config.json` (above) and add **Runway** under *Settings → Connectors → Add Custom Connector* (`https://mcp.runwayml.com/mcp`).
+2. **Block & Pre-Viz at `$0` (before burning Runway credits):**
+   > *"Plan a 30s 9:16 cyberpunk courier Short into `./neon-short` using Frameiea (`write_storyboard_file` with `folderMode: true`), lock a consistent Style Bible & Character Anchors, and give me the preview link."*
+   - Open `./neon-short` in [frameiea.com](https://frameiea.com/) (**Local Folder**), play the **TTS + BGM Animatic**, and tune your 3-second hook and cut durations for free.
+3. **Compile & Render via Runway MCP:**
+   > *"Compile a `runway_video` manifest for `./neon-short` (`compile_ai_video_manifest`), then generate Cut 1–3 with Runway MCP (`runway_generateVideo`)."*
+4. **Capture Expiring 24h Runway URLs Permanently into Local `assets/`:**
+   > *"Attach each finished Runway clip URL back onto its cut in `./neon-short` via Frameiea `attach_cut_media` (`mediaUrl`, `engine: "runway_video"`, `promptUsed`)."*
+   - Works even in **Claude Desktop (no shell required)** — Frameiea downloads the signed URL, strips secret query parameters, deduplicates by SHA-256 into `./neon-short/assets/<hash>.mp4`, and records C2PA provenance.
+5. **Compare A/B Video Takes & Ship to NLE:**
+   - Generate an alternate take (e.g. Runway Gen-4.5 vs Google Veo 3.1 or Kling 3.0) on the same cut, open **Focus Stage → A/B Compare** (synchronized dual video playback) or swap takes live inside **Animatic Player**, then call `export_storyboard_format` (`target: "otio"` or `"srt"`) for DaVinci Resolve / Premiere Pro.
+
+---
+
+## Exposed Tools (10)
+
+| Tool | What It Does | Output |
 | :--- | :--- | :--- |
-| `create_storyboard_link` | Build an AUF v3 storyboard from structured cuts + Style Bible | Clickable `https://frameiea.com/#share=v1...` URL + `aufDocument` + `audit` |
-| `script_to_storyboard_link` | Auto-split a raw text script (`"dialogue"`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`) | Clickable live preview/remix URL + structured cuts |
-| `read_storyboard_file` | Read & audit local `.auf.json` or unpacked folder (`<dir>/board.auf.json`) | Token-safe summary (strips base64 blobs), disk asset status, Shorts/format audit |
-| `write_storyboard_file` | Save AUF v3 board to disk (`.auf.json` or `<dir>/board.auf.json`) | Accepts `aufDocument`, `cuts`, or raw `script`; returns saved path + `#share=` URL |
-| `patch_storyboard_cut` | Non-destructively `update`, `append`, `insert`, or `delete` a cut or Style Bible | Preserves sketches, overlays, unrelated cuts, and attached video/image takes |
-| `compile_ai_prompts` | Compile shot-by-shot or multi-shot prompts (`paste_ready`, `multishot`, `structured`) | Supports Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, Sora, Midjourney, ComfyUI |
-| `compile_ai_video_manifest` | Compile machine-readable `auf-ai-video-pack/1.0` execution manifest | Duration snapping, ratio adaptation, compatibility warnings, FLF2V paths, multi-shot passes |
-| `attach_cut_media` | Attach generated `.mp4`/`.webm`/`.mov` or `.png`/`.jpg`/`.webp` take onto a cut | SHA-256 `assets/<hash>.<ext>` (`auf-asset://`), auto-matches cut & engine from filename |
-| `export_storyboard_format` | Export middleware formats (`otio`, `srt`, `fountain`, `fdx`, `canvas`, `capcut`, `storyboarder`, `divina`, `auf`) | Returns text or writes directly to `outputPath` |
-| `conform_storyboard_otio` | Pull edited OpenTimelineIO (`.otio`) timing & cut order back into AUF v3 | Losslessly updates `board.auf.json` in place without losing visuals or Style Bible |
+| `write_storyboard_file` | Creates/updates a validated AUF v3 storyboard on disk (`.auf.json` or unpacked `<dir>/board.auf.json` folder) | Saved path + Format Audit + `#share=v1` URL |
+| `read_storyboard_file` | Reads a local `.auf.json` or folder workspace without bloating context with binary blobs | Structured cut list, Style Bible, attached media status |
+| `patch_storyboard_cut` | Non-destructively updates, appends, inserts, or deletes cuts (or updates Style Bible/anchors) | Patched board + updated audit & share link |
+| `compile_ai_video_manifest` | Compiles an `auf-ai-video-pack/1.0` execution manifest with duration snaps, ratio adaptation, multi-shot passes & warnings | JSON manifest for **Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, Sora** |
+| `compile_ai_prompts` | Compiles shot-by-shot or multi-shot prompts (`paste_ready`, `multishot`, `structured`) | Clean prompts for all 6 video engines + Midjourney + ComfyUI |
+| `attach_cut_media` | Attaches a local file (`mediaPath`) **or downloads a remote HTTP/HTTPS URL (`mediaUrl`)** into `assets/<sha256>.<ext>` with C2PA provenance | Content-addressed `auf-asset://` candidate bound to cut |
+| `export_storyboard_format` | Converts a storyboard to middleware formats | `.otio`, `.srt`, `.fountain`, `.fdx`, Obsidian `.canvas`, CapCut, Storyboarder, DiViNa |
+| `conform_storyboard_otio` | Re-imports timing & cut order edits from DaVinci/Premiere `.otio` non-destructively | Conformed AUF v3 board preserving sketches, bubbles & video takes |
+| `create_storyboard_link` | Builds an AUF v3 storyboard directly in memory and mints a share link | Clickable `https://frameiea.com/#share=v1...` Read-Only Animatic & Remix URL |
+| `script_to_storyboard_link` | Auto-splits raw scripts (`"dialogue"`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`) into cuts | Clickable Frameiea preview/remix URL + AUF v3 JSON |
 
-## Exposed MCP Prompts (3)
+## Exposed Workflow Prompts (3)
 
-| Prompt | Description |
+| Prompt | Purpose |
 | :--- | :--- |
-| `plan_ai_video_storyboard` | Plan a storyboard with locked Style Bible, save `board.auf.json`, mint preview link, and compile a 6-engine manifest |
-| `batch_render_ai_video` | Inspect local board, compile `auf-ai-video-pack/1.0`, generate clips, and attach `.mp4` takes back with `attach_cut_media` |
-| `script_to_webtoon_or_shorts` | Convert raw text script into a Webtoon or Shorts storyboard with format audit & live preview URL |
-
-## Bundled Agent Skills (2)
-
-- [`skills/frameiea-storyboard/SKILL.md`](../skills/frameiea-storyboard/SKILL.md) — Storyboard, Webtoon, Shorts, Local Folder Sync, and NLE export/conform workflow.
-- [`skills/frameiea-ai-video/SKILL.md`](../skills/frameiea-ai-video/SKILL.md) — 6-Engine AI Video Production workflow + [`references/ai-video-engines.md`](../skills/frameiea-ai-video/references/ai-video-engines.md).
-
----
-
-## Example Prompts for Claude Code & Antigravity
-
-- *"Plan a 30-second cyberpunk courier YouTube Short with a <= 2.5s hook, lock a neon-rain Style Bible, save `./storyboard/board.auf.json`, and compile a Google Veo 3.1 execution manifest."*
-- *"Read `./storyboard`, compile Kling 3.0 multi-shot passes, and show any duration or aspect-ratio warnings."*
-- *"Attach all rendered clips in `./renders/*.mp4` to their matching cuts in `./storyboard/board.auf.json` and export `timeline.otio` + `captions.srt`."*
+| `plan_ai_video_storyboard` | End-to-end storyboard planning, Style Bible lock, local folder save & engine manifest compilation |
+| `batch_render_ai_video` | Closed-loop manifest compilation, rendering (Runway MCP / CLI), and `attach_cut_media` (`mediaPath` or `mediaUrl`) ingestion |
+| `script_to_webtoon_or_shorts` | Raw script → structured Webtoon or Shorts board with format diagnostics and clickable share link |

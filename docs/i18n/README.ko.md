@@ -4,8 +4,8 @@
 
 # Frameiea
 
-### 그림을 못 그려도 괜찮습니다. 브라우저에서 바로 만드는 스토리보드 & 웹툰 스튜디오.
-**그림 실력 불필요 · 설치 없음 · 로그인 없음 · 100% 무료 & 내 기기 저장**
+### 스토리보드 · 웹툰 · AI 영상 프리프로덕션을 위한 로컬-퍼스트 감독의 책상.
+**스토리 우선 · 그림은 선택 · 로그인 없음 · 클라우드 종속 없음 · Claude + Runway/Veo/Kling MCP 연동**
 
 <br />
 
@@ -19,7 +19,7 @@
 
 [English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
 
-[3단계 사용법](#-3단계-사용법) · [3가지 화면](#-3가지-화면) · [5가지 포맷](#-5가지-포맷) · [단축키](#-단축키) · [개발자 안내](#-개발자-안내)
+[왜 Frameiea인가](#-claude--runway-mcp-시대에-왜-frameiea인가) · [3단계 사용법](#-3단계-사용법) · [3가지 화면](#-3가지-화면) · [5가지 포맷](#-5가지-포맷) · [MCP & 에이전트](#-무서버-리믹스--멀티-mcp-에이전트-허브) · [개발자 안내](#-개발자-안내)
 
 <br />
 
@@ -35,7 +35,19 @@
 
 > **"그림이 아닌, 창작자의 스토리가 중요하다."** — [디자인 철학 보기](../../PHILOSOPHY.md)
 
-먼저 장면과 대사를 적고, 레퍼런스 이미지나 간단한 구도 스탬프를 올려 영상처럼 호흡을 미리 본 뒤, 웹툰·쇼츠·영상·AI 제작용 파일로 한 번에 내보내세요. **한국어 / 영어** UI 전환 및 오프라인 작업을 지원합니다.
+먼저 장면과 대사를 적고 **AI 영상 크레딧을 태우기 전에 TTS+BGM 애니매틱으로 리듬부터 확정**하세요. 이후 Claude + Runway/Veo/Kling MCP로 생성한 영상 테이크를 로컬 보드로 회수해 **A/B 비교**하고, 웹툰 분할 PNG나 편집기(`DaVinci Resolve` / `Premiere Pro`용 `.otio`)로 한 번에 내보낼 수 있습니다. **5개 언어(`EN · KO · JA · ZH · ES`)**와 완전 오프라인 작업을 지원합니다.
+
+---
+
+## 🎯 Claude + Runway MCP 시대에 왜 Frameiea인가?
+
+**Claude + Runway MCP** 조합은 개별 컷을 빠르게 뽑아주는 데 탁월하지만, 채팅창은 **1차원 텍스트 스크롤**이고 매 생성마다 크레딧이 차감되며 클라우드 링크는 24시간 뒤 만료됩니다. **Frameiea는 AI 생성기 앞단(리듬 검증)과 뒷단(에셋 회수·테이크 선택·편집기 연결)을 맡는 로컬-퍼스트 허브입니다:**
+
+| 채팅 + 영상 MCP만으로 부족한 점 | Frameiea가 채우는 역할 (무료 · 로컬 저장) |
+| :--- | :--- |
+| **리듬 검증 전 크레딧 낭비** | 영상 1컷도 뽑기 전에 **TTS/BGM 애니매틱**으로 3초 훅·컷 전환·60초 페이싱을 먼저 확정 |
+| **12컷 이상 흐름 파악 및 A/B 비교 불가** | 공간 **Canvas · Board · 웹툰 Scroll** 뷰 + **나란히 A/B 비디오 테이크 비교 & 애니매틱 실시간 테이크 전환** |
+| **24시간 임시 URL & 단일 벤더 종속** | 로컬 폴더(`board.auf.json` + `assets/`)에 `attach_cut_media`(`mediaUrl`)로 영구 회수 · 컷별 Runway/Veo/Kling 믹스 · `.otio`로 DaVinci/Premiere 직결 |
 
 ---
 
@@ -43,9 +55,9 @@
 
 | 단계 | 내가 하는 일 | 결과물 |
 | :---: | :--- | :--- |
-| **1. 쓰기** | 대본·소설을 붙여넣거나 컷 추가 | 대사·나레이션·효과음을 자동으로 컷과 말풍선으로 분할 |
-| **2. 연출** | 이미지 붙여넣기(`Ctrl+V`), 구도 스탬프, 가벼운 스케치 | **Canvas · Board · Scroll** 실시간 동기화 + 영상처럼 호흡 미리보기 |
-| **3. 내보내기** | 원하는 포맷 선택 후 원클릭 내보내기 | **웹툰 분할 PNG**, **PDF**, **`.srt` 자막**, **샷리스트(CSV/MD)**, **AI 프롬프트** (Midjourney, Kling, Runway, Veo, ComfyUI) |
+| **1. 설계** | 대본·소설을 붙여넣거나 컷 추가 | 대사·나레이션·효과음을 자동으로 컷·예상 시간·말풍선으로 분할 |
+| **2. 리듬 검증** | 레퍼런스 이미지(`Ctrl+V`), 구도 스탬프, 가벼운 스케치 | **Canvas · Board · Scroll** 실시간 동기화 + 크레딧 0원 단계의 **TTS/BGM 애니매틱** |
+| **3. 생성·회수·출고** | **Claude + Runway/Veo/Kling MCP** 연동 또는 원클릭 내보내기 | 로컬 비디오 테이크 영구 회수, **A/B 테이크 비교**, **`.otio`**, **WebM 애니매틱**, **리믹스 PNG**, **웹툰 분할 PNG**, **PDF**, **`.srt`**, **6대 엔진 AI 영상 팩** |
 
 ---
 
@@ -75,7 +87,15 @@
 | **SNS 카드뉴스** | `1:1` | 슬라이드 글자 밀도 및 흐름 점검 |
 | **애니메이션** | `4:3` | 클래식 스토리보드 비율 및 타이밍 미리보기 |
 
-*AI 영상·이미지를 만드시나요?* **스타일 가이드**와 **캐릭터 설정**을 한 번만 적어두면 모든 컷의 프롬프트에 일관되게 반영됩니다.
+*AI 영상을 제작하시나요?* **스타일 가이드(Style Bible)**와 **캐릭터 앵커**를 한 번만 고정해 두면 모든 컷의 멀티-엔진 매니페스트에 일관되게 반영되고, 생성된 비디오 테이크를 컷별로 모아 A/B 비교할 수 있습니다.
+
+---
+
+## 🔗 무서버 리믹스 & 멀티-MCP 에이전트 허브
+
+- **멀티-MCP 폐루프 (`Frameiea MCP` + `Runway MCP` / `Veo` / `ComfyUI`):** 의존성 0개의 [`mcp/server.mjs`](../../mcp/README.md)(도구 10종 + 워크플로 프롬프트 3종)를 Claude Desktop · Claude Code · Cursor에서 **Runway Creative MCP**와 함께 연결하세요:
+  > **`board.auf.json` 기획 → Frameiea 애니매틱으로 리듬 검증 → `compile_ai_video_manifest` → Runway MCP/Veo/Kling 생성 → 24시간 만료 URL을 `attach_cut_media`(`mediaUrl`)로 로컬 `assets/` 영구 회수 → A/B 비디오 테이크 비교 → DaVinci/Premiere `.otio` 내보내기**
+- **리믹스 가능 PNG & 무서버 `#share=` 링크:** 내보낸 PNG 메타데이터에 원본 `.auf.json`이 자동 내장되어 브라우저에 드래그하면 즉시 복원·편집할 수 있으며, `#share=` 링크로 로그인 없이 애니매틱 감상·리믹스가 가능합니다.
 
 ---
 
@@ -128,7 +148,7 @@ npm run dev
 | **캔버스 & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | 무한 비트 그래프 & 카드 드래그 정렬 |
 | **스케치** | `perfect-freehand` | 가변 굵기 SVG 스트로크, 스탬프, 화살표, 박스 |
 | **상태 & 저장** | `zustand`, `idb-keyval` | 멀티 프로젝트 IndexedDB & 40단계 Undo/Redo |
-| **코어 & 검증** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v2 검증, 포맷 투영, 내보내기 & E2E 테스트 |
+| **코어 & 검증** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v3 (`auf/3.0`) 검증, 포맷 투영, OTIO/PSD/FDX 어댑터 & E2E 테스트 |
 
 ```bash
 npm run typecheck   # TypeScript 타입 체크
@@ -137,7 +157,7 @@ npm run build       # 정적 빌드 (dist/)
 npm run test:e2e    # Playwright E2E 테스트
 ```
 
-- **오픈 표준:** 프로젝트는 무손실 **AUF v2 (`.auf.json`)** 오픈 포맷으로 가져오기/내보내기 됩니다 ([명세](../AUF_V2_SPEC.md)).
+- **오픈 표준:** 프로젝트는 무손실 **AUF v3 (`auf/3.0`, AUF v2 하위 호환)** 오픈 포맷으로 가져오기/내보내기 됩니다 ([명세](../AUF_V3_SPEC.md)).
 - **배포:** 정적 빌드(`dist/`)는 `.github/workflows/deploy.yml`을 통해 GitHub Pages에 자동 배포됩니다.
 
 </details>
@@ -148,4 +168,4 @@ npm run test:e2e    # Playwright E2E 테스트
 
 [MIT License](../../LICENSE) 오픈소스입니다. 버그 제보, 기능 제안, PR 모두 환영합니다!
 
-[디자인 철학](../../PHILOSOPHY.md) · [AUF v2 명세](../AUF_V2_SPEC.md) · [커스텀 도메인](../CUSTOM_DOMAIN.md) · [기여 가이드](../../CONTRIBUTING.md) · [변경 이력](../../CHANGELOG.md) · [보안 안내](../../SECURITY.md) · [행동 강령](../../CODE_OF_CONDUCT.md)
+[디자인 철학](../../PHILOSOPHY.md) · [로드맵](../ROADMAP.md) · [AUF v3 명세](../AUF_V3_SPEC.md) · [MCP 연동 가이드](../../mcp/README.md) · [기여 가이드](../../CONTRIBUTING.md) · [변경 이력](../../CHANGELOG.md) · [보안 안내](../../SECURITY.md)

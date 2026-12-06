@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   BookmarkPlus,
+  Columns2,
   Copy,
   CopyPlus,
   Crosshair,
@@ -1069,6 +1070,17 @@ export function CutInspector() {
                     {t('inspector.visualTakes', { count: cut.visuals.candidates.length })}
                   </span>
                   <div className="flex items-center gap-1">
+                    {cut.visuals.candidates.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => setFocusCutId(cut.id)}
+                        title={t('take.compareAb')}
+                        className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50/60 px-1.5 py-1 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                      >
+                        <Columns2 className="h-3 w-3" />
+                        <span>{t('take.compareAb')}</span>
+                      </button>
+                    )}
                     {cut.visuals.candidates.length > 0 && (
                       <button
                         type="button"
@@ -1100,45 +1112,98 @@ export function CutInspector() {
                   </div>
                 </div>
                 {cut.visuals.candidates.length > 0 ? (
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {cut.visuals.candidates.map((cand, idx) => {
-                      const active =
-                        (cut.visuals.activeCandidateId ?? cut.visuals.candidates[0]?.id) === cand.id
-                      return (
-                        <div
-                          key={cand.id}
-                          onClick={() => setActiveCandidate(cut.id, cand.id)}
-                          className={`group relative cursor-pointer overflow-hidden rounded-lg border transition ${
-                            active
-                              ? 'border-indigo-500 ring-2 ring-indigo-500/30'
-                              : 'border-zinc-200 opacity-75 hover:opacity-100 dark:border-zinc-800'
-                          }`}
-                        >
-                          <CutVisualMedia
-                            visual={cand}
-                            className="h-14 w-full object-cover"
-                            previewMode="hover"
-                            showBadge={false}
-                          />
-                          <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 font-mono text-[9px] font-medium text-white">
-                            {cand.kind === 'video' ? `V${idx + 1}` : `T${idx + 1}`}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              removeCandidate(cut.id, cand.id)
-                            }}
-                            className="absolute right-0.5 top-0.5 hidden rounded bg-black/70 p-0.5 text-white hover:bg-red-600 group-hover:block"
-                            title={t('inspector.deleteTake')}
-                            aria-label={t('inspector.deleteTake')}
+                  <>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {cut.visuals.candidates.map((cand, idx) => {
+                        const active =
+                          (cut.visuals.activeCandidateId ?? cut.visuals.candidates[0]?.id) === cand.id
+                        const engineTag = cand.provenance?.generator || cand.label
+                        return (
+                          <div
+                            key={cand.id}
+                            onClick={() => setActiveCandidate(cut.id, cand.id)}
+                            className={`group relative cursor-pointer overflow-hidden rounded-lg border transition ${
+                              active
+                                ? 'border-indigo-500 ring-2 ring-indigo-500/30'
+                                : 'border-zinc-200 opacity-75 hover:opacity-100 dark:border-zinc-800'
+                            }`}
                           >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
+                            <CutVisualMedia
+                              visual={cand}
+                              className="h-14 w-full object-cover"
+                              previewMode="hover"
+                              showBadge={false}
+                            />
+                            <span className="absolute bottom-0.5 left-0.5 max-w-[calc(100%-0.25rem)] truncate rounded bg-black/75 px-1 font-mono text-[9px] font-medium text-white">
+                              {cand.kind === 'video' ? `V${idx + 1}` : `T${idx + 1}`}
+                              {engineTag ? ` · ${engineTag}` : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                removeCandidate(cut.id, cand.id)
+                              }}
+                              className="absolute right-0.5 top-0.5 hidden rounded bg-black/70 p-0.5 text-white hover:bg-red-600 group-hover:block"
+                              title={t('inspector.deleteTake')}
+                              aria-label={t('inspector.deleteTake')}
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    {(() => {
+                      const activeCand =
+                        cut.visuals.candidates.find((c) => c.id === cut.visuals.activeCandidateId) ??
+                        cut.visuals.candidates[0]
+                      const gen = activeCand?.provenance?.generator || activeCand?.label
+                      const usedPrompt = activeCand?.provenance?.promptUsed || activeCand?.promptUsed
+                      const usedSeed = activeCand?.provenance?.seed ?? activeCand?.seed
+                      if (!gen && !usedPrompt && typeof usedSeed !== 'number') return null
+                      return (
+                        <div className="space-y-1 rounded-xl border border-zinc-200 bg-zinc-50/70 p-2 text-[11px] dark:border-zinc-800 dark:bg-zinc-900/60">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {gen && (
+                                <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                  {gen}
+                                </span>
+                              )}
+                              {typeof usedSeed === 'number' && (
+                                <span className="font-mono text-[10px] text-zinc-500">
+                                  #{usedSeed}
+                                </span>
+                              )}
+                            </div>
+                            {usedPrompt && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard
+                                    .writeText(usedPrompt)
+                                    .then(() =>
+                                      showToast(t('inspector.promptCopied', { target: gen || 'Take' })),
+                                    )
+                                    .catch(() => {})
+                                }}
+                                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                              >
+                                <Copy className="h-2.5 w-2.5" />
+                                {t('take.provenancePrompt')}
+                              </button>
+                            )}
+                          </div>
+                          {usedPrompt && (
+                            <p className="line-clamp-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                              {usedPrompt}
+                            </p>
+                          )}
                         </div>
                       )
-                    })}
-                  </div>
+                    })()}
+                  </>
                 ) : (
                   <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
                     {t('inspector.dropHint')}

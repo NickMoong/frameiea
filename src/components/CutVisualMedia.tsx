@@ -11,11 +11,12 @@ interface CutVisualMediaProps {
   focalPoint?: CutFocalPoint
   /** Optional AUF v3 per-format crop zoom override (`>= 1`). */
   cropZoom?: number
-  /** In Animatic playback, synchronize video playback state & speed. */
+  /** In Animatic or A/B Compare playback, synchronize video playback state, speed, audio & restart. */
   playback?: {
     playing: boolean
     speed?: number
     muted?: boolean
+    restartKey?: string | number
   }
   /** Compact mode (thumbnails, board cards, canvas nodes): hover-play muted loop. */
   previewMode?: 'hover' | 'controls' | 'static'
@@ -54,7 +55,20 @@ export function CutVisualMedia({
   useEffect(() => {
     const el = videoRef.current
     if (!el || !playback || !resolvedUrl) return
+    if (playback.restartKey !== undefined) {
+      try {
+        el.currentTime = 0
+      } catch {
+        // Ignore seek errors before metadata is loaded
+      }
+    }
+  }, [playback?.restartKey, resolvedUrl])
+
+  useEffect(() => {
+    const el = videoRef.current
+    if (!el || !playback || !resolvedUrl) return
     el.playbackRate = playback.speed ?? 1
+    el.muted = Boolean(playback.muted)
     if (playback.playing) {
       void el.play().catch(() => {
         el.muted = true
@@ -63,7 +77,7 @@ export function CutVisualMedia({
     } else {
       el.pause()
     }
-  }, [playback?.playing, playback?.speed, resolvedUrl])
+  }, [playback?.muted, playback?.playing, playback?.speed, playback?.restartKey, resolvedUrl])
 
   if (!resolvedUrl) return null
 

@@ -41,7 +41,7 @@ When the `frameiea` MCP server is connected, prefer these tools over hand-editin
 | Create / save local synced workspace | `write_storyboard_file` | Pass `filePath: "./storyboard"` with `folderMode: true` to write `storyboard/board.auf.json` compatible with Frameiea browser **Local Folder Sync** |
 | Inspect an existing board | `read_storyboard_file` | Token-safe summary (strips inline base64 blobs, verifies `assets/` files on disk, runs Shorts/format audit) |
 | Revise a single cut safely | `patch_storyboard_cut` | Non-destructive `update` / `append` / `insert` / `delete` — preserves unrelated cuts, sketches, overlays, and attached takes |
-| Attach rendered image or `.mp4` take | `attach_cut_media` | Hashes via SHA-256 into `assets/<sha256>.<ext>` (`auf-asset://`) with C2PA provenance |
+| Attach rendered image or `.mp4` take | `attach_cut_media` | Accepts local `mediaPath` **or** remote `mediaUrl` (e.g. Runway MCP 24h expiring link) — permanently stores SHA-256 `assets/<sha256>.<ext>` (`auf-asset://`) with C2PA provenance |
 | Export NLE / script / editor formats | `export_storyboard_format` | Supports `otio`, `srt`, `fountain`, `fdx`, `canvas`, `capcut`, `storyboarder`, `divina`, `auf`; optional `outputPath` writes straight to disk |
 | Pull NLE timing edits back | `conform_storyboard_otio` | Conforms cut order & frame durations from edited `.otio` back into `board.auf.json` without losing visuals or Style Bible |
 
@@ -56,4 +56,4 @@ node -e "import('./mcp/lib.mjs').then(m => { const doc = m.buildAufDocument({ ti
 
 1. Always verify `audit.warnings` (especially Shorts `<= 3.0s` opening hook and `<= 60s` total runtime) and fix or call out any issues.
 2. Give the user the clickable **`https://frameiea.com/#share=v1....`** preview/remix link when generated (unless `tooLargeForUrl` is true).
-3. When saving locally (`board.auf.json`), tell the user they can open the folder directly in Frameiea via **Open Local Folder** to visually review, sketch, or play the Animatic live.
+3. When saving locally (`board.auf.json`), tell the user they can open the folder directly in Frameiea via **Open Local Folder** to test pacing with the `$0` TTS/BGM **Animatic Player** before spending AI video credits, compare multi-engine takes in **Focus Stage → A/B Compare**, or export `.otio` to DaVinci/Premiere.

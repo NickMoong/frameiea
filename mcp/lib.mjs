@@ -28,6 +28,8 @@ export const AUF_ASSET_URI_PREFIX = 'auf-asset://'
 export const FOLDER_BOARD_FILENAME = 'board.auf.json'
 export const FOLDER_ASSETS_DIR = 'assets'
 export const MAX_INLINE_MEDIA_BYTES = 10 * 1024 * 1024
+export const MAX_REMOTE_MEDIA_BYTES = 200 * 1024 * 1024
+export const REMOTE_FETCH_TIMEOUT_MS = 60_000
 
 const FORMAT_DEFAULTS = {
   webtoon: { preset: 'webtoon', aspectRatio: 'webtoon', fps: 24, durationMs: 2500, gutterPx: 56 },
@@ -658,16 +660,40 @@ export function encodeFrameieaShareUrl(doc, baseUrl = DEFAULT_BASE_URL) {
   }
 }
 
+function getEffectiveCutDurationMs(doc, cut, formatOverride) {
+  const activeFmt = formatOverride || doc.activeFormat
+  const fmtOverride = activeFmt ? cut.formatOverrides?.[activeFmt] : undefined
+  if (typeof fmtOverride?.durationMs === 'number' && fmtOverride.durationMs >= 0) {
+    return fmtOverride.durationMs
+  }
+  if (typeof cut.direction?.durationMs === 'number' && cut.direction.durationMs >= 0) {
+    return cut.direction.durationMs
+  }
+  return FORMAT_DEFAULTS[activeFmt]?.durationMs ?? 2500
+}
+
+function getEffectiveCutAspectRatio(doc, cut, formatOverride) {
+  const activeFmt = formatOverride || doc.activeFormat
+  const fmtOverride = activeFmt ? cut.formatOverrides?.[activeFmt] : undefined
+  if (fmtOverride?.aspectRatio && VALID_RATIOS.has(fmtOverride.aspectRatio)) {
+    return fmtOverride.aspectRatio
+  }
+  if (formatOverride && FORMAT_DEFAULTS[formatOverride]) {
+    return FORMAT_DEFAULTS[formatOverride].aspectRatio
+  }
+  return cut.direction?.aspectRatio ?? doc.defaultAspectRatio ?? '16:9'
+}
+
 /**
  * Runs quick format diagnostics (Shorts 3s hook & <=60s checks, cut totals).
  */
 export function auditDocument(doc) {
   const cuts = doc.cuts ?? []
-  const totalDurationMs = cuts.reduce((sum, c) => sum + (c.direction?.durationMs ?? 2500), 0)
+  const totalDurationMs = cuts.reduce((sum, c) => sum + getEffectiveCutDurationMs(doc, c), 0)
   const warnings = []
 
   if (doc.activeFormat === 'shorts') {
-    const firstMs = cuts[0]?.direction?.durationMs ?? 2500
+    const firstMs = cuts.length > 0 ? getEffectiveCutDurationMs(doc, cuts[0]) : 2500
     if (cuts.length > 0 && firstMs > 3000) {
       warnings.push(`Opening hook cut is ${(firstMs / 1000).toFixed(1)}s (recommended <= 3.0s).`)
     }
@@ -764,11 +790,18 @@ export function loadStoryboardFromDisk(filePath) {
 export function saveStoryboardToDisk(filePath, doc, { folderMode = false } = {}) {
   const target = resolveBoardTarget(filePath, { forWrite: true, folderMode })
   fs.mkdirSync(path.dirname(target.boardPath), { recursive: true })
+  const fps = typeof doc.fps === 'number' && doc.fps > 0 ? doc.fps : 24
   const normalized = {
     $schema: doc.$schema || AUF_V3_SCHEMA_URI,
     ...doc,
     formatVersion: 3,
     spec: 'auf/3.0',
+    timing:
+      doc.timing && doc.timing.fps
+        ? doc.timing
+        : {
+            fps: Number.isInteger(fps) ? { num: fps, den: 1 } : { num: Math.round(fps * 1000), den: 1000 },
+          },
     updatedAt: Date.now(),
   }
   fs.writeFileSync(target.boardPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8')
@@ -831,8 +864,8 @@ export function summarizeStoryboardFile(filePath) {
       shotSize: cut.direction?.shotSize || 'MS',
       ...(cut.direction?.cameraAngle ? { cameraAngle: cut.direction.cameraAngle } : {}),
       ...(cut.direction?.cameraMove ? { cameraMove: cut.direction.cameraMove } : {}),
-      durationMs: cut.direction?.durationMs ?? 2500,
-      aspectRatio: cut.direction?.aspectRatio ?? doc.defaultAspectRatio ?? '16:9',
+      durationMs: getEffectiveCutDurationMs(doc, cut),
+      aspectRatio: getEffectiveCutAspectRatio(doc, cut),
       action: cut.narrative?.action || '',
       ...(cut.narrative?.dialogue ? { dialogue: cut.narrative.dialogue } : {}),
       ...(cut.narrative?.narration ? { narration: cut.narrative.narration } : {}),
@@ -1032,32 +1065,16 @@ export function patchStoryboardFile(args) {
   }
 }
 
-/**
- * Attaches a local AI-generated video clip (`.mp4`/`.webm`/`.mov`) or keyframe image
- * (`.png`/`.jpg`/`.webp`) onto a cut in a local AUF storyboard / Frameiea folder workspace.
- * Writes content-addressed `assets/<sha256_32>.<ext>` matching Frameiea's browser Local Folder Sync.
- */
-export function attachCutMediaToBoard(args) {
+function attachCutMediaBytesToBoard(args, { bytes, basename, mime, rawExt, sourceUrl = null }) {
   const { doc, boardPath, workspaceDir } = loadStoryboardFromDisk(args.filePath)
-  if (!args.mediaPath || typeof args.mediaPath !== 'string') {
-    throw new Error('mediaPath is required')
-  }
-  const resolvedMediaPath = path.resolve(args.mediaPath)
-  if (!fs.existsSync(resolvedMediaPath)) {
-    throw new Error(`Media file not found: ${resolvedMediaPath}`)
-  }
-
-  const bytes = fs.readFileSync(resolvedMediaPath)
-  const basename = path.basename(resolvedMediaPath)
-  const rawExt = path.extname(basename).replace(/^\./, '').toLowerCase()
-  const mime = EXT_TO_MIME[rawExt]
-  if (!mime) {
+  const canonicalMime = mime === 'image/jpg' ? 'image/jpeg' : mime
+  const canonicalExt = MIME_TO_EXT[canonicalMime] || rawExt
+  if (!canonicalMime || !MIME_TO_EXT[canonicalMime]) {
     throw new Error(
-      `Unsupported media extension ".${rawExt}". Supported images: png, jpg, jpeg, webp, gif, avif, svg. Supported videos: mp4, webm, mov, m4v, ogv.`,
+      `Unsupported media type "${canonicalMime || rawExt}". Supported images: png, jpg, jpeg, webp, gif, avif, svg. Supported videos: mp4, webm, mov, m4v, ogv.`,
     )
   }
-  const kind = mime.startsWith('video/') ? 'video' : 'image'
-  const canonicalExt = MIME_TO_EXT[mime] || rawExt
+  const kind = canonicalMime.startsWith('video/') ? 'video' : 'image'
 
   // Resolve target cut by cutId -> cutNumber -> filename inference
   let cutIdx = -1
@@ -1082,7 +1099,7 @@ export function attachCutMediaToBoard(args) {
   const generatorLabel =
     (args.generator && String(args.generator).trim()) ||
     (inferredEngineId ? AI_VIDEO_ENGINE_SPECS[inferredEngineId].name : undefined)
-  const isAi = Boolean(generatorLabel || args.promptUsed || inferredEngineId)
+  const isAi = Boolean(generatorLabel || args.promptUsed || inferredEngineId || sourceUrl)
   const now = Date.now()
 
   const provenance = {
@@ -1112,7 +1129,7 @@ export function attachCutMediaToBoard(args) {
         `File is ${(bytes.length / (1024 * 1024)).toFixed(1)}MB, which exceeds inline_data_url limit (10MB). Use default storageMode: "folder_asset".`,
       )
     }
-    assetUri = `data:${mime};base64,${bytes.toString('base64')}`
+    assetUri = `data:${canonicalMime};base64,${bytes.toString('base64')}`
   } else {
     const assetFilename = `${sha256.slice(0, 32)}.${canonicalExt}`
     assetUri = `${AUF_ASSET_URI_PREFIX}${FOLDER_ASSETS_DIR}/${assetFilename}`
@@ -1125,7 +1142,7 @@ export function attachCutMediaToBoard(args) {
     nextDoc.assets[assetId] = {
       id: assetId,
       kind,
-      mime,
+      mime: canonicalMime,
       uri: assetUri,
       sha256,
       bytes: bytes.length,
@@ -1177,19 +1194,158 @@ export function attachCutMediaToBoard(args) {
     assetDiskPath,
     storageMode,
     kind,
-    mime,
+    mime: canonicalMime,
     bytes: bytes.length,
     sha256,
     generator: generatorLabel ?? null,
+    ...(sourceUrl ? { capturedFromUrl: sourceUrl } : {}),
     active: setAsActive,
     totalCandidatesOnCut: cut.visuals.candidates.length,
   }
 }
 
-function buildCutContext(doc, cut, idx) {
+/**
+ * Attaches a local AI-generated video clip (`.mp4`/`.webm`/`.mov`) or keyframe image
+ * (`.png`/`.jpg`/`.webp`) onto a cut in a local AUF storyboard / Frameiea folder workspace.
+ * Writes content-addressed `assets/<sha256_32>.<ext>` matching Frameiea's browser Local Folder Sync.
+ */
+export function attachCutMediaToBoard(args) {
+  if (!args.mediaPath || typeof args.mediaPath !== 'string') {
+    throw new Error('Provide either mediaPath (local file) or mediaUrl (remote HTTP/HTTPS URL)')
+  }
+  const resolvedMediaPath = path.resolve(args.mediaPath)
+  if (!fs.existsSync(resolvedMediaPath)) {
+    throw new Error(`Media file not found: ${resolvedMediaPath}`)
+  }
+
+  const bytes = fs.readFileSync(resolvedMediaPath)
+  const basename = path.basename(resolvedMediaPath)
+  const rawExt = path.extname(basename).replace(/^\./, '').toLowerCase()
+  const mime = EXT_TO_MIME[rawExt]
+  if (!mime) {
+    throw new Error(
+      `Unsupported media extension ".${rawExt}". Supported images: png, jpg, jpeg, webp, gif, avif, svg. Supported videos: mp4, webm, mov, m4v, ogv.`,
+    )
+  }
+
+  return attachCutMediaBytesToBoard(args, { bytes, basename, mime, rawExt })
+}
+
+/**
+ * Downloads a remote HTTP/HTTPS video or image URL (e.g. Runway MCP's temporary 24h signed URL)
+ * and permanently stores it into `<workspaceDir>/assets/<sha256_32>.<ext>` attached to a cut.
+ */
+export async function attachCutMediaFromUrlToBoard(args) {
+  if (!args.mediaUrl || typeof args.mediaUrl !== 'string') {
+    throw new Error('mediaUrl must be a non-empty HTTP/HTTPS URL')
+  }
+
+  let parsed
+  try {
+    parsed = new URL(args.mediaUrl.trim())
+  } catch {
+    throw new Error(`Invalid mediaUrl: ${args.mediaUrl}`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Unsupported mediaUrl protocol "${parsed.protocol}". Only http: and https: URLs are allowed.`)
+  }
+
+  // Validate board exists before fetching remote media
+  loadStoryboardFromDisk(args.filePath)
+
+  const resp = await fetch(parsed.toString(), {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(REMOTE_FETCH_TIMEOUT_MS),
+  })
+  if (!resp.ok) {
+    throw new Error(`Failed to download mediaUrl (HTTP ${resp.status} ${resp.statusText})`)
+  }
+
+  const contentLength = Number(resp.headers.get('content-length') || 0)
+  if (Number.isFinite(contentLength) && contentLength > MAX_REMOTE_MEDIA_BYTES) {
+    throw new Error(
+      `Remote media exceeds maximum download limit (${Math.round(MAX_REMOTE_MEDIA_BYTES / (1024 * 1024))}MB).`,
+    )
+  }
+
+  const headerMime = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+  let decodedPath = parsed.pathname
+  try {
+    decodedPath = decodeURIComponent(parsed.pathname)
+  } catch {
+    // Keep raw pathname if percent-encoding is malformed
+  }
+  const urlBasename = path.basename(decodedPath || '')
+  const urlExt = path.extname(urlBasename).replace(/^\./, '').toLowerCase()
+
+  let mime = null
+  if (headerMime && MIME_TO_EXT[headerMime]) {
+    mime = headerMime
+  } else if (urlExt && EXT_TO_MIME[urlExt]) {
+    if (!headerMime || headerMime === 'application/octet-stream' || headerMime === 'binary/octet-stream') {
+      mime = EXT_TO_MIME[urlExt]
+    }
+  }
+
+  if (!mime) {
+    throw new Error(
+      `Remote URL returned unsupported media type "${headerMime || 'unknown'}" (path ext: ".${urlExt || 'none'}"). Expected video (mp4/webm/mov) or image (png/jpg/webp/gif/avif/svg).`,
+    )
+  }
+
+  const canonicalExt = MIME_TO_EXT[mime] || urlExt || 'bin'
+  const chunks = []
+  let totalBytes = 0
+
+  if (resp.body && typeof resp.body.getReader === 'function') {
+    const reader = resp.body.getReader()
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value.byteLength
+      if (totalBytes > MAX_REMOTE_MEDIA_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw new Error(
+          `Remote media download exceeded maximum limit (${Math.round(MAX_REMOTE_MEDIA_BYTES / (1024 * 1024))}MB).`,
+        )
+      }
+      chunks.push(Buffer.from(value))
+    }
+  } else {
+    const arrBuf = await resp.arrayBuffer()
+    if (arrBuf.byteLength > MAX_REMOTE_MEDIA_BYTES) {
+      throw new Error(
+        `Remote media download exceeded maximum limit (${Math.round(MAX_REMOTE_MEDIA_BYTES / (1024 * 1024))}MB).`,
+      )
+    }
+    chunks.push(Buffer.from(arrBuf))
+  }
+
+  const bytes = Buffer.concat(chunks)
+  if (bytes.length === 0) {
+    throw new Error('Remote mediaUrl returned an empty body (0 bytes).')
+  }
+
+  const safeBasename =
+    urlBasename && /\.[a-z0-9]{2,5}$/i.test(urlBasename)
+      ? urlBasename
+      : `remote_take.${canonicalExt}`
+  // Strip signed query parameters (?X-Amz-Signature=...) before recording provenance/output
+  const sanitizedSourceUrl = `${parsed.origin}${parsed.pathname}`
+
+  return attachCutMediaBytesToBoard(args, {
+    bytes,
+    basename: safeBasename,
+    mime,
+    rawExt: canonicalExt,
+    sourceUrl: sanitizedSourceUrl,
+  })
+}
+
+function buildCutContext(doc, cut, idx, formatOverride) {
   const cutCode = `CUT_${String(idx + 1).padStart(3, '0')}`
-  const ratio = cut.direction?.aspectRatio ?? doc.defaultAspectRatio ?? '16:9'
-  const durMs = cut.direction?.durationMs ?? 2500
+  const ratio = getEffectiveCutAspectRatio(doc, cut, formatOverride)
+  const durMs = getEffectiveCutDurationMs(doc, cut, formatOverride)
   const sec = (durMs / 1000).toFixed(1)
   const anchors = Array.isArray(doc.characterAnchors) ? doc.characterAnchors : []
   const cutRefs = Array.isArray(cut.refs) ? cut.refs : []
@@ -1251,8 +1407,8 @@ function formatRefTokens(refs, refTokenStyle) {
     .join('; ')
 }
 
-function formatPasteReadyEnginePrompt(doc, cut, idx, target) {
-  const ctx = buildCutContext(doc, cut, idx)
+function formatPasteReadyEnginePrompt(doc, cut, idx, target, formatOverride) {
+  const ctx = buildCutContext(doc, cut, idx, formatOverride)
   const framing = [ctx.shotProse, ctx.angleProse].filter(Boolean).join(', ')
   const visualStyle = ctx.style.visualStyle || ''
   const genre = ctx.style.genre || ''
@@ -1336,7 +1492,77 @@ function formatPasteReadyEnginePrompt(doc, cut, idx, target) {
   return parts.join(' ')
 }
 
-function groupCutsIntoMultiShotPasses(doc, target) {
+function formatSingleCutPrompt(doc, cut, idx, target, mode = 'structured', formatOverride) {
+  const style = doc.styleBible ?? {}
+  const ctx = buildCutContext(doc, cut, idx, formatOverride)
+  const spec = AI_VIDEO_ENGINE_SPECS[target]
+
+  if (target === 'midjourney') {
+    const refText = ctx.refs.map((r) => (r.summary ? `${r.title}: ${r.summary}` : r.title)).join(' | ')
+    const body = [ctx.cameraDesc, ctx.sceneCore, refText, style.visualStyle, ctx.actMood, style.continuityNotes]
+      .filter(Boolean)
+      .join(', ')
+    const noFlag = style.negativePrompt ? ` --no ${style.negativePrompt}` : ''
+    return `[${ctx.cutCode}] ${body} --ar ${MJ_ASPECT_MAP[ctx.ratio] ?? '16:9'}${noFlag} --v 6.1`
+  }
+
+  if (spec) {
+    const snap = snapDurationForEngine(ctx.durMs, target)
+    const ratioInfo = resolveEngineAspectRatio(ctx.ratio, target)
+    const pasteBody = formatPasteReadyEnginePrompt(doc, cut, idx, target, formatOverride)
+
+    if (mode === 'paste_ready') {
+      return `--- ${ctx.cutCode} (${ctx.sec}s -> ${spec.shortName} ${snap.snappedSec}s · ${ratioInfo.resolved}) ---\n${pasteBody}`
+    }
+
+    if (target === 'hailuo_video' || target === 'runway_video' || target === 'sora_video') {
+      return [
+        `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio}) [${spec.name} · ${snap.snappedSec}s · ${ratioInfo.resolved}]`,
+        pasteBody,
+        !spec.nativeAudio && ctx.cleanDial ? `Dialogue Note (Post): "${ctx.cleanDial}"` : '',
+        !spec.nativeAudio && ctx.sfx ? `SFX Note (Post): ${ctx.sfx}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    }
+
+    const refText = formatRefTokens(ctx.refs, spec.refTokenStyle)
+    return [
+      `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio}) [${spec.name} · ${snap.snappedSec}s · ${ratioInfo.resolved}]`,
+      `Scene/Action: ${ctx.sceneCore}`,
+      ctx.cameraDesc ? `Camera & Shot: ${ctx.cameraDesc} (${ctx.moveProse})` : '',
+      style.visualStyle ? `Style Bible: ${style.visualStyle}` : '',
+      ctx.actMood ? `Beat Mood: ${ctx.actMood}` : '',
+      refText ? `Subject Refs: ${refText}` : '',
+      ctx.cleanDial ? `Dialogue: "${ctx.cleanDial}"` : '',
+      ctx.narration ? `Narration: ${ctx.narration}` : '',
+      ctx.sfx ? `Audio/SFX: ${ctx.sfx}` : '',
+      style.negativePrompt && spec.supportsNegativePrompt ? `Avoid: ${style.negativePrompt}` : '',
+      style.continuityNotes ? `Continuity: ${style.continuityNotes}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  const refText = ctx.refs.map((r) => (r.summary ? `${r.title}: ${r.summary}` : r.title)).join(' | ')
+  return [
+    `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio})`,
+    `Scene/Action: ${ctx.sceneCore}`,
+    ctx.cameraDesc ? `Camera & Shot: ${ctx.cameraDesc}` : '',
+    style.visualStyle ? `Style Bible: ${style.visualStyle}` : '',
+    ctx.actMood ? `Beat Mood: ${ctx.actMood}` : '',
+    refText ? `Subject Refs: ${refText}` : '',
+    ctx.cleanDial ? `Dialogue: "${ctx.cleanDial}"` : '',
+    ctx.narration ? `Narration: ${ctx.narration}` : '',
+    ctx.sfx ? `Audio/SFX: ${ctx.sfx}` : '',
+    style.negativePrompt ? `Avoid: ${style.negativePrompt}` : '',
+    style.continuityNotes ? `Continuity: ${style.continuityNotes}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+function groupCutsIntoMultiShotPasses(doc, target, formatOverride) {
   const spec = AI_VIDEO_ENGINE_SPECS[target]
   const cuts = doc.cuts ?? []
   if (!spec || cuts.length === 0) return []
@@ -1349,7 +1575,7 @@ function groupCutsIntoMultiShotPasses(doc, target) {
     let cur = []
     let curMs = 0
     for (let i = 0; i < cuts.length; i += 1) {
-      const ms = cuts[i].direction?.durationMs ?? 2500
+      const ms = getEffectiveCutDurationMs(doc, cuts[i], formatOverride)
       if (cur.length >= spec.maxMultiShotCuts || (cur.length > 0 && curMs + ms > maxMs)) {
         groups.push(cur)
         cur = [i]
@@ -1363,8 +1589,8 @@ function groupCutsIntoMultiShotPasses(doc, target) {
   }
 
   return groups.map((indices, pIdx) => {
-    const totalDurationMs = indices.reduce((s, i) => s + (cuts[i].direction?.durationMs ?? 2500), 0)
-    const firstRatio = cuts[indices[0]]?.direction?.aspectRatio ?? doc.defaultAspectRatio ?? '16:9'
+    const totalDurationMs = indices.reduce((s, i) => s + getEffectiveCutDurationMs(doc, cuts[i], formatOverride), 0)
+    const firstRatio = getEffectiveCutAspectRatio(doc, cuts[indices[0]], formatOverride)
     const ratioInfo = resolveEngineAspectRatio(firstRatio, target)
     const snap = snapDurationForEngine(totalDurationMs, target)
     const cutCodes = indices.map((i) => `CUT_${String(i + 1).padStart(3, '0')}`)
@@ -1377,12 +1603,12 @@ function groupCutsIntoMultiShotPasses(doc, target) {
       prompt = [
         `=== ${spec.name.toUpperCase()} PASS ${pIdx + 1} (${cutCodes[0]} · ${snap.snappedSec}s · ${ratioInfo.resolved}) ===`,
         `Start Keyframe: keyframes/${cutCodes[0]}.png${nextCode ? ` -> End Keyframe (FLF2V): keyframes/${nextCode}.png` : ''}`,
-        formatPasteReadyEnginePrompt(doc, cuts[idx], idx, target),
+        formatPasteReadyEnginePrompt(doc, cuts[idx], idx, target, formatOverride),
       ].join('\n')
     } else {
       let cursorMs = 0
       const lines = indices.map((idx, localIdx) => {
-        const ctx = buildCutContext(doc, cuts[idx], idx)
+        const ctx = buildCutContext(doc, cuts[idx], idx, formatOverride)
         const startS = (cursorMs / 1000).toFixed(1)
         const endS = ((cursorMs + ctx.durMs) / 1000).toFixed(1)
         cursorMs += ctx.durMs
@@ -1429,7 +1655,7 @@ function groupCutsIntoMultiShotPasses(doc, target) {
  * engines (Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora) plus
  * Midjourney and ComfyUI.
  */
-export function compileAiPrompts(doc, target = 'veo_video', mode = 'structured') {
+export function compileAiPrompts(doc, target = 'veo_video', mode = 'structured', formatOverride) {
   const anchors = doc.characterAnchors ?? []
   const style = doc.styleBible ?? {}
 
@@ -1437,12 +1663,12 @@ export function compileAiPrompts(doc, target = 'veo_video', mode = 'structured')
     return JSON.stringify(
       {
         title: doc.title,
-        formatId: doc.activeFormat ?? 'film',
+        formatId: formatOverride ?? doc.activeFormat ?? 'film',
         fps: doc.fps ?? 24,
         ...(Object.keys(style).length ? { styleBible: style } : {}),
         ...(anchors.length ? { characterAnchors: anchors } : {}),
         cuts: (doc.cuts ?? []).map((cut, idx) => {
-          const ctx = buildCutContext(doc, cut, idx)
+          const ctx = buildCutContext(doc, cut, idx, formatOverride)
           const refText = ctx.refs.map((r) => (r.summary ? `${r.title}: ${r.summary}` : r.title)).join(' | ')
           const positivePrompt = [
             ctx.cameraDesc,
@@ -1476,79 +1702,13 @@ export function compileAiPrompts(doc, target = 'veo_video', mode = 'structured')
   const spec = AI_VIDEO_ENGINE_SPECS[target]
 
   if (mode === 'multishot' && spec) {
-    return groupCutsIntoMultiShotPasses(doc, target)
+    return groupCutsIntoMultiShotPasses(doc, target, formatOverride)
       .map((p) => p.prompt)
       .join('\n\n')
   }
 
   return (doc.cuts ?? [])
-    .map((cut, idx) => {
-      const ctx = buildCutContext(doc, cut, idx)
-
-      if (target === 'midjourney') {
-        const refText = ctx.refs.map((r) => (r.summary ? `${r.title}: ${r.summary}` : r.title)).join(' | ')
-        const body = [ctx.cameraDesc, ctx.sceneCore, refText, style.visualStyle, ctx.actMood, style.continuityNotes]
-          .filter(Boolean)
-          .join(', ')
-        const noFlag = style.negativePrompt ? ` --no ${style.negativePrompt}` : ''
-        return `[${ctx.cutCode}] ${body} --ar ${MJ_ASPECT_MAP[ctx.ratio] ?? '16:9'}${noFlag} --v 6.1`
-      }
-
-      if (spec) {
-        const snap = snapDurationForEngine(ctx.durMs, target)
-        const ratioInfo = resolveEngineAspectRatio(ctx.ratio, target)
-        const pasteBody = formatPasteReadyEnginePrompt(doc, cut, idx, target)
-
-        if (mode === 'paste_ready') {
-          return `--- ${ctx.cutCode} (${ctx.sec}s -> ${spec.shortName} ${snap.snappedSec}s · ${ratioInfo.resolved}) ---\n${pasteBody}`
-        }
-
-        if (target === 'hailuo_video' || target === 'runway_video' || target === 'sora_video') {
-          return [
-            `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio}) [${spec.name} · ${snap.snappedSec}s · ${ratioInfo.resolved}]`,
-            pasteBody,
-            !spec.nativeAudio && ctx.cleanDial ? `Dialogue Note (Post): "${ctx.cleanDial}"` : '',
-            !spec.nativeAudio && ctx.sfx ? `SFX Note (Post): ${ctx.sfx}` : '',
-          ]
-            .filter(Boolean)
-            .join('\n')
-        }
-
-        const refText = formatRefTokens(ctx.refs, spec.refTokenStyle)
-        return [
-          `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio}) [${spec.name} · ${snap.snappedSec}s · ${ratioInfo.resolved}]`,
-          `Scene/Action: ${ctx.sceneCore}`,
-          ctx.cameraDesc ? `Camera & Shot: ${ctx.cameraDesc} (${ctx.moveProse})` : '',
-          style.visualStyle ? `Style Bible: ${style.visualStyle}` : '',
-          ctx.actMood ? `Beat Mood: ${ctx.actMood}` : '',
-          refText ? `Subject Refs: ${refText}` : '',
-          ctx.cleanDial ? `Dialogue: "${ctx.cleanDial}"` : '',
-          ctx.narration ? `Narration: ${ctx.narration}` : '',
-          ctx.sfx ? `Audio/SFX: ${ctx.sfx}` : '',
-          style.negativePrompt && spec.supportsNegativePrompt ? `Avoid: ${style.negativePrompt}` : '',
-          style.continuityNotes ? `Continuity: ${style.continuityNotes}` : '',
-        ]
-          .filter(Boolean)
-          .join('\n')
-      }
-
-      const refText = ctx.refs.map((r) => (r.summary ? `${r.title}: ${r.summary}` : r.title)).join(' | ')
-      return [
-        `[${ctx.cutCode}] (${ctx.sec}s · ${ctx.ratio})`,
-        `Scene/Action: ${ctx.sceneCore}`,
-        ctx.cameraDesc ? `Camera & Shot: ${ctx.cameraDesc}` : '',
-        style.visualStyle ? `Style Bible: ${style.visualStyle}` : '',
-        ctx.actMood ? `Beat Mood: ${ctx.actMood}` : '',
-        refText ? `Subject Refs: ${refText}` : '',
-        ctx.cleanDial ? `Dialogue: "${ctx.cleanDial}"` : '',
-        ctx.narration ? `Narration: ${ctx.narration}` : '',
-        ctx.sfx ? `Audio/SFX: ${ctx.sfx}` : '',
-        style.negativePrompt ? `Avoid: ${style.negativePrompt}` : '',
-        style.continuityNotes ? `Continuity: ${style.continuityNotes}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n')
-    })
+    .map((cut, idx) => formatSingleCutPrompt(doc, cut, idx, target, mode, formatOverride))
     .join('\n\n')
 }
 
@@ -1556,7 +1716,7 @@ export function compileAiPrompts(doc, target = 'veo_video', mode = 'structured')
  * Compiles a full universal `auf-ai-video-pack/1.0` execution manifest for any of the 6 flagship
  * AI video engines — matching `compileUniversalAiVideoManifest()` in `src/core/handoff.ts`.
  */
-export function compileAiVideoManifest(doc, engineId = 'veo_video') {
+export function compileAiVideoManifest(doc, engineId = 'veo_video', formatOverride) {
   const spec = AI_VIDEO_ENGINE_SPECS[engineId]
   if (!spec) {
     throw new Error(
@@ -1572,7 +1732,7 @@ export function compileAiVideoManifest(doc, engineId = 'veo_video') {
   let cursorMs = 0
 
   const cuts = rawCuts.map((cut, idx) => {
-    const ctx = buildCutContext(doc, cut, idx)
+    const ctx = buildCutContext(doc, cut, idx, formatOverride)
     const timecodeStartMs = cursorMs
     cursorMs += ctx.durMs
     const timecodeEndMs = cursorMs
@@ -1616,8 +1776,8 @@ export function compileAiVideoManifest(doc, engineId = 'veo_video') {
         ...(ctx.narration ? { narration: ctx.narration } : {}),
         ...(ctx.sfx ? { sfx: ctx.sfx } : {}),
       },
-      promptPasteReady: formatPasteReadyEnginePrompt(doc, cut, idx, engineId),
-      promptStructured: compileAiPrompts({ ...doc, cuts: [cut] }, engineId, 'structured'),
+      promptPasteReady: formatPasteReadyEnginePrompt(doc, cut, idx, engineId, formatOverride),
+      promptStructured: formatSingleCutPrompt(doc, cut, idx, engineId, 'structured', formatOverride),
       ...(spec.supportsNegativePrompt && ctx.style.negativePrompt
         ? { negativePrompt: ctx.style.negativePrompt }
         : {}),
@@ -1664,7 +1824,7 @@ export function compileAiVideoManifest(doc, engineId = 'veo_video') {
     )
   }
 
-  const multiShotPasses = groupCutsIntoMultiShotPasses(doc, engineId)
+  const multiShotPasses = groupCutsIntoMultiShotPasses(doc, engineId, formatOverride)
   const totalSnappedSec = multiShotPasses.reduce((sum, p) => sum + p.snappedDurationSec, 0)
 
   return {
@@ -1674,7 +1834,7 @@ export function compileAiVideoManifest(doc, engineId = 'veo_video') {
     document: {
       id: doc.id,
       title: doc.title || 'Untitled Storyboard',
-      formatId: doc.activeFormat || 'film',
+      formatId: formatOverride || doc.activeFormat || 'film',
       fps: doc.fps || 24,
       cutCount: rawCuts.length,
       totalDurationMs: cursorMs,
@@ -1715,7 +1875,7 @@ export function exportAufToFormat(doc, target = 'otio') {
     const blocks = []
     let seq = 1
     for (const cut of cuts) {
-      const durMs = Math.max(200, cut.direction?.durationMs ?? 2500)
+      const durMs = Math.max(200, getEffectiveCutDurationMs(doc, cut))
       const startMs = cursorMs
       cursorMs += durMs
       const lines = [
@@ -1737,7 +1897,7 @@ export function exportAufToFormat(doc, target = 'otio') {
   if (target === 'otio') {
     const actColor = { intro: 'GREEN', event: 'BLUE', tension: 'ORANGE', climax: 'RED' }
     const clips = cuts.map((cut, idx) => {
-      const durMs = cut.direction?.durationMs ?? 2500
+      const durMs = getEffectiveCutDurationMs(doc, cut)
       const frames = Math.max(1, Math.round((durMs * fps) / 1000))
       const code = `CUT_${String(idx + 1).padStart(3, '0')}`
       const range = {
@@ -1826,7 +1986,7 @@ export function exportAufToFormat(doc, target = 'otio') {
   if (target === 'fountain') {
     const lines = [`Title: ${doc.title || 'Untitled Storyboard'}`, '', 'INT. SCENE 1 - CONTINUOUS', '']
     for (const cut of cuts) {
-      const durMs = cut.direction?.durationMs ?? 2500
+      const durMs = getEffectiveCutDurationMs(doc, cut)
       lines.push(`/* auf:cut=${cut.id} shot=${cut.direction?.shotSize || 'MS'} dur=${durMs}ms */`)
       if (cut.narrative?.action) lines.push(cut.narrative.action, '')
       if (cut.narrative?.narration) lines.push('NARRATOR (V.O.)', cut.narrative.narration, '')
@@ -1895,7 +2055,7 @@ export function exportAufToFormat(doc, target = 'otio') {
     const videos = []
     const segments = []
     cuts.forEach((cut, idx) => {
-      const durUs = Math.max(100_000, Math.round(cut.direction?.durationMs ?? 2500) * 1000)
+      const durUs = Math.max(100_000, Math.round(getEffectiveCutDurationMs(doc, cut)) * 1000)
       const code = `CUT_${String(idx + 1).padStart(3, '0')}`
       const matId = `mat_vid_${cut.id}`
       videos.push({
@@ -1931,7 +2091,7 @@ export function exportAufToFormat(doc, target = 'otio') {
   if (target === 'storyboarder') {
     let time = 0
     const boards = cuts.map((cut, idx) => {
-      const duration = cut.direction?.durationMs ?? 2500
+      const duration = getEffectiveCutDurationMs(doc, cut)
       const board = {
         uid: cut.id,
         url: `board-${String(idx + 1).padStart(4, '0')}.png`,
@@ -2262,13 +2422,14 @@ export const MCP_TOOLS = [
   {
     name: 'attach_cut_media',
     description:
-      'Attach a locally generated AI video clip (.mp4/.webm/.mov) or keyframe image (.png/.jpg/.webp) to a cut in a local `.auf.json` or Frameiea folder workspace. Stores content-addressed SHA-256 `assets/<hash>.<ext>` (`auf-asset://`) with C2PA/AI provenance so Frameiea browser plays the take immediately.',
+      'Attach an AI-generated video clip (.mp4/.webm/.mov) or keyframe image (.png/.jpg/.webp) from a local disk path (`mediaPath`) OR a remote HTTP/HTTPS URL (`mediaUrl`, such as Runway Creative MCP 24h expiring output links) to a cut in a local `.auf.json` or Frameiea folder workspace. Permanently stores content-addressed SHA-256 `assets/<hash>.<ext>` (`auf-asset://`) with C2PA/AI provenance so Frameiea plays the take immediately and never loses expiring cloud links.',
     inputSchema: {
       type: 'object',
-      required: ['filePath', 'mediaPath'],
+      required: ['filePath'],
       properties: {
         filePath: { type: 'string', description: 'Path to local .auf.json or Frameiea folder' },
-        mediaPath: { type: 'string', description: 'Path on disk to generated image or video file' },
+        mediaPath: { type: 'string', description: 'Path on local disk to generated image or video file (provide either mediaPath or mediaUrl)' },
+        mediaUrl: { type: 'string', description: 'Remote HTTP/HTTPS URL (e.g. Runway MCP temporary 24h clip URL) to download and permanently store into local assets/' },
         cutId: { type: 'string', description: 'Target cut ID (optional if cutNumber provided or filename encodes cut number like veo3_cut01.mp4)' },
         cutNumber: { type: 'integer', minimum: 1, description: '1-based cut number (optional if cutId provided or filename encodes cut number)' },
         engine: {
@@ -2276,7 +2437,7 @@ export const MCP_TOOLS = [
           enum: ['veo_video', 'kling_video', 'seedance_video', 'hailuo_video', 'runway_video', 'sora_video'],
           description: 'Optional AI video engine ID (auto-inferred from filename if omitted)',
         },
-        generator: { type: 'string', description: 'Optional human-readable generator label (e.g. "Google Veo 3.1", "Midjourney v6.1")' },
+        generator: { type: 'string', description: 'Optional human-readable generator label (e.g. "Runway Gen-4.5", "Google Veo 3.1")' },
         promptUsed: { type: 'string', description: 'Exact prompt used to generate this take' },
         negativeUsed: { type: 'string' },
         seed: { type: 'number' },
@@ -2413,7 +2574,7 @@ function buildPromptMessages(name, args = {}) {
               `1. Call \`read_storyboard_file\` on \`${boardPath}\` to check existing cuts and which cuts already have attached video/image takes.`,
               `2. Call \`compile_ai_video_manifest\` with \`filePath: "${boardPath}"\` and \`engine: "${engine}"\`.`,
               '3. Review `compatibility.warnings` (aspect ratio adaptation, duration extension, native audio vs `.srt` dubbing) and `multiShotPasses`.',
-              '4. For each generated `.mp4` (or keyframe `.png`) file produced by the video tool/CLI, call `attach_cut_media` to store it into `assets/<sha256>.<ext>` and attach it as the active take on the corresponding cut.',
+              '4. For each generated `.mp4` (or keyframe `.png`) — whether saved locally (`mediaPath`) or returned as a temporary 24h HTTPS URL from Runway Creative MCP (`mediaUrl`) — call `attach_cut_media` to permanently store it into `assets/<sha256>.<ext>` and attach it as an active take on the corresponding cut.',
               '5. Optionally call `export_storyboard_format` (`target: "otio"` and/or `"srt"`) for NLE assembly in DaVinci Resolve, Premiere Pro, or CapCut.',
             ].join('\n'),
           },
@@ -2577,16 +2738,30 @@ export function handleJsonRpcRequest(req) {
 
       if (toolName === 'compile_ai_prompts') {
         const doc = resolveDocFromArgs(args)
+        if (!Array.isArray(doc.cuts) || doc.cuts.length === 0) {
+          return toolErrorResult(
+            id,
+            'No cuts found to compile. Provide filePath, aufDocument, script, or a non-empty cuts array.',
+          )
+        }
         const target = args.target || 'veo_video'
         const mode = args.mode || 'structured'
-        const compiled = compileAiPrompts(doc, target, mode)
+        const formatOverride = args.filePath && args.format ? args.format : undefined
+        const compiled = compileAiPrompts(doc, target, mode, formatOverride)
         return toolTextResult(id, compiled)
       }
 
       if (toolName === 'compile_ai_video_manifest') {
         const doc = resolveDocFromArgs(args)
+        if (!Array.isArray(doc.cuts) || doc.cuts.length === 0) {
+          return toolErrorResult(
+            id,
+            'No cuts found to compile manifest. Provide filePath, aufDocument, script, or a non-empty cuts array.',
+          )
+        }
         const engine = args.engine || 'veo_video'
-        const manifest = compileAiVideoManifest(doc, engine)
+        const formatOverride = args.filePath && args.format ? args.format : undefined
+        const manifest = compileAiVideoManifest(doc, engine, formatOverride)
         if (args.outputPath && typeof args.outputPath === 'string') {
           const outResolved = path.resolve(args.outputPath)
           fs.mkdirSync(path.dirname(outResolved), { recursive: true })
@@ -2625,6 +2800,11 @@ export function handleJsonRpcRequest(req) {
       }
 
       if (toolName === 'attach_cut_media') {
+        if (!args.mediaPath && args.mediaUrl) {
+          return attachCutMediaFromUrlToBoard(args)
+            .then((res) => toolJsonResult(id, res))
+            .catch((err) => toolErrorResult(id, err instanceof Error ? err.message : String(err)))
+        }
         return toolJsonResult(id, attachCutMediaToBoard(args))
       }
 

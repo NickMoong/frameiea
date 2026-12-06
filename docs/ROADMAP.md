@@ -19,7 +19,7 @@
 | **7** | **향후 클라우드 프라이버시** | **하이브리드 프라이버시 모델** | 개인 클라우드 동기화·비공개 공유 링크는 **E2EE(영지식 암호화)** 기본으로 미공개 원고 IP 보호. 게스트 핀 댓글·팀 권한이 필요한 보드만 명시적으로 **협업/리뷰 모드(TLS + ACL)** 전환 |
 | **8** | **충돌 해결·동시성** | **`revision`/해시 기반 Safe LWW + 충돌 사본 자동 생성** | 로컬 동기화(Dropbox/iCloud)와 초기 클라우드에서 절대 덮어쓰지 않는 100% 데이터 무손실 보장. 실시간 CRDT(Yjs)는 동시 편집 수요 검증 후 별도 레이어로 추가 |
 | **9** | **P1 창작 기능 1순위** | **애니매틱 영상/오디오 + NLE 편집 파이프라인** | AUF v3의 `audioTracks` + 가이드 보이스(TTS) + 클라이언트 WebM/MP4 영상 Export + 기존 [`otio.ts`](../src/core/adapters/otio.ts) UI 연결로 프리프로덕션 완성도 극대화 |
-| **10** | **P2 후속 창작 기능** | **시리즈·에피소드 & 공용 캐릭터/스타일 라이브러리** | 연재/시리즈 작업자의 장기 리텐션 확보 후, P3에서 **BYOK AI / ComfyUI 브리지**, P4에서 **선택적 클라우드·인증**으로 확장 |
+| **10** | **P2~P3 창작·AI 전략** | **시리즈 라이브러리(P2) + MCP-Native AI 영상 허브 & A/B 테이크 리뷰(P3)** | P2(시리즈·에피소드·라이브러리·멀티포맷 오버라이드·오픈 어댑터) 완료. P3는 모든 벤더의 BYOK API 키를 브라우저에 직접 구현하는 대신 **Claude + Runway/Veo/Kling MCP 폐루프 허브 & 나란히 A/B 비디오 테이크 리뷰**에 집중 후, P4에서 선택적 클라우드로 확장 |
 
 ---
 
@@ -238,16 +238,26 @@ my-webtoon-ep01/
 
 ---
 
-### Phase 3: BYOK AI 제작 파이프라인 & 커뮤니티 생태계
+### Phase 3: MCP-Native AI 영상 허브 & 감독용 A/B 테이크 리뷰 *(핵심 차별화 · 진행 중)*
 
-**목표:** 서버 API 비용 부담 없이 AI 영상·웹툰 크리에이터에게 압도적인 제작 속도 제공
+**목표:** *"Claude + Runway/Veo/Kling MCP가 개별 클립을 생성하는 시대"*에 Frameiea를 **생성기 경쟁자가 아닌 앞단(0원 애니매틱 검증)과 뒷단(로컬 에셋 회수 · 나란히 A/B 비디오 테이크 비교 · NLE 출고)을 맡는 Director's Desk**로 확립
 
-- [ ] **BYOK (Bring Your Own Key) 인앱 이미지/영상 테이크 생성**
-  - 사용자가 본인 API 키(Gemini/Imagen, Fal, Kling, OpenAI 등)를 브라우저 로컬에만 보관하고, 컷 안에서 `Style Bible` + `characterAnchors`를 자동 주입해 바로 `candidates[]` 생성·A/B 비교
-- [ ] **로컬 ComfyUI 브리지 (`localhost:8188`)**
-  - 로컬 GPU 사용자를 위해 Frameiea 컷에서 ComfyUI 워크플로를 직접 트리거하고 생성 PNG를 C2PA `provenance`(프롬프트·시드·모델)와 함께 자동 회수
-- [ ] **오픈 커뮤니티 스탬프 & 템플릿 허브**
+> **전략 전환 메모 (Why MCP-First over Heavy In-Browser BYOK):**
+> Runway Creative MCP 등 공식 에이전트 프로토콜이 보편화되면서, Frameiea가 6개 벤더의 결제·인증·CORS 프록시·API 변경을 브라우저 안에 직접 떠안는 대신 **생성 실행은 외부 MCP / CLI / 로컬 ComfyUI에 위임**하고 Frameiea는 **설계도(AUF v3) · 리듬 검증 · 로컬 영구 회수 · 테이크 비교 · NLE 출고**에 집중합니다.
+
+- [x] **멀티-MCP 폐루프 & 6대 AI 영상 엔진 매니페스트 (`mcp/server.mjs`, `mcp/lib.mjs`)**
+  - 로컬 보드 R/W (`read_storyboard_file`, `write_storyboard_file`, `patch_storyboard_cut`), 6대 엔진(`Veo 3.1`, `Kling 3.0`, `Seedance 2.5`, `Hailuo`, `Runway Gen-4.5`, `Sora`) 매니페스트 컴파일, Claude Code / Antigravity 플러그인 & 스킬 패키징
+- [x] **만료되는 클라우드 영상 URL 영구 로컬 회수 (`attach_cut_media` `mediaUrl`)**
+  - Runway MCP 등이 반환하는 24시간 만료 HTTPS URL을 로컬 `<workspace>/assets/<sha256>.<ext>`로 직접 다운로드·SHA-256 중복 제거·C2PA provenance 기록까지 원스텝 처리 (셸 없는 Claude Desktop에서도 폐루프 완성)
+- [x] **감독용 비디오 테이크 리뷰 & A/B 비교 UX (`CutStageModal`, `AnimaticModal`, `CutInspector`)**
+  - 집중 스테이지 **나란히 A/B 테이크 비교 모드**(동기화 재생·정지·처음부터·원클릭 채택), **애니매틱 플레이어 내 실시간 테이크 전환 & 클립 오디오 토글**, 컷별 엔진·시드·사용 프롬프트 provenance 확인
+- [ ] **로컬 ComfyUI 원클릭 실행 브리지 (`localhost:8188`)**
+  - 현재 구현된 ComfyUI 워크플로 JSON 어댑터([`comfyui.ts`](../src/core/adapters/comfyui.ts))를 로컬 GPU 실행·진행률 폴링·결과물 자동 회수까지 연결
+- [ ] **애니매틱 WebM Export의 실비디오 프레임 합성**
+  - 현재 포스터 프레임 기반 WebM 내보내기를, 비디오 테이크가 붙은 컷에서는 실제 움직이는 영상 프레임 + 클립 오디오 믹싱까지 반영하도록 고도화
+- [ ] **오픈 커뮤니티 스탬프 & 스토리 템플릿 허브**
   - GitHub PR 또는 URL 링크로 연출 스탬프 팩(액션 구도, 대화 구도, 웹툰 효과선)과 장르별 스토리 템플릿을 1-click 설치
+- [ ] *(선택/후순위)* **경량 BYOK 브라우저 생성 어댑터** — MCP/에이전트 없이 브라우저 단독으로 키프레임 생성을 원하는 사용자를 위한 Opt-in 어댑터 (CORS 허용 엔드포인트 한정)
 
 ---
 

@@ -4,8 +4,8 @@
 
 # Frameiea
 
-### Turn your story into a storyboard or webtoon — right in your browser.
-**No drawing skills · No install · No sign-up · 100% free & saved on your device**
+### The local-first Director's Desk for storyboards, webtoons, and AI video pre-production.
+**Story First, Drawing Optional · No Login · Zero Cloud Lock-in · Pairs with Claude + Runway / Veo / Kling MCP**
 
 <br />
 
@@ -19,7 +19,7 @@
 
 **English** · [한국어](docs/i18n/README.ko.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-CN.md) · [Español](docs/i18n/README.es.md)
 
-[How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [Shortcuts](#-keyboard-shortcuts) · [For Developers](#-for-developers)
+[Why Frameiea](#-why-frameiea-alongside-claude--runway-mcp) · [How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [MCP & Agents](#-zero-server-remix--multi-mcp-agent-hub-claude--runway--antigravity) · [For Developers](#-for-developers)
 
 <br />
 
@@ -35,7 +35,19 @@
 
 > **"Story First, Drawing Optional."** — [Read our philosophy](PHILOSOPHY.md)
 
-Write your scenes and dialogue first, drop in reference images or simple framing stamps, preview your pacing like a video, and export ready-to-use files for webtoons, Shorts, film, or AI video tools. Works offline in **5 languages (`EN · KO · JA · ZH · ES`)**.
+Write your scenes and dialogue first, verify timing with a live **TTS + BGM animatic before spending AI video credits**, pull multi-engine video takes (`Runway Gen-4.5`, `Google Veo 3.1`, `Kling 3.0`, `Seedance 2.5`, `Hailuo`, `OpenAI Sora`, `ComfyUI`) into your local board, compare A/B takes side by side, and export to Webtoon slices or NLE editors (`DaVinci Resolve` / `Premiere Pro` via `.otio`). Works offline in **5 languages (`EN · KO · JA · ZH · ES`)**.
+
+---
+
+## 🎯 Why Frameiea Alongside Claude + Runway MCP?
+
+AI agents like **Claude + Runway MCP** make generating individual clips effortless — but chat windows are **linear text scrolls**, every render burns credits, and cloud output URLs expire in 24 hours. **Frameiea is the local-first Director's Desk that sits before and after your AI generators:**
+
+| What Chat + Video MCP Alone Misses | What Frameiea Adds (`$0`, Local-First) |
+| :--- | :--- |
+| **Burning credits on untested pacing** | Block cuts, dialogue, and 3s hooks with **TTS/BGM animatic playback** *before* rendering a single video |
+| **1D chat scroll across 12+ cuts** | Spatial **Canvas**, card **Board**, and mobile **Webtoon Scroll** views + **Side-by-Side A/B Video Take Compare** |
+| **24h expiring links & single-vendor lock-in** | Unpacked local folder (`board.auf.json` + `assets/`) saves remote clips permanently via `attach_cut_media` (`mediaUrl`), mixes Runway + Veo + Kling per cut, and exports `.otio` to DaVinci/Premiere |
 
 ---
 
@@ -43,9 +55,9 @@ Write your scenes and dialogue first, drop in reference images or simple framing
 
 | Step | What you do | What you get |
 | :---: | :--- | :--- |
-| **1. Write** | Paste a script or add cuts one by one | Auto-splits dialogue, narration, and SFX into structured cuts & speech bubbles |
-| **2. Frame** | Paste images (`Ctrl+V`), drop framing stamps, or sketch lightly | Live **Canvas**, **Board**, and **Webtoon Scroll** views + video-style timing preview |
-| **3. Export & Share** | Pick your format and export or share in one click | **Remixable Storyboard PNG** *(drag back to edit)*, **Webtoon Sliced PNGs**, **Zero-Server Share Links**, **PDF**, **`.srt` Subtitles**, **Shotlists**, or **Universal AI Video Packs** (Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora, Midjourney, ComfyUI) |
+| **1. Block** | Paste a script or add cuts one by one | Auto-splits dialogue, narration, and SFX into structured cuts, timing beats & speech bubbles |
+| **2. Pre-Viz** | Drop references, framing stamps, or quick sketches | Synced **Canvas**, **Board**, and **Webtoon Scroll** views + live **TTS/BGM animatic** to lock pacing at `$0` |
+| **3. Render & Ship** | Pair with **Claude + Runway/Veo/Kling MCP** or export directly | Local video take capture, **A/B take review**, **OpenTimelineIO (`.otio`)**, **WebM Animatic**, **Remixable PNG**, **Webtoon Sliced PNGs**, **PDF**, **`.srt`**, **Shotlists** & **6-Engine AI Video Packs** |
 
 ---
 
@@ -79,15 +91,19 @@ Write your story once, then switch formats anytime. Built-in checks catch common
 
 ---
 
-## 🔗 Zero-Server Remix & AI Agent Integration (Claude Code + Antigravity)
+## 🔗 Zero-Server Remix & Multi-MCP Agent Hub (Claude + Runway + Antigravity)
 
+- **Closed-Loop Multi-MCP (`Frameiea MCP` + `Runway MCP` / `Veo` / `ComfyUI`):** Connect zero-dependency [`mcp/server.mjs`](mcp/README.md) (`10` tools + `3` workflow prompts) alongside **Runway Creative MCP** in Claude Desktop, Claude Code, Cursor, or Antigravity:
+  > **Plan `board.auf.json` → Verify Animatic in Frameiea → `compile_ai_video_manifest` → Render via Runway MCP / Veo / Kling → Permanently capture expiring 24h URLs into `assets/` via `attach_cut_media` (`mediaUrl`) → Compare A/B Video Takes → Export `.otio` to DaVinci/Premiere**
 - **Remixable PNGs (ComfyUI-style):** Export a single **Remixable Storyboard Sheet PNG** (or Webtoon/Cut PNG ZIP). The full `.auf.json` storyboard is embedded inside the PNG metadata—drag any Frameiea PNG back into the browser to preview, play, and remix it instantly.
-- **Read-Only Animatic Share Links (`#share=`):** Share compressed, zero-backend URLs. Recipients can play the animatic, inspect cuts, copy AI prompts, and click **Open & Remix** without overwriting their local workspace.
-- **Official Claude Code & Antigravity Plugin + Zero-Dependency MCP Server:** Connect your coding or creative agent directly to local `board.auf.json` folders, compile 6-engine AI video manifests (**Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora**), attach rendered `.mp4` takes back onto cuts, and export OpenTimelineIO (`.otio`) / `.srt` — see [`mcp/README.md`](mcp/README.md).
+- **Read-Only Animatic Share Links (`#share=`):** Share compressed, zero-backend URLs. Recipients can play the animatic, inspect cuts, and click **Open & Remix** without overwriting their local workspace.
 
 ```bash
-# Claude Code (installs MCP server + Storyboard & 6-Engine AI Video skills)
+# Claude Code (installs Frameiea MCP + Storyboard & 6-Engine AI Video skills)
 /plugin install frameiea --marketplace NickMoong/frameiea
+
+# Optional: pair with Runway Creative MCP in Claude Code for closed-loop rendering
+claude mcp add --transport http runway https://mcp.runwayml.com/mcp
 
 # Google Antigravity (installs MCP server + Skills directly from GitHub)
 agy plugin install https://github.com/NickMoong/frameiea
@@ -144,7 +160,7 @@ npm run dev
 | **Canvas & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | Spatial beat graph & drag-and-drop card reordering |
 | **Sketching** | `perfect-freehand` | Variable-width SVG strokes, stamps, arrows & boxes |
 | **State & Storage** | `zustand`, `idb-keyval` | Multi-project IndexedDB persistence & 40-step Undo/Redo |
-| **Core & Verification** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v2 validation, format projections, exports & E2E tests |
+| **Core & Verification** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v3 (`auf/3.0`) validation, format projections, OTIO/PSD/FDX adapters & E2E tests |
 
 ```bash
 npm run typecheck   # TypeScript strict check
@@ -153,7 +169,7 @@ npm run build       # Production static bundle (dist/)
 npm run test:e2e    # Playwright E2E tests
 ```
 
-- **Open Standard:** Projects import/export as lossless **AUF v2 (`.auf.json`)** ([spec](docs/AUF_V2_SPEC.md)) — portable, vendor-neutral JSON for any storyboard or AI pipeline.
+- **Open Standard:** Projects import/export as lossless **AUF v3 (`auf/3.0`, AUF v2 backward-compatible)** ([spec](docs/AUF_V3_SPEC.md)) — portable, vendor-neutral JSON + `assets/` folders or `.aufz` archives for any storyboard, NLE, or AI agent pipeline.
 - **Deployment:** Static builds (`dist/`) auto-deploy to GitHub Pages via `.github/workflows/deploy.yml`.
 
 </details>
@@ -164,4 +180,4 @@ npm run test:e2e    # Playwright E2E tests
 
 Released under the [MIT License](LICENSE). Bug reports, feature ideas, and pull requests are welcome!
 
-[Docs & Structure](docs/README.md) · [Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+[Docs & Structure](docs/README.md) · [Philosophy](PHILOSOPHY.md) · [Roadmap](docs/ROADMAP.md) · [AUF v3 Spec](docs/AUF_V3_SPEC.md) · [MCP Guide](mcp/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)

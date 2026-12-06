@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
+  Film,
   Mic,
   Music,
   Pause,
@@ -54,6 +55,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     doc,
     activeFormat,
     selectedCutId,
+    setActiveCandidate,
     attachAudioFile,
     removeAudioClip,
     toggleAudioTrackMute,
@@ -65,9 +67,14 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   const [loop, setLoop] = useState(true)
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1)
   const [ttsEnabled, setTtsEnabled] = useState(false)
+  const [clipAudioMuted, setClipAudioMuted] = useState(false)
   const [recordingPercent, setRecordingPercent] = useState<number | null>(null)
   const canRecordVideo = useMemo(() => isAnimaticVideoSupported(), [])
   const canSpeakTts = useMemo(() => isSpeechSynthesisSupported(), [])
+  const hasAnyVideoTake = useMemo(
+    () => doc.cuts.some((c) => c.visuals.candidates.some((cand) => cand.kind === 'video')),
+    [doc.cuts],
+  )
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null)
   const cutAudioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -345,7 +352,12 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                     focalPoint={projectedCut?.focalPoint}
                     cropZoom={projectedCut?.cropZoom}
                     className="h-full w-full object-cover"
-                    playback={{ playing, speed }}
+                    playback={{
+                      playing,
+                      speed,
+                      muted: clipAudioMuted,
+                      restartKey: `${cut.id}:${visual.id}`,
+                    }}
                   />
                 ) : (
                   <StoryBeatPlaceholder
@@ -387,6 +399,44 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 )}
               </div>
             </div>
+
+            {/* Live Multi-Take Switcher Strip (A/B compare in timeline rhythm) */}
+            {cut.visuals.candidates.length > 1 && (
+              <div
+                data-testid="animatic-take-switcher"
+                className="flex w-full max-w-xl flex-wrap items-center justify-center gap-1.5"
+              >
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                  <Film className="h-3 w-3 text-indigo-400" />
+                  {t('animatic.takesLabel')}:
+                </span>
+                {cut.visuals.candidates.map((cand, candIdx) => {
+                  const isActive =
+                    (cut.visuals.activeCandidateId ?? cut.visuals.candidates[0]?.id) === cand.id
+                  const tag =
+                    cand.provenance?.generator ||
+                    cand.label ||
+                    (cand.kind === 'video' ? 'Video' : 'Image')
+                  return (
+                    <button
+                      key={cand.id}
+                      type="button"
+                      onClick={() => setActiveCandidate(cut.id, cand.id)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                        isActive
+                          ? 'border-indigo-400 bg-indigo-600 text-white shadow-sm'
+                          : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500 hover:text-white'
+                      }`}
+                    >
+                      <span className="font-mono text-[10px]">
+                        {cand.kind === 'video' ? `V${candIdx + 1}` : `T${candIdx + 1}`}
+                      </span>
+                      <span className="max-w-[9rem] truncate">{tag}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
 
             {/* Dialogue / Subtitle / Action Strip */}
             <div className="w-full max-w-xl rounded-xl border border-zinc-800 bg-zinc-900/75 px-4 py-3 text-center">
@@ -559,22 +609,45 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 )}
               </div>
 
-              {canSpeakTts && (
-                <button
-                  type="button"
-                  data-testid="animatic-tts-toggle"
-                  onClick={() => setTtsEnabled((v) => !v)}
-                  aria-pressed={ttsEnabled}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
-                    ttsEnabled
-                      ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
-                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
-                  }`}
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                  <span>{t('animatic.guideVoice')}</span>
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {hasAnyVideoTake && (
+                  <button
+                    type="button"
+                    data-testid="animatic-clip-audio-toggle"
+                    onClick={() => setClipAudioMuted((m) => !m)}
+                    aria-pressed={!clipAudioMuted}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
+                      !clipAudioMuted
+                        ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-500/40'
+                        : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                    }`}
+                  >
+                    {clipAudioMuted ? (
+                      <VolumeX className="h-3.5 w-3.5" />
+                    ) : (
+                      <Volume2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>{t('animatic.clipAudio')}</span>
+                  </button>
+                )}
+
+                {canSpeakTts && (
+                  <button
+                    type="button"
+                    data-testid="animatic-tts-toggle"
+                    onClick={() => setTtsEnabled((v) => !v)}
+                    aria-pressed={ttsEnabled}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
+                      ttsEnabled
+                        ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
+                        : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                    }`}
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span>{t('animatic.guideVoice')}</span>
+                  </button>
+                )}
+              </div>
             </div>
           )}
 

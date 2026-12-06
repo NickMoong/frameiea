@@ -638,6 +638,16 @@ export const EN_MESSAGES = {
   'override.cropZoom': 'Crop Zoom',
   'override.durationSec': 'Format Sec',
   'override.overlayVisibility': 'Overlay Visibility (This Format Only)',
+  'take.compareAb': 'A/B Compare',
+  'take.exitCompare': 'Single View',
+  'take.pickActive': 'Use as Active',
+  'take.activeBadge': 'Active',
+  'take.syncPlay': 'Play Both',
+  'take.syncPause': 'Pause Both',
+  'take.syncRestart': 'Restart Both',
+  'take.provenancePrompt': 'Prompt Used',
+  'animatic.clipAudio': 'Clip Audio',
+  'animatic.takesLabel': 'Takes',
 } as const
 
 export type MessageKey = keyof typeof EN_MESSAGES
