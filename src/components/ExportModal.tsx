@@ -25,6 +25,7 @@ import {
   exportMarkdownShotlist,
   exportSnsPack,
   exportSrtSubtitles,
+  exportStoryboardSheetPng,
   exportWebtoonZip,
 } from '@/adapters/browserExport'
 import {
@@ -190,7 +191,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   }
 
   const cardBtnCls =
-    'flex items-start gap-2.5 rounded-xl border border-zinc-200 p-3 text-left transition hover:border-indigo-500 hover:bg-indigo-50/30 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-zinc-200 disabled:hover:bg-transparent dark:border-zinc-800 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/20 dark:disabled:hover:border-zinc-800'
+    'flex items-start gap-2.5 rounded-xl border border-zinc-200 p-3 text-left transition hover:border-brand hover:bg-brand-subtle disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-zinc-200 disabled:hover:bg-transparent dark:border-zinc-800 dark:hover:border-brand dark:hover:bg-brand-subtle dark:disabled:hover:border-zinc-800'
 
   return (
     <div
@@ -204,7 +205,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
         {/* Header */}
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2 font-semibold">
-            <Download className="h-4 w-4 shrink-0 text-indigo-500" />
+            <Download className="h-4 w-4 shrink-0 text-brand" />
             <span className="truncate">{t('export.title', { count: doc.cuts.length })}</span>
           </div>
           <button
@@ -224,7 +225,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                 {t('format.projectionLabel')}
               </span>
-              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+              <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-[10px] font-semibold text-brand">
                 {activeFormatShort}
               </span>
             </div>
@@ -248,8 +249,8 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   onClick={() => setPreviewFormat(fmt.id)}
                   className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
                     selected
-                      ? 'border-indigo-500 bg-indigo-600 text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+                      ? 'border-brand bg-brand text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
                   }`}
                 >
                   {shortLabel}
@@ -314,6 +315,41 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
               {t('export.sectionVisual')}
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={async () => {
+                  if (!hasCuts) {
+                    showToast(t('export.noCutsError'), 'error')
+                    return
+                  }
+                  setBusy(true)
+                  try {
+                    await exportStoryboardSheetPng(doc, previewFormat, lang)
+                    markExported('remix_sheet_png')
+                    showToast(t('export.remixSheetDone'))
+                  } catch (err) {
+                    showToast(
+                      err instanceof Error ? err.message : t('app.loadFailed'),
+                      'error',
+                    )
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+                className={`${cardBtnCls} border-indigo-200 bg-indigo-50/40 dark:border-indigo-900/70 dark:bg-indigo-950/20 sm:col-span-2`}
+              >
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold text-indigo-700 dark:text-indigo-300">
+                    {t('export.remixSheet')} ({previewFormatShort})
+                  </div>
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    {t('export.remixSheetDesc')}
+                  </div>
+                </div>
+              </button>
+
               <button
                 type="button"
                 disabled={busy || !hasCuts}

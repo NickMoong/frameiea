@@ -3,19 +3,15 @@ import {
   Captions,
   Crosshair,
   Eraser,
-  Frame,
   Grid3X3,
   Hand,
   Layers,
   Lock,
   Maximize2,
   MessageSquare,
-  MessageSquarePlus,
   MousePointer2,
   PenTool,
-  PlusSquare,
   Shield,
-  Sparkles,
   Square,
   StickyNote,
   Trash2,
@@ -23,6 +19,13 @@ import {
   User,
   Users,
 } from 'lucide-react'
+import {
+  CutFrameIcon,
+  FocusLinesIcon,
+  FramingStampIcon,
+  SketchNibIcon,
+  SpeechBubbleIcon,
+} from '@/components/icons/StudioIcons'
 import { getFormatMeta } from '@/core/formats'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import type { StoryStampId } from '@/core/stamps'
@@ -41,13 +44,13 @@ const CANVAS_TOOLS: {
   key: MessageKey
   shortKey: MessageKey
   shortcut: string
-  icon: typeof MousePointer2
+  icon: typeof MousePointer2 | typeof CutFrameIcon
 }[] = [
   { id: 'select', key: 'tool.select', shortKey: 'tool.select', shortcut: 'V', icon: MousePointer2 },
   { id: 'pan', key: 'tool.pan', shortKey: 'tool.pan', shortcut: 'H', icon: Hand },
-  { id: 'stamp', key: 'tool.stamp', shortKey: 'tool.stampShort', shortcut: 'F', icon: Frame },
-  { id: 'sketch', key: 'tool.sketch', shortKey: 'tool.sketch', shortcut: 'B', icon: PenTool },
-  { id: 'bubble', key: 'tool.bubble', shortKey: 'tool.bubbleShort', shortcut: 'T', icon: MessageSquarePlus },
+  { id: 'stamp', key: 'tool.stamp', shortKey: 'tool.stampShort', shortcut: 'F', icon: FramingStampIcon },
+  { id: 'sketch', key: 'tool.sketch', shortKey: 'tool.sketch', shortcut: 'B', icon: SketchNibIcon },
+  { id: 'bubble', key: 'tool.bubble', shortKey: 'tool.bubbleShort', shortcut: 'T', icon: SpeechBubbleIcon },
 ]
 
 const ADD_CUT_TOOL = {
@@ -55,7 +58,7 @@ const ADD_CUT_TOOL = {
   key: 'tool.cut' as MessageKey,
   shortKey: 'tool.cut' as MessageKey,
   shortcut: 'C',
-  icon: PlusSquare,
+  icon: CutFrameIcon,
 }
 
 const SKETCH_MODES: { id: SketchSubTool; key: MessageKey; icon: typeof PenTool }[] = [
@@ -65,11 +68,11 @@ const SKETCH_MODES: { id: SketchSubTool; key: MessageKey; icon: typeof PenTool }
   { id: 'eraser', key: 'sketch.eraser', icon: Eraser },
 ]
 
-const STAMP_BUTTONS: { id: StoryStampId; key: MessageKey; icon: typeof User }[] = [
+const STAMP_BUTTONS: { id: StoryStampId; key: MessageKey; icon: typeof User | typeof FocusLinesIcon }[] = [
   { id: 'bust', key: 'stamp.bust', icon: User },
   { id: 'two_shot', key: 'stamp.two_shot', icon: Users },
   { id: 'full_body', key: 'stamp.full_body', icon: Maximize2 },
-  { id: 'focus_lines', key: 'stamp.focus_lines', icon: Sparkles },
+  { id: 'focus_lines', key: 'stamp.focus_lines', icon: FocusLinesIcon },
 ]
 
 const GUIDE_OPTIONS: { id: GuideMode; key: MessageKey; icon: typeof Grid3X3 }[] = [
@@ -200,7 +203,7 @@ export function FloatingToolbar() {
                   onClick={() => handleStamp(st.id, label)}
                   title={label}
                   aria-label={label}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-brand-subtle hover:text-brand dark:text-zinc-300"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden lg:inline">{label}</span>
@@ -229,7 +232,7 @@ export function FloatingToolbar() {
                   aria-pressed={active}
                   className={`rounded-lg p-1.5 transition ${
                     active
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-brand text-white'
                       : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -287,7 +290,7 @@ export function FloatingToolbar() {
                   aria-pressed={active}
                   className={`rounded-lg p-1.5 transition ${
                     active
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-brand text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -313,7 +316,7 @@ export function FloatingToolbar() {
                 style={{ backgroundColor: c }}
                 className={`h-4 w-4 rounded-full border transition ${
                   sketchTool.color === c && sketchTool.mode !== 'eraser'
-                    ? 'scale-110 border-indigo-500 ring-2 ring-indigo-500/40'
+                    ? 'scale-110 border-brand ring-2 ring-brand/40'
                     : 'border-zinc-300 dark:border-zinc-600'
                 }`}
                 title={t('toolbar.colorTitle', { color: c })}
@@ -356,7 +359,7 @@ export function FloatingToolbar() {
               aria-label={t('toolbar.guideTitle', { label: t(GUIDE_KEYS[guideMode]) })}
               className={`rounded-lg p-1.5 transition ${
                 guideMode !== 'none'
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-brand text-white'
                   : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
@@ -370,7 +373,7 @@ export function FloatingToolbar() {
               aria-pressed={onionSkin}
               className={`rounded-lg p-1.5 transition ${
                 onionSkin
-                  ? 'bg-indigo-600 text-white'
+                  ? 'bg-brand text-white'
                   : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
@@ -406,7 +409,7 @@ export function FloatingToolbar() {
                 aria-pressed={active}
                 className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
                   active
-                    ? 'bg-indigo-600 text-white shadow-sm'
+                    ? 'bg-brand text-white shadow-sm'
                     : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -454,11 +457,11 @@ export function FloatingToolbar() {
           onClick={() => handleClick(ADD_CUT_TOOL.id)}
           title={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
           aria-label={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
-          className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 sm:gap-1.5 sm:px-3 sm:py-2"
+          className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-brand transition hover:bg-brand-subtle sm:gap-1.5 sm:px-3 sm:py-2"
         >
           <ADD_CUT_TOOL.icon className="h-4 w-4 shrink-0" />
           <span className="hidden whitespace-nowrap sm:inline">{t(ADD_CUT_TOOL.shortKey)}</span>
-          <kbd className="hidden rounded bg-indigo-500/10 px-1 text-[10px] sm:inline">
+          <kbd className="hidden rounded bg-brand-subtle px-1 text-[10px] sm:inline">
             {ADD_CUT_TOOL.shortcut}
           </kbd>
         </button>
@@ -472,7 +475,7 @@ export function FloatingToolbar() {
           aria-pressed={toolLock}
           className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:py-2 ${
             toolLock
-              ? 'bg-indigo-600 text-white'
+              ? 'bg-brand text-white'
               : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
           }`}
         >
