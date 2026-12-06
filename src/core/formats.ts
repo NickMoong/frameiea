@@ -1,5 +1,5 @@
 import { stripOuterDialogueQuotes } from '@/core/dialogue'
-import type { Lang } from '@/i18n'
+import { t, type Lang, type MessageKey } from '@/i18n'
 import type {
   FrameieaFormatId,
   StoryboardAspectRatio,
@@ -188,10 +188,13 @@ export function getFormatMeta(formatId: FrameieaFormatId): FrameieaFormatMeta {
 }
 
 export function getFormatDisplay(meta: FrameieaFormatMeta, lang: Lang) {
+  const nameKey = `format.${meta.id}.name` as MessageKey
+  const shortKey = `format.${meta.id}.short` as MessageKey
+  const descKey = `format.${meta.id}.desc` as MessageKey
   return {
-    label: lang === 'ko' ? meta.labelKo : meta.label,
-    badge: lang === 'ko' ? meta.badgeKo : meta.badge,
-    description: lang === 'ko' ? meta.descriptionKo : meta.description,
+    label: t(lang, nameKey),
+    badge: t(lang, shortKey),
+    description: t(lang, descKey),
   }
 }
 

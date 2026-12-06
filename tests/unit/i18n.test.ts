@@ -2,10 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
 import {
   EN_MESSAGES,
+  ES_MESSAGES,
+  JA_MESSAGES,
   KO_MESSAGES,
+  MESSAGES,
+  SUPPORTED_LANGS,
+  ZH_MESSAGES,
   getInitialLang,
+  isSupportedLang,
   saveLang,
   t,
+  type Lang,
   type MessageKey,
 } from '@/i18n'
 
@@ -14,35 +21,44 @@ function extractPlaceholders(template: string): string[] {
   return [...new Set(matches)].sort()
 }
 
-describe('i18n dictionary & English-first defaults', () => {
+describe('i18n dictionary & 5-language support', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it('maintains 100% key parity and non-empty strings between EN_MESSAGES and KO_MESSAGES', () => {
+  it('maintains 100% key parity, non-empty strings, and matching placeholders across all 5 locales', () => {
     const enKeys = Object.keys(EN_MESSAGES).sort()
-    const koKeys = Object.keys(KO_MESSAGES).sort()
+    const locales: [Lang, Record<MessageKey, string>][] = [
+      ['ko', KO_MESSAGES],
+      ['ja', JA_MESSAGES],
+      ['zh', ZH_MESSAGES],
+      ['es', ES_MESSAGES],
+    ]
 
-    expect(enKeys).toEqual(koKeys)
+    expect(SUPPORTED_LANGS.map((l) => l.code)).toEqual(['en', 'ko', 'ja', 'zh', 'es'])
 
-    for (const key of enKeys as MessageKey[]) {
-      const enVal = EN_MESSAGES[key]
-      const koVal = KO_MESSAGES[key]
+    for (const [code, dict] of locales) {
+      expect(Object.keys(dict).sort(), `${code} keys must match EN_MESSAGES`).toEqual(enKeys)
+      expect(MESSAGES[code]).toBe(dict)
 
-      expect(enVal.trim().length, `EN_MESSAGES["${key}"] must be non-empty`).toBeGreaterThan(0)
-      expect(koVal.trim().length, `KO_MESSAGES["${key}"] must be non-empty`).toBeGreaterThan(0)
-      expect(
-        extractPlaceholders(koVal),
-        `Placeholder mismatch for key "${key}"`,
-      ).toEqual(extractPlaceholders(enVal))
+      for (const key of enKeys as MessageKey[]) {
+        const enVal = EN_MESSAGES[key]
+        const locVal = dict[key]
+
+        expect(enVal.trim().length, `EN_MESSAGES["${key}"] must be non-empty`).toBeGreaterThan(0)
+        expect(locVal.trim().length, `${code}["${key}"] must be non-empty`).toBeGreaterThan(0)
+        expect(
+          extractPlaceholders(locVal),
+          `Placeholder mismatch in ${code} for key "${key}"`,
+        ).toEqual(extractPlaceholders(enVal))
+      }
     }
   })
 
-  it('defaults getInitialLang() to "en" when window or saved preference is absent or invalid', () => {
-    // Node environment (no window)
+  it('defaults getInitialLang() to "en" and persists all 5 supported languages', () => {
     expect(getInitialLang()).toBe('en')
+    expect(isSupportedLang('fr')).toBe(false)
 
-    // Browser environment with empty localStorage
     const store = new Map<string, string>()
     vi.stubGlobal('window', {})
     vi.stubGlobal('localStorage', {
@@ -55,18 +71,15 @@ describe('i18n dictionary & English-first defaults', () => {
 
     expect(getInitialLang()).toBe('en')
 
-    // Invalid saved value falls back to 'en'
     store.set('frameiea:lang', 'fr')
     expect(getInitialLang()).toBe('en')
 
-    // Explicit 'ko' and 'en' preferences persist via saveLang
-    saveLang('ko')
-    expect(getInitialLang()).toBe('ko')
-    expect(document.documentElement.lang).toBe('ko')
-
-    saveLang('en')
-    expect(getInitialLang()).toBe('en')
-    expect(document.documentElement.lang).toBe('en')
+    for (const { code } of SUPPORTED_LANGS) {
+      expect(isSupportedLang(code)).toBe(true)
+      saveLang(code)
+      expect(getInitialLang()).toBe(code)
+      expect(document.documentElement.lang).toBe(code)
+    }
   })
 
   it('defaults getInitialLang() to "en" if localStorage throws', () => {
@@ -79,24 +92,24 @@ describe('i18n dictionary & English-first defaults', () => {
     expect(getInitialLang()).toBe('en')
   })
 
-  it('interpolates template variables via t()', () => {
+  it('interpolates template variables via t() across locales', () => {
     expect(t('en', 'board.takeBadge', { current: 2, total: 5 })).toBe('Take 2/5')
     expect(t('ko', 'board.takeBadge', { current: 2, total: 5 })).toBe('시안 2/5')
+    expect(t('ja', 'board.takeBadge', { current: 2, total: 5 })).toBe('案 2/5')
+    expect(t('zh', 'board.takeBadge', { current: 2, total: 5 })).toBe('版本 2/5')
+    expect(t('es', 'board.takeBadge', { current: 2, total: 5 })).toBe('Toma 2/5')
   })
 
-  it('uses English-first ACT_META and returns expected EN/KO labels from getActLabel()', () => {
+  it('returns localized ACT labels for all 5 languages from getActLabel()', () => {
     expect(ACT_META.intro.label).toBe('Intro')
     expect(ACT_META.intro.labelKo).toBe('도입')
-    expect(ACT_META.event.label).toBe('Event')
-    expect(ACT_META.event.labelKo).toBe('전개')
-    expect(ACT_META.tension.label).toBe('Tension')
-    expect(ACT_META.tension.labelKo).toBe('위기')
-    expect(ACT_META.climax.label).toBe('Climax')
-    expect(ACT_META.climax.labelKo).toBe('절정')
 
     for (const act of STORY_ACT_ORDER) {
       expect(getActLabel(act, 'en')).toBe(ACT_META[act].label)
       expect(getActLabel(act, 'ko')).toBe(ACT_META[act].labelKo)
+      expect(getActLabel(act, 'ja').length).toBeGreaterThan(0)
+      expect(getActLabel(act, 'zh').length).toBeGreaterThan(0)
+      expect(getActLabel(act, 'es').length).toBeGreaterThan(0)
     }
   })
 })

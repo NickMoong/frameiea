@@ -1,4 +1,4 @@
-import type { Lang } from '@/i18n'
+import { t, type Lang, type MessageKey } from '@/i18n'
 import { makeStoryboardId } from '@/core/schema'
 import { parseSketchViewBox } from '@/core/sketchSvg'
 import type { SketchPoint, SketchStroke } from '@/types/storyboard'
@@ -19,7 +19,7 @@ export const STORY_STAMPS: {
 ]
 
 export function getStampLabel(stamp: (typeof STORY_STAMPS)[number], lang: Lang): string {
-  return lang === 'ko' ? stamp.labelKo : stamp.label
+  return t(lang, `stamp.${stamp.id}` as MessageKey)
 }
 
 function r1(n: number): number {

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
+<img src="../../public/favicon.svg" alt="Frameiea" width="72" height="72" />
 
 # Frameiea
 
@@ -14,17 +14,17 @@
 [![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](../../CONTRIBUTING.md)
 
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md)
+[English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md)
 
 [使用方法](#-三步上手) · [3种视图](#-3-种工作视图) · [5种格式](#-5-种制作格式) · [快捷键](#-快捷键) · [开发者指南](#-开发者指南)
 
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/demo.gif" alt="Frameiea 工作室演示 — Canvas、Board、Scroll、多格式切换与导出" width="100%" />
+  <img src="../screenshots/demo.gif" alt="Frameiea 工作室演示 — Canvas、Board、Scroll、多格式切换与导出" width="100%" />
 </a>
 
 <sub><i>点击上方即可在浏览器中立即使用。所有剧本和图片仅保存在您的本地设备，绝不上传服务器。</i></sub>
@@ -33,9 +33,9 @@
 
 ---
 
-> **“故事优先，绘画可选。”** — [阅读设计理念](PHILOSOPHY.md)
+> **“故事优先，绘画可选。”** — [阅读设计理念](../../PHILOSOPHY.md)
 
-先写好场景和对白，放上参考图或构图印章，像看视频一样预览节奏，再一键导出用于条漫、短视频、影视或 AI 视频工具的成品文件。支持离线运行（应用界面支持 **English / 한국어** 切换）。
+先写好场景和对白，放上参考图或构图印章，像看视频一样预览节奏，再一键导出用于条漫、短视频、影视或 AI 视频工具的成品文件。支持离线运行（应用界面支持 **EN · KO · JA · ZH · ES** 切换）。
 
 ---
 
@@ -55,7 +55,7 @@
 
 | Canvas *(故事流画布)* | Scroll *(条漫竖屏预览)* |
 | :---: | :---: |
-| <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
+| <img src="../screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="../screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
 | 自由摆放场景卡片，直观连接剧情走向。 | 预览手机端宽度（`390 / 560 / 720px`）并自动提示切片分界线冲突。 |
 
 - **Board 模式** *(顶部演示图)*：卡片网格视图，拖拽排序分镜、快速编辑台词。
@@ -137,7 +137,7 @@ npm run build       # 生产环境静态构建 (dist/)
 npm run test:e2e    # Playwright 端到端测试
 ```
 
-- **开放标准：** 支持无损导入/导出 **AUF v2 (`.auf.json`)**（[规范文档](docs/AUF_V2_SPEC.md)，兼容 [Aether AI](https://nickmoong.com)）。
+- **开放标准：** 支持无损导入/导出 **AUF v2 (`.auf.json`)**（[规范文档](../AUF_V2_SPEC.md)，兼容 [Aether AI](https://nickmoong.com)）。
 - **部署：** 静态构建产物（`dist/`）通过 `.github/workflows/deploy.yml` 自动部署。
 
 </details>
@@ -146,6 +146,6 @@ npm run test:e2e    # Playwright 端到端测试
 
 ## 📚 文档与开源协议
 
-基于 [MIT License](LICENSE) 开源发布。欢迎提交 Bug 反馈、功能建议或 Pull Request！
+基于 [MIT License](../../LICENSE) 开源发布。欢迎提交 Bug 反馈、功能建议或 Pull Request！
 
-[Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+[Philosophy](../../PHILOSOPHY.md) · [AUF v2 Spec](../AUF_V2_SPEC.md) · [Custom Domain](../CUSTOM_DOMAIN.md) · [Contributing](../../CONTRIBUTING.md) · [Changelog](../../CHANGELOG.md) · [Security](../../SECURITY.md) · [Code of Conduct](../../CODE_OF_CONDUCT.md)

@@ -17,7 +17,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
 
-**English** · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+**English** · [한국어](docs/i18n/README.ko.md) · [日本語](docs/i18n/README.ja.md) · [简体中文](docs/i18n/README.zh-CN.md) · [Español](docs/i18n/README.es.md)
 
 [How It Works](#-how-it-works) · [3 Views](#-3-views) · [5 Formats](#-5-formats) · [Shortcuts](#-keyboard-shortcuts) · [For Developers](#-for-developers)
 
@@ -35,7 +35,7 @@
 
 > **"Story First, Drawing Optional."** — [Read our philosophy](PHILOSOPHY.md)
 
-Write your scenes and dialogue first, drop in reference images or simple framing stamps, preview your pacing like a video, and export ready-to-use files for webtoons, Shorts, film, or AI video tools. Works offline in **English & Korean**.
+Write your scenes and dialogue first, drop in reference images or simple framing stamps, preview your pacing like a video, and export ready-to-use files for webtoons, Shorts, film, or AI video tools. Works offline in **5 languages (`EN · KO · JA · ZH · ES`)**.
 
 ---
 
@@ -148,4 +148,4 @@ npm run test:e2e    # Playwright E2E tests
 
 Released under the [MIT License](LICENSE). Bug reports, feature ideas, and pull requests are welcome!
 
-[Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+[Docs & Structure](docs/README.md) · [Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)

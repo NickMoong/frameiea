@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
+<img src="../../public/favicon.svg" alt="Frameiea" width="72" height="72" />
 
 # Frameiea
 
@@ -14,17 +14,17 @@
 [![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](../../CONTRIBUTING.md)
 
-[English](README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+[English](../../README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md) · [Español](README.es.md)
 
 [使い方](#-3ステップの使い方) · [3つの画面](#-3つの作業ビュー) · [5つのフォーマット](#-5つの制作フォーマット) · [ショートカット](#-キーボードショートカット) · [開発者向け](#-開発者向け)
 
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/demo.gif" alt="Frameiea スタジオデモ — Canvas、Board、Scroll、フォーマット切替＆書き出し" width="100%" />
+  <img src="../screenshots/demo.gif" alt="Frameiea スタジオデモ — Canvas、Board、Scroll、フォーマット切替＆書き出し" width="100%" />
 </a>
 
 <sub><i>クリックするとブラウザですぐに起動します。原稿や画像は外部送信されず、お使いの端末内に安全に保存されます。</i></sub>
@@ -33,9 +33,9 @@
 
 ---
 
-> **「絵ではなく、ストーリーが主役。」** — [デザイン哲学を読む](PHILOSOPHY.md)
+> **「絵ではなく、ストーリーが主役。」** — [デザイン哲学を読む](../../PHILOSOPHY.md)
 
-まずはシーンとセリフを書き、参考画像や構図スタンプを置いて動画のようにテンポを確認。そのままウェブトゥーン、ショート動画、映像、AI動画ツール用のデータへ一括書き出しできます。オフライン動作対応（アプリUIは **English / 한국어** 切替対応）。
+まずはシーンとセリフを書き、参考画像や構図スタンプを置いて動画のようにテンポを確認。そのままウェブトゥーン、ショート動画、映像、AI動画ツール用のデータへ一括書き出しできます。オフライン動作対応（アプリUIは **EN · KO · JA · ZH · ES** 切替対応）。
 
 ---
 
@@ -55,7 +55,7 @@
 
 | Canvas *(ストーリーの流れ)* | Scroll *(縦読みプレビュー)* |
 | :---: | :---: |
-| <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
+| <img src="../screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="../screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
 | カットを自由に配置し、シーン同士のつながりを俯瞰できます。 | スマホ幅（`390 / 560 / 720px`）と画像分割ラインの警告を確認できます。 |
 
 - **Board モード** *(上部デモ画面)*：カード形式でカット順をドラッグ並べ替え、セリフやト書きを素早く編集。
@@ -137,7 +137,7 @@ npm run build       # 本番用静的ビルド (dist/)
 npm run test:e2e    # Playwright E2Eテスト
 ```
 
-- **オープン標準：** プロジェクトはロスレスな **AUF v2 (`.auf.json`)** で入出力可能（[仕様書](docs/AUF_V2_SPEC.md)、[Aether AI](https://nickmoong.com) 互換）。
+- **オープン標準：** プロジェクトはロスレスな **AUF v2 (`.auf.json`)** で入出力可能（[仕様書](../AUF_V2_SPEC.md)、[Aether AI](https://nickmoong.com) 互換）。
 - **デプロイ：** 静的ビルド（`dist/`）は `.github/workflows/deploy.yml` 経由で自動デプロイされます。
 
 </details>
@@ -146,6 +146,6 @@ npm run test:e2e    # Playwright E2Eテスト
 
 ## 📚 ドキュメント＆ライセンス
 
-[MIT License](LICENSE) で公開されています。バグ報告・機能提案・プルリクエスト大歓迎です！
+[MIT License](../../LICENSE) で公開されています。バグ報告・機能提案・プルリクエスト大歓迎です！
 
-[Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+[Philosophy](../../PHILOSOPHY.md) · [AUF v2 Spec](../AUF_V2_SPEC.md) · [Custom Domain](../CUSTOM_DOMAIN.md) · [Contributing](../../CONTRIBUTING.md) · [Changelog](../../CHANGELOG.md) · [Security](../../SECURITY.md) · [Code of Conduct](../../CODE_OF_CONDUCT.md)

@@ -43,7 +43,7 @@ import {
 import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
-import { getInitialLang, saveLang, t, type Lang } from '@/i18n'
+import { SUPPORTED_LANGS, getInitialLang, saveLang, t, type Lang } from '@/i18n'
 import type {
   CutOverlay,
   CutOverlayType,
@@ -396,7 +396,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       set({ lang })
     },
     toggleLang: () => {
-      const next: Lang = get().lang === 'en' ? 'ko' : 'en'
+      const idx = SUPPORTED_LANGS.findIndex((item) => item.code === get().lang)
+      const next = SUPPORTED_LANGS[(idx + 1) % SUPPORTED_LANGS.length].code
       saveLang(next)
       set({ lang: next })
     },

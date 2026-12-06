@@ -43,8 +43,15 @@ export const ACT_META: Record<
   },
 }
 
+const ACT_LABELS: Record<StoryboardAct, Record<Lang, string>> = {
+  intro: { en: 'Intro', ko: '도입', ja: '導入', zh: '引入', es: 'Inicio' },
+  event: { en: 'Event', ko: '전개', ja: '展開', zh: '发展', es: 'Desarrollo' },
+  tension: { en: 'Tension', ko: '위기', ja: '危機', zh: '危机', es: 'Tensión' },
+  climax: { en: 'Climax', ko: '절정', ja: '頂点', zh: '高潮', es: 'Clímax' },
+}
+
 export function getActLabel(act: StoryboardAct, lang: Lang): string {
-  return lang === 'ko' ? ACT_META[act].labelKo : ACT_META[act].label
+  return ACT_LABELS[act]?.[lang] ?? ACT_META[act].label
 }
 
 export interface StoryArcStats {

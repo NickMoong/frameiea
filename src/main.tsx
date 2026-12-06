@@ -5,15 +5,11 @@ import './index.css'
 import App from './App'
 import { initAnalytics } from '@/adapters/analytics'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { getInitialLang } from '@/i18n'
 
 initAnalytics()
 
-try {
-  document.documentElement.lang =
-    window.localStorage.getItem('frameiea:lang') === 'ko' ? 'ko' : 'en'
-} catch {
-  document.documentElement.lang = 'en'
-}
+document.documentElement.lang = getInitialLang()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

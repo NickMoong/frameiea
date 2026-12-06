@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
+<img src="../../public/favicon.svg" alt="Frameiea" width="72" height="72" />
 
 # Frameiea
 
@@ -14,17 +14,17 @@
 [![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](../../CONTRIBUTING.md)
 
-[English](README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
+[English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md)
 
 [3단계 사용법](#-3단계-사용법) · [3가지 화면](#-3가지-화면) · [5가지 포맷](#-5가지-포맷) · [단축키](#-단축키) · [개발자 안내](#-개발자-안내)
 
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/demo.gif" alt="Frameiea 스튜디오 데모 — Canvas, Board, Scroll, 포맷 전환 & 내보내기" width="100%" />
+  <img src="../screenshots/demo.gif" alt="Frameiea 스튜디오 데모 — Canvas, Board, Scroll, 포맷 전환 & 내보내기" width="100%" />
 </a>
 
 <sub><i>이미지를 클릭하면 설치 없이 바로 실행됩니다. 원고와 이미지는 내 기기에만 안전하게 저장됩니다.</i></sub>
@@ -33,7 +33,7 @@
 
 ---
 
-> **"그림이 아닌, 창작자의 스토리가 중요하다."** — [디자인 철학 보기](PHILOSOPHY.md)
+> **"그림이 아닌, 창작자의 스토리가 중요하다."** — [디자인 철학 보기](../../PHILOSOPHY.md)
 
 먼저 장면과 대사를 적고, 레퍼런스 이미지나 간단한 구도 스탬프를 올려 영상처럼 호흡을 미리 본 뒤, 웹툰·쇼츠·영상·AI 제작용 파일로 한 번에 내보내세요. **한국어 / 영어** UI 전환 및 오프라인 작업을 지원합니다.
 
@@ -55,7 +55,7 @@
 
 | Canvas *(씬 흐름 설계)* | Scroll *(웹툰 세로 미리보기)* |
 | :---: | :---: |
-| <img src="docs/screenshots/canvas.png" alt="Canvas 모드" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll 모드" width="100%" /> |
+| <img src="../screenshots/canvas.png" alt="Canvas 모드" width="100%" /> | <img src="../screenshots/scroll.png" alt="Scroll 모드" width="100%" /> |
 | 컷을 자유롭게 배치하고 화살표로 흐름을 연결합니다. | 모바일 폭(`390 / 560 / 720px`)과 컷 잘림 경고를 바로 확인합니다. |
 
 - **Board 모드** *(상단 대표 이미지)*: 카드 형태로 컷 순서를 드래그 정렬하고 대사를 빠르게 정리합니다.
@@ -124,7 +124,7 @@ npm run dev
 
 | 영역 | 라이브러리 | 역할 |
 | :--- | :--- | :--- |
-| **UI & 스튜디오 셸** | `react`, `tailwindcss`, `lucide-react` | 3-패널 스튜디오, 집중 스테이지, 한/영 i18n |
+| **UI & 스튜디오 셸** | `react`, `tailwindcss`, `lucide-react` | 3-패널 스튜디오, 집중 스테이지, 5개국어(EN/KO/JA/ZH/ES) i18n |
 | **캔버스 & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | 무한 비트 그래프 & 카드 드래그 정렬 |
 | **스케치** | `perfect-freehand` | 가변 굵기 SVG 스트로크, 스탬프, 화살표, 박스 |
 | **상태 & 저장** | `zustand`, `idb-keyval` | 멀티 프로젝트 IndexedDB & 40단계 Undo/Redo |
@@ -137,7 +137,7 @@ npm run build       # 정적 빌드 (dist/)
 npm run test:e2e    # Playwright E2E 테스트
 ```
 
-- **오픈 표준:** 프로젝트는 무손실 **AUF v2 (`.auf.json`)** 형식으로 가져오기/내보내기 됩니다 ([명세](docs/AUF_V2_SPEC.md), [Aether AI](https://nickmoong.com) 호환).
+- **오픈 표준:** 프로젝트는 무손실 **AUF v2 (`.auf.json`)** 형식으로 가져오기/내보내기 됩니다 ([명세](../AUF_V2_SPEC.md), [Aether AI](https://nickmoong.com) 호환).
 - **배포:** 정적 빌드(`dist/`)는 `.github/workflows/deploy.yml`을 통해 GitHub Pages에 자동 배포됩니다.
 
 </details>
@@ -146,6 +146,6 @@ npm run test:e2e    # Playwright E2E 테스트
 
 ## 📚 문서 및 라이선스
 
-[MIT License](LICENSE) 오픈소스입니다. 버그 제보, 기능 제안, PR 모두 환영합니다!
+[MIT License](../../LICENSE) 오픈소스입니다. 버그 제보, 기능 제안, PR 모두 환영합니다!
 
-[디자인 철학](PHILOSOPHY.md) · [AUF v2 명세](docs/AUF_V2_SPEC.md) · [커스텀 도메인](docs/CUSTOM_DOMAIN.md) · [기여 가이드](CONTRIBUTING.md) · [변경 이력](CHANGELOG.md) · [보안 안내](SECURITY.md) · [행동 강령](CODE_OF_CONDUCT.md)
+[디자인 철학](../../PHILOSOPHY.md) · [AUF v2 명세](../AUF_V2_SPEC.md) · [커스텀 도메인](../CUSTOM_DOMAIN.md) · [기여 가이드](../../CONTRIBUTING.md) · [변경 이력](../../CHANGELOG.md) · [보안 안내](../../SECURITY.md) · [행동 강령](../../CODE_OF_CONDUCT.md)

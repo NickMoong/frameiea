@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
+<img src="../../public/favicon.svg" alt="Frameiea" width="72" height="72" />
 
 # Frameiea
 
@@ -14,17 +14,17 @@
 [![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](../../LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](../../CONTRIBUTING.md)
 
-[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · **Español**
+[English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · **Español**
 
 [Cómo Funciona](#-cómo-funciona) · [3 Vistas](#-3-vistas) · [5 Formatos](#-5-formatos) · [Atajos](#-atajos-de-teclado) · [Desarrolladores](#-para-desarrolladores)
 
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/demo.gif" alt="Demo de Frameiea — Canvas, Board, Scroll, Formatos y Exportación" width="100%" />
+  <img src="../screenshots/demo.gif" alt="Demo de Frameiea — Canvas, Board, Scroll, Formatos y Exportación" width="100%" />
 </a>
 
 <sub><i>Haz clic para abrir al instante. Tus guiones e imágenes permanecen privados en tu dispositivo.</i></sub>
@@ -33,9 +33,9 @@
 
 ---
 
-> **"La historia primero, el dibujo es opcional."** — [Lee nuestra filosofía](PHILOSOPHY.md)
+> **"La historia primero, el dibujo es opcional."** — [Lee nuestra filosofía](../../PHILOSOPHY.md)
 
-Escribe primero tus escenas y diálogos, añade imágenes de referencia o sellos de encuadre, prueba el ritmo como un video y exporta archivos listos para webtoons, Shorts, cine o herramientas de video con IA. Funciona sin conexión (interfaz en **English / 한국어**).
+Escribe primero tus escenas y diálogos, añade imágenes de referencia o sellos de encuadre, prueba el ritmo como un video y exporta archivos listos para webtoons, Shorts, cine o herramientas de video con IA. Funciona sin conexión (interfaz en **EN · KO · JA · ZH · ES**).
 
 ---
 
@@ -55,7 +55,7 @@ Cambia de vista en cualquier momento — todos los cambios se sincronizan al ins
 
 | Canvas *(Flujo de historia)* | Scroll *(Vista Webtoon)* |
 | :---: | :---: |
-| <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
+| <img src="../screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="../screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
 | Organiza escenas libremente y conecta el flujo narrativo. | Previsualiza anchos móviles (`390 / 560 / 720px`) con alertas de corte. |
 
 - **Modo Board** *(demo superior)*: Arrastra y suelta tarjetas para reordenar planos y editar diálogos rápido.
@@ -137,7 +137,7 @@ npm run build       # Build estático de producción (dist/)
 npm run test:e2e    # Tests E2E con Playwright
 ```
 
-- **Estándar abierto:** Importa y exporta proyectos sin pérdida en **AUF v2 (`.auf.json`)** ([especificación](docs/AUF_V2_SPEC.md), compatible con [Aether AI](https://nickmoong.com)).
+- **Estándar abierto:** Importa y exporta proyectos sin pérdida en **AUF v2 (`.auf.json`)** ([especificación](../AUF_V2_SPEC.md), compatible con [Aether AI](https://nickmoong.com)).
 - **Despliegue:** El build estático (`dist/`) se despliega automáticamente vía `.github/workflows/deploy.yml`.
 
 </details>
@@ -146,6 +146,6 @@ npm run test:e2e    # Tests E2E con Playwright
 
 ## 📚 Documentación y Licencia
 
-Publicado bajo la [Licencia MIT](LICENSE). ¡Se agradecen reportes de errores, ideas y pull requests!
+Publicado bajo la [Licencia MIT](../../LICENSE). ¡Se agradecen reportes de errores, ideas y pull requests!
 
-[Philosophy](PHILOSOPHY.md) · [AUF v2 Spec](docs/AUF_V2_SPEC.md) · [Custom Domain](docs/CUSTOM_DOMAIN.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
+[Philosophy](../../PHILOSOPHY.md) · [AUF v2 Spec](../AUF_V2_SPEC.md) · [Custom Domain](../CUSTOM_DOMAIN.md) · [Contributing](../../CONTRIBUTING.md) · [Changelog](../../CHANGELOG.md) · [Security](../../SECURITY.md) · [Code of Conduct](../../CODE_OF_CONDUCT.md)
