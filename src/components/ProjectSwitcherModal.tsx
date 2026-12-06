@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, Plus, Trash2, Upload, X } from 'lucide-react'
+import { FolderOpen, Plus, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
 import { importAufJsonFile } from '@/adapters/browserExport'
 import { inferFormatFromDoc } from '@/core/formats'
 import { FRAMEIEA_PRESETS, getPresetDisplay, type FrameieaPresetKey } from '@/core/presets'
+import {
+  createTemplateDocument,
+  STARTER_TEMPLATES,
+  type StarterTemplateId,
+} from '@/core/templates'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -45,6 +51,14 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
     await createProject(presetKey, newTitle.trim() || undefined)
     setNewTitle('')
     showToast(t('project.created'))
+    onClose()
+  }
+
+  const handleLoadTemplate = (templateId: StarterTemplateId) => {
+    const tplDoc = createTemplateDocument(templateId, lang)
+    replaceDocument(tplDoc)
+    trackEvent('template_loaded', { template: templateId, source: 'modal' })
+    showToast(t('project.templateLoaded', { title: tplDoc.title }))
     onClose()
   }
 
@@ -97,6 +111,45 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
             >
               <X className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+
+        {/* 1-Click Starter Templates */}
+        <div className="mb-6">
+          <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            {t('project.templatesSection')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {STARTER_TEMPLATES.map((tpl) => {
+              const title = lang === 'ko' ? tpl.titleKo : tpl.title
+              const badge = lang === 'ko' ? tpl.badgeKo : tpl.badge
+              const desc = lang === 'ko' ? tpl.descriptionKo : tpl.description
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => handleLoadTemplate(tpl.id)}
+                  className="flex flex-col items-start rounded-xl border border-indigo-200/80 bg-indigo-50/30 p-3 text-left transition hover:border-indigo-500 hover:bg-indigo-50/70 dark:border-indigo-900/60 dark:bg-indigo-950/20 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/40"
+                >
+                  <div className="mb-1 flex w-full items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {title}
+                    </span>
+                    <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-200">
+                      {badge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
+                    {desc}
+                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                    <Sparkles className="h-3 w-3" />
+                    {t('project.useTemplateBtn')}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
 

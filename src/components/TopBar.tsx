@@ -13,6 +13,7 @@ import {
   Redo2,
   ScrollText,
   Search,
+  Share2,
   Sparkles,
   Star,
   Sun,
@@ -21,6 +22,7 @@ import {
 import { trackEvent } from '@/adapters/analytics'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
+import { createShareLink } from '@/core/shareLink'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
@@ -136,6 +138,29 @@ export function TopBar({
     applyFormatToAllCuts(activeFormat)
     setFormatMenuOpen(false)
     showToast(t('format.applyAllDone', { label: activeDisplay.label }))
+  }
+
+  const handleCopyShareLink = async () => {
+    try {
+      const result = await createShareLink(doc)
+      if (result.tooLarge) {
+        showToast(t('share.tooLarge'), 'error')
+        return
+      }
+      await navigator.clipboard.writeText(result.url)
+      trackEvent('share_link_created', {
+        cuts: doc.cuts.length,
+        format: activeFormat,
+        strippedImages: result.strippedImagesCount,
+      })
+      if (result.strippedImagesCount > 0) {
+        showToast(t('share.copiedWithoutImages', { count: result.strippedImagesCount }))
+      } else {
+        showToast(t('share.copied'))
+      }
+    } catch {
+      showToast(t('clipboard.copyFailed'), 'error')
+    }
   }
 
   return (
@@ -345,6 +370,18 @@ export function TopBar({
         >
           <Play className="h-3.5 w-3.5 text-emerald-500" />
           <span className="hidden whitespace-nowrap lg:inline">{t('topbar.animaticShort')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => void handleCopyShareLink()}
+          title={t('topbar.shareLink')}
+          aria-label={t('topbar.shareLink')}
+          data-testid="share-link-button"
+          className="flex items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 lg:px-2 lg:py-1"
+        >
+          <Share2 className="h-3.5 w-3.5 text-indigo-500" />
+          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.shareLinkShort')}</span>
         </button>
 
         <button

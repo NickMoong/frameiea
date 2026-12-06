@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { ExternalLink, Sparkles, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Download, ExternalLink, Share2, Sparkles, X } from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
 import { importAufJsonFile } from '@/adapters/browserExport'
 import { fileToDataUrl } from '@/adapters/browserStorage'
 import { AnimaticModal } from '@/components/AnimaticModal'
@@ -18,8 +19,11 @@ import { StoryArcBar } from '@/components/StoryArcBar'
 import { StoryRail } from '@/components/StoryRail'
 import { TopBar } from '@/components/TopBar'
 import { matchFilenameToCutIndex } from '@/core/handoff'
+import { parseShareHash, SHARE_HASH_PREFIX } from '@/core/shareLink'
+import { createTemplateDocument, isStarterTemplateId } from '@/core/templates'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import type { FrameieaFormatId, StoryboardDocument } from '@/types/storyboard'
 
 export default function App() {
   const {
@@ -30,8 +34,12 @@ export default function App() {
     leftRailOpen,
     inspectorOpen,
     toast,
+    hydrated,
+    lang,
     hydrate,
+    setLang,
     setMode,
+    setActiveFormat,
     setTool,
     setTempPan,
     setLeftRailOpen,
@@ -55,6 +63,8 @@ export default function App() {
   const [animaticOpen, setAnimaticOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [aetherModalOpen, setAetherModalOpen] = useState(false)
+  const [sharedDocPreview, setSharedDocPreview] = useState<StoryboardDocument | null>(null)
+  const urlLaunchHandledRef = useRef(false)
 
   const anyModalOpen =
     commandPaletteOpen ||
@@ -64,11 +74,67 @@ export default function App() {
     animaticOpen ||
     exportOpen ||
     aetherModalOpen ||
+    Boolean(sharedDocPreview) ||
     Boolean(focusCutId)
 
   useEffect(() => {
     void hydrate()
   }, [hydrate])
+
+  // Handle URL launch parameters (?lang=ko|en, ?template=..., ?format=...)
+  useEffect(() => {
+    if (!hydrated || urlLaunchHandledRef.current || typeof window === 'undefined') return
+    urlLaunchHandledRef.current = true
+
+    const params = new URLSearchParams(window.location.search)
+    const langParam = params.get('lang')
+    const resolvedLang = langParam === 'ko' || langParam === 'en' ? langParam : lang
+    if (langParam === 'ko' || langParam === 'en') {
+      setLang(langParam)
+    }
+
+    const templateParam = params.get('template')
+    const formatParam = params.get('format') as FrameieaFormatId | null
+    const validFormats: FrameieaFormatId[] = ['webtoon', 'film', 'shorts', 'sns', 'animation']
+
+    let handledQuery = Boolean(langParam)
+    if (isStarterTemplateId(templateParam)) {
+      const tplDoc = createTemplateDocument(templateParam, resolvedLang)
+      replaceDocument(tplDoc)
+      trackEvent('template_loaded', { template: templateParam, source: 'url' })
+      showToast(t('project.templateLoaded', { title: tplDoc.title }))
+      handledQuery = true
+    } else if (formatParam && validFormats.includes(formatParam)) {
+      setActiveFormat(formatParam)
+      trackEvent('format_switch', { format: formatParam })
+      handledQuery = true
+    }
+
+    if (handledQuery) {
+      const cleanUrl = `${window.location.pathname}${window.location.hash}`
+      window.history.replaceState(null, '', cleanUrl)
+    }
+  }, [hydrated, lang, replaceDocument, setActiveFormat, setLang, showToast, t])
+
+  // Handle zero-backend #share=... links
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const checkShareHash = async () => {
+      if (!window.location.hash.startsWith(SHARE_HASH_PREFIX)) return
+      const decoded = await parseShareHash(window.location.hash)
+      if (decoded) {
+        setSharedDocPreview(decoded)
+      } else {
+        showToast(t('share.invalidLink'), 'error')
+      }
+    }
+    void checkShareHash()
+    const onHashChange = () => {
+      void checkShareHash()
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [showToast, t])
 
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) => {
@@ -404,6 +470,99 @@ export default function App() {
       <ScriptImportModal open={scriptImportOpen} onClose={() => setScriptImportOpen(false)} />
       <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
+
+      {sharedDocPreview && (
+        <div
+          onClick={() => {
+            setSharedDocPreview(null)
+            window.history.replaceState(null, '', window.location.pathname + window.location.search)
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold">
+                <Share2 className="h-4 w-4 text-indigo-500" />
+                <span>{t('share.bannerTitle')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSharedDocPreview(null)
+                  window.history.replaceState(
+                    null,
+                    '',
+                    window.location.pathname + window.location.search,
+                  )
+                }}
+                aria-label={t('share.dismissBtn')}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mb-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
+              {t('share.bannerDesc', {
+                title: sharedDocPreview.title,
+                count: sharedDocPreview.cuts.length,
+              })}
+            </p>
+            <div className="mb-4 max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+              {sharedDocPreview.cuts.slice(0, 5).map((cut, idx) => (
+                <div
+                  key={cut.id}
+                  className="rounded-lg border border-zinc-200/80 bg-white px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  <div className="font-semibold text-indigo-600 dark:text-indigo-400">
+                    CUT #{idx + 1}{' '}
+                    {cut.direction.shotSize ? `· ${cut.direction.shotSize}` : ''}
+                  </div>
+                  <div className="line-clamp-2 text-zinc-700 dark:text-zinc-300">
+                    {cut.narrative.action || cut.narrative.dialogue || cut.narrative.narration || '—'}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSharedDocPreview(null)
+                  window.history.replaceState(
+                    null,
+                    '',
+                    window.location.pathname + window.location.search,
+                  )
+                }}
+                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              >
+                {t('share.dismissBtn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  replaceDocument(sharedDocPreview)
+                  trackEvent('share_link_imported', { cuts: sharedDocPreview.cuts.length })
+                  showToast(t('share.importedToast', { title: sharedDocPreview.title }))
+                  setSharedDocPreview(null)
+                  window.history.replaceState(
+                    null,
+                    '',
+                    window.location.pathname + window.location.search,
+                  )
+                }}
+                className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {t('share.importBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {aetherModalOpen && (
         <div
