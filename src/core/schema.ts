@@ -1,0 +1,279 @@
+﻿/**
+ * storyboardSchema — AUF Storyboard v2 Zod 스키마 · 생성기 · 파서 (SSOT)
+ */
+import { z } from 'zod'
+import type {
+  CutVisualCandidate,
+  StoryboardAspectRatio,
+  StoryboardCut,
+  StoryboardCutDirection,
+  StoryboardCutNarrative,
+  StoryboardCutVisuals,
+  StoryboardDocument,
+  StoryboardPreset,
+} from '@/types/storyboard'
+
+export const StoryboardPresetSchema = z.enum(['standard', 'webtoon', 'animation', 'shorts'])
+export const StoryboardAspectRatioSchema = z.enum(['16:9', '9:16', '4:3', '1:1', 'webtoon'])
+export const StoryboardActSchema = z.enum(['intro', 'event', 'tension', 'climax'])
+export const CutVisualSourceSchema = z.enum(['upload', 'external', 'local_ai', 'cloud_ai', 'library'])
+export const CutOverlayTypeSchema = z.enum(['speech_bubble', 'narration_box', 'subtitle', 'arrow', 'note'])
+export const WebtoonPanelLayoutSchema = z.enum(['full', 'center', 'left', 'right'])
+export const WebtoonBackgroundSchema = z.enum(['white', 'dark'])
+
+export const CellRefSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  type: z.string().optional(),
+  summary: z.string().optional(),
+})
+
+export const SketchPointSchema = z.union([
+  z.tuple([z.number(), z.number()]),
+  z.tuple([z.number(), z.number(), z.number()]),
+])
+
+export const SketchStrokeSchema = z.object({
+  id: z.string().min(1),
+  points: z.array(SketchPointSchema),
+  path: z.string().optional(),
+  color: z.string().min(1),
+  width: z.number().positive(),
+})
+
+export const CutSketchSchema = z.object({
+  strokes: z.array(SketchStrokeSchema),
+  viewBox: z.string().min(1),
+})
+
+export const CutVisualCandidateSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['image', 'video']),
+  url: z.string().min(1),
+  source: CutVisualSourceSchema,
+  createdAt: z.number(),
+  promptUsed: z.string().optional(),
+  negativeUsed: z.string().optional(),
+  seed: z.number().optional(),
+  adapterId: z.string().optional(),
+  label: z.string().optional(),
+})
+
+export const CutOverlaySchema = z.object({
+  id: z.string().min(1),
+  type: CutOverlayTypeSchema,
+  x: z.number(),
+  y: z.number(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  text: z.string().optional(),
+  style: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+})
+
+export const StoryboardCutNarrativeSchema = z.object({
+  episodeId: z.string().optional(),
+  sceneOffset: z.number().optional(),
+  act: StoryboardActSchema.optional(),
+  action: z.string(),
+  dialogue: z.string(),
+  narration: z.string(),
+  sfx: z.string(),
+  caption: z.string(),
+})
+
+export const StoryboardCutDirectionSchema = z.object({
+  shotSize: z.string().optional(),
+  cameraAngle: z.string().optional(),
+  cameraMove: z.string().optional(),
+  transition: z.string().optional(),
+  durationMs: z.number().nonnegative().optional(),
+  aspectRatio: StoryboardAspectRatioSchema.optional(),
+  gutterAfterPx: z.number().min(0).max(320).optional(),
+  panelLayout: WebtoonPanelLayoutSchema.optional(),
+})
+
+export const StoryboardCutVisualsSchema = z.object({
+  candidates: z.array(CutVisualCandidateSchema),
+  activeCandidateId: z.string().optional(),
+  sketch: CutSketchSchema.optional(),
+  overlays: z.array(CutOverlaySchema),
+})
+
+export const StoryboardCutSchema = z.object({
+  id: z.string().min(1),
+  order: z.number().int().nonnegative(),
+  sourceNodeId: z.string().optional(),
+  sourceCellId: z.string().optional(),
+  narrative: StoryboardCutNarrativeSchema,
+  direction: StoryboardCutDirectionSchema,
+  refs: z.array(CellRefSchema),
+  visuals: StoryboardCutVisualsSchema,
+  externalBrief: z.string().optional(),
+})
+
+export const StoryboardDocumentSchema = z.object({
+  formatVersion: z.literal(2),
+  id: z.string().min(1),
+  projectId: z.string().min(1),
+  episodeId: z.string().optional(),
+  title: z.string(),
+  preset: StoryboardPresetSchema,
+  fps: z.number().positive(),
+  defaultAspectRatio: StoryboardAspectRatioSchema,
+  defaultGutterPx: z.number().min(0).max(200).optional(),
+  webtoonBackground: WebtoonBackgroundSchema.optional(),
+  cuts: z.array(StoryboardCutSchema),
+  importedFromCanvasAt: z.number().optional(),
+  updatedAt: z.number(),
+})
+
+export const DEFAULT_ASPECT_BY_PRESET: Record<StoryboardPreset, StoryboardAspectRatio> = {
+  standard: '4:3',
+  webtoon: 'webtoon',
+  animation: '16:9',
+  shorts: '9:16',
+}
+
+export const DEFAULT_FPS_BY_PRESET: Record<StoryboardPreset, number> = {
+  standard: 24,
+  webtoon: 24,
+  animation: 24,
+  shorts: 30,
+}
+
+export function makeStoryboardId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export interface CreateEmptyCutOverrides {
+  id?: string
+  sourceNodeId?: string
+  sourceCellId?: string
+  narrative?: Partial<StoryboardCutNarrative>
+  direction?: Partial<StoryboardCutDirection>
+  refs?: StoryboardCut['refs']
+  visuals?: Partial<StoryboardCutVisuals>
+  externalBrief?: string
+}
+
+export function createEmptyCut(order: number, overrides: CreateEmptyCutOverrides = {}): StoryboardCut {
+  return {
+    id: overrides.id || makeStoryboardId('cut'),
+    order,
+    ...(overrides.sourceNodeId ? { sourceNodeId: overrides.sourceNodeId } : {}),
+    ...(overrides.sourceCellId ? { sourceCellId: overrides.sourceCellId } : {}),
+    narrative: {
+      action: '',
+      dialogue: '',
+      narration: '',
+      sfx: '',
+      caption: '',
+      ...overrides.narrative,
+    },
+    direction: {
+      ...overrides.direction,
+    },
+    refs: overrides.refs ? [...overrides.refs] : [],
+    visuals: {
+      candidates: [],
+      overlays: [],
+      ...overrides.visuals,
+    },
+    ...(overrides.externalBrief !== undefined ? { externalBrief: overrides.externalBrief } : {}),
+  }
+}
+
+export function createEmptyStoryboard(
+  projectId: string | number,
+  opts: { title?: string; preset?: StoryboardPreset; episodeId?: string; fps?: number } = {},
+): StoryboardDocument {
+  const preset = opts.preset ?? 'standard'
+  return {
+    formatVersion: 2,
+    id: makeStoryboardId('sb'),
+    projectId: String(projectId),
+    ...(opts.episodeId ? { episodeId: opts.episodeId } : {}),
+    title: opts.title ?? '스토리보드',
+    preset,
+    fps: opts.fps && opts.fps > 0 ? opts.fps : DEFAULT_FPS_BY_PRESET[preset],
+    defaultAspectRatio: DEFAULT_ASPECT_BY_PRESET[preset],
+    cuts: [],
+    updatedAt: Date.now(),
+  }
+}
+
+/** 컷 순서(order)를 0부터 다시 매기고, 사라진 activeCandidateId를 안전하게 복구한다. */
+export function reindexCuts(cuts: StoryboardCut[]): StoryboardCut[] {
+  return cuts.map((cut, index) => {
+    const candidates = cut.visuals.candidates
+    const hasActive = cut.visuals.activeCandidateId
+      && candidates.some((c) => c.id === cut.visuals.activeCandidateId)
+    const activeCandidateId = hasActive ? cut.visuals.activeCandidateId : candidates[0]?.id
+
+    const nextVisuals: StoryboardCutVisuals = {
+      ...cut.visuals,
+      ...(activeCandidateId !== undefined ? { activeCandidateId } : {}),
+    }
+    if (activeCandidateId === undefined && 'activeCandidateId' in nextVisuals) {
+      delete nextVisuals.activeCandidateId
+    }
+
+    return {
+      ...cut,
+      order: index,
+      visuals: nextVisuals,
+    }
+  })
+}
+
+export function getActiveCutVisual(cut: StoryboardCut): CutVisualCandidate | undefined {
+  const { candidates, activeCandidateId } = cut.visuals
+  if (candidates.length === 0) return undefined
+  if (activeCandidateId) {
+    const matched = candidates.find((c) => c.id === activeCandidateId)
+    if (matched) return matched
+  }
+  return candidates[0]
+}
+
+export type StoryboardParseResult =
+  | { ok: true; doc: StoryboardDocument }
+  | { ok: false; reason: string }
+
+/**
+ * 저장된 스토리보드 JSON을 엄격하게 검증한다.
+ * 깨졌거나 스키마가 어긋나면 빈 문서로 뭉개지 않고 `{ ok: false, reason }`을 반환한다(SB-INV-1).
+ */
+export function parseStoryboardDocument(raw: string): StoryboardParseResult {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? `JSON 파싱 실패: ${e.message}` : 'JSON 파싱 실패' }
+  }
+
+  const res = StoryboardDocumentSchema.safeParse(parsed)
+  if (!res.success) {
+    const issue = res.error.issues[0]
+    const path = issue ? issue.path.join('.') : ''
+    return {
+      ok: false,
+      reason: issue ? `스키마 불일치(${path || 'root'}): ${issue.message}` : '스키마 불일치',
+    }
+  }
+
+  return {
+    ok: true,
+    doc: {
+      ...res.data,
+      cuts: reindexCuts(res.data.cuts),
+    },
+  }
+}
+
+export function serializeStoryboardDocument(doc: StoryboardDocument): string {
+  return JSON.stringify(doc)
+}
