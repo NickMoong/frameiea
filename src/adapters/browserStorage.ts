@@ -23,7 +23,7 @@ export interface ProjectSummary {
 function toSummary(doc: StoryboardDocument): ProjectSummary {
   return {
     id: doc.id,
-    title: doc.title || '제목 없음',
+    title: doc.title || 'Untitled',
     preset: doc.preset,
     defaultAspectRatio: doc.defaultAspectRatio,
     cutCount: doc.cuts.length,

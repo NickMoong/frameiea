@@ -44,7 +44,7 @@ export function formatCutForExternalTool(
   const cameraDesc = [cut.direction.shotSize, cut.direction.cameraAngle, cut.direction.cameraMove]
     .filter(Boolean)
     .join(', ')
-  const sceneCore = cut.externalBrief?.trim() || cut.narrative.action.trim() || '(씬 묘사 없음)'
+  const sceneCore = cut.externalBrief?.trim() || cut.narrative.action.trim() || '(No scene description)'
   const durationSec = ((cut.direction.durationMs ?? 3000) / 1000).toFixed(1)
 
   if (target === 'midjourney') {
@@ -102,8 +102,8 @@ export function formatCutForExternalTool(
 
   return [
     `[${cutCode}] ${cameraDesc ? `(${cameraDesc}) ` : ''}${sceneCore}`,
-    cut.narrative.dialogue ? `대사: ${cut.narrative.dialogue}` : '',
-    visualSummary ? `참조: ${visualSummary}` : '',
+    cut.narrative.dialogue ? `Dialogue: ${cut.narrative.dialogue}` : '',
+    visualSummary ? `Refs: ${visualSummary}` : '',
   ].filter(Boolean).join('\n')
 }
 

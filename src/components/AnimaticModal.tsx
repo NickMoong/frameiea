@@ -5,6 +5,7 @@ import { getActiveCutVisual } from '@/core/schema'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 
 interface AnimaticModalProps {
   open: boolean
@@ -13,6 +14,7 @@ interface AnimaticModalProps {
 
 export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   const { doc, selectedCutId } = useFrameieaStore()
+  const { t } = useT()
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [loop, setLoop] = useState(true)
@@ -79,14 +81,18 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
           <span className="rounded-md bg-indigo-600 px-2 py-0.5 font-semibold">ANIMATIC</span>
           <span className="font-semibold">{doc.title}</span>
           <span className="text-zinc-400">
-            CUT {doc.cuts.length > 0 ? index + 1 : 0} / {doc.cuts.length} · 총 {totalSec}초
+            {t('animatic.status', {
+              current: doc.cuts.length > 0 ? index + 1 : 0,
+              total: doc.cuts.length,
+              sec: totalSec,
+            })}
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
           className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-          title="닫기 (Esc)"
+          title={t('animatic.close')}
         >
           <X className="h-4 w-4" />
         </button>
@@ -152,7 +158,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-zinc-400">재생할 컷이 없습니다.</p>
+          <p className="text-sm text-zinc-400">{t('animatic.empty')}</p>
         )}
       </div>
 
@@ -229,7 +235,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               }`}
             >
               <Repeat className="h-3.5 w-3.5" />
-              반복
+              {t('animatic.loop')}
             </button>
           </div>
         </div>

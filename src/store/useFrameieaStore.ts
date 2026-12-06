@@ -25,6 +25,7 @@ import {
   opUpdateStoryboardMeta,
 } from '@/core/ops'
 import { createPresetDocument, type FrameieaPresetKey } from '@/core/presets'
+import { getInitialLang, saveLang, t, type Lang } from '@/i18n'
 import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
@@ -54,23 +55,35 @@ export interface ToastMessage {
   tone: 'info' | 'error'
 }
 
-function createSampleDocument(): StoryboardDocument {
-  const base = createEmptyStoryboard('local-demo', { title: 'Frameiea Sample Conti', preset: 'webtoon' })
+function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
+  const isKo = lang === 'ko'
+  const base = createEmptyStoryboard('local-demo', {
+    title: isKo ? 'Frameiea 샘플 콘티' : 'Frameiea Sample Storyboard',
+    preset: 'webtoon',
+  })
   const cuts = [
     createEmptyCut(0, {
       direction: { shotSize: 'EWS', cameraAngle: 'High', aspectRatio: 'webtoon', gutterAfterPx: 48 },
       narrative: {
         act: 'intro',
-        action: '비 내리는 네온 골목길, 검은 우산을 쓴 주인공이 멈춰 선다.',
-        dialogue: '결국 여기까지 왔네.',
+        action: isKo
+          ? '비 내리는 네온 골목길, 검은 우산을 쓴 주인공이 멈춰 선다.'
+          : 'Rain-soaked neon alley at night; a figure under a black umbrella stops.',
+        dialogue: isKo ? '결국 여기까지 왔네.' : 'So it really came to this.',
         narration: '',
-        sfx: '쏴아아—',
+        sfx: isKo ? '쏴아아—' : 'Shhh—',
         caption: '',
       },
       visuals: {
         candidates: [],
         overlays: [
-          { id: makeStoryboardId('ov'), type: 'speech_bubble', x: 68, y: 24, text: '결국 여기까지\n왔네.' },
+          {
+            id: makeStoryboardId('ov'),
+            type: 'speech_bubble',
+            x: 68,
+            y: 24,
+            text: isKo ? '결국 여기까지\n왔네.' : 'So it really\ncame to this.',
+          },
         ],
       },
     }),
@@ -78,8 +91,10 @@ function createSampleDocument(): StoryboardDocument {
       direction: { shotSize: 'CU', cameraAngle: 'Eye', aspectRatio: 'webtoon', gutterAfterPx: 64 },
       narrative: {
         act: 'tension',
-        action: '우산 아래로 드러나는 날카로운 눈빛.',
-        dialogue: '이번엔 놓치지 않아.',
+        action: isKo
+          ? '우산 아래로 드러나는 날카로운 눈빛.'
+          : 'Sharp eyes emerge from beneath the umbrella rim.',
+        dialogue: isKo ? '이번엔 놓치지 않아.' : "Not letting go this time.",
         narration: '',
         sfx: '',
         caption: '',
@@ -87,7 +102,13 @@ function createSampleDocument(): StoryboardDocument {
       visuals: {
         candidates: [],
         overlays: [
-          { id: makeStoryboardId('ov'), type: 'speech_bubble', x: 32, y: 74, text: '이번엔 놓치지 않아.' },
+          {
+            id: makeStoryboardId('ov'),
+            type: 'speech_bubble',
+            x: 32,
+            y: 74,
+            text: isKo ? '이번엔 놓치지 않아.' : 'Not letting go\nthis time.',
+          },
         ],
       },
     }),
@@ -95,16 +116,28 @@ function createSampleDocument(): StoryboardDocument {
       direction: { shotSize: 'MS', cameraAngle: 'Low', aspectRatio: 'webtoon', gutterAfterPx: 48 },
       narrative: {
         act: 'climax',
-        action: '골목 끝 셔터가 열리며 붉은 빛이 새어 나온다.',
+        action: isKo
+          ? '골목 끝 셔터가 열리며 붉은 빛이 새어 나온다.'
+          : 'A steel shutter at the end of the alley rises, spilling crimson light.',
         dialogue: '',
-        narration: '그 문 너머에 모든 답이 있었다.',
-        sfx: '끼이익—',
+        narration: isKo
+          ? '그 문 너머에 모든 답이 있었다.'
+          : 'Beyond that door lay every answer.',
+        sfx: isKo ? '끼이익—' : 'Creeeak—',
         caption: '',
       },
       visuals: {
         candidates: [],
         overlays: [
-          { id: makeStoryboardId('ov'), type: 'narration_box', x: 50, y: 18, text: '그 문 너머에 모든 답이 있었다.' },
+          {
+            id: makeStoryboardId('ov'),
+            type: 'narration_box',
+            x: 50,
+            y: 18,
+            text: isKo
+              ? '그 문 너머에 모든 답이 있었다.'
+              : 'Beyond that door lay every answer.',
+          },
         ],
       },
     }),
@@ -113,6 +146,7 @@ function createSampleDocument(): StoryboardDocument {
 }
 
 interface FrameieaState {
+  lang: Lang
   doc: StoryboardDocument
   projects: ProjectSummary[]
   past: StoryboardDocument[]
@@ -121,6 +155,7 @@ interface FrameieaState {
   tool: FrameieaTool
   tempPan: boolean
   toolLock: boolean
+  leftRailOpen: boolean
   inspectorOpen: boolean
   guideMode: GuideMode
   onionSkin: boolean
@@ -131,10 +166,13 @@ interface FrameieaState {
   saveStatus: 'saved' | 'saving'
   toast: ToastMessage | null
   hydrate: () => Promise<void>
+  setLang: (lang: Lang) => void
+  toggleLang: () => void
   setMode: (mode: FrameieaMode) => void
   setTool: (tool: FrameieaTool) => void
   setTempPan: (active: boolean) => void
   setToolLock: (locked: boolean) => void
+  setLeftRailOpen: (open: boolean) => void
   setInspectorOpen: (open: boolean) => void
   setGuideMode: (mode: GuideMode) => void
   setOnionSkin: (enabled: boolean) => void
@@ -224,8 +262,12 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     persistSoon(next)
   }
 
+  const initialLang = getInitialLang()
+  saveLang(initialLang)
+
   return {
-    doc: createSampleDocument(),
+    lang: initialLang,
+    doc: createSampleDocument(initialLang),
     projects: [],
     past: [],
     future: [],
@@ -233,6 +275,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     tool: 'select',
     tempPan: false,
     toolLock: false,
+    leftRailOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
     inspectorOpen: typeof window !== 'undefined' ? window.innerWidth >= 1280 : false,
     guideMode: 'none',
     onionSkin: false,
@@ -265,10 +308,20 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       }
     },
 
+    setLang: (lang) => {
+      saveLang(lang)
+      set({ lang })
+    },
+    toggleLang: () => {
+      const next: Lang = get().lang === 'en' ? 'ko' : 'en'
+      saveLang(next)
+      set({ lang: next })
+    },
     setMode: (mode) => set({ mode }),
     setTool: (tool) => set({ tool }),
     setTempPan: (tempPan) => set({ tempPan }),
     setToolLock: (toolLock) => set({ toolLock }),
+    setLeftRailOpen: (leftRailOpen) => set({ leftRailOpen }),
     setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
     setGuideMode: (guideMode) => set({ guideMode }),
     setOnionSkin: (onionSkin) => set({ onionSkin }),
@@ -356,7 +409,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     createProject: async (presetKey, title) => {
-      const nextDoc = createPresetDocument(presetKey, title)
+      const nextDoc = createPresetDocument(presetKey, title, get().lang)
       const projects = await saveProject(nextDoc)
       set({
         doc: nextDoc,
@@ -372,7 +425,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       if (projectId === get().doc.id) return
       const loaded = await loadProjectById(projectId)
       if (!loaded) {
-        get().showToast('프로젝트를 불러오지 못했습니다.', 'error')
+        get().showToast(t(get().lang, 'store.projectLoadError'), 'error')
         return
       }
       await saveProject(loaded)
@@ -402,7 +455,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
             return
           }
         }
-        const fresh = createSampleDocument()
+        const fresh = createSampleDocument(get().lang)
         const projects = await saveProject(fresh)
         set({
           doc: fresh,
@@ -425,7 +478,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     resetSample: () => {
-      const sample = createSampleDocument()
+      const sample = createSampleDocument(get().lang)
       commitDoc(sample, {
         selectedCutId: sample.cuts[0]?.id ?? null,
         canvasPositions: loadCanvasPositions(sample.id),

@@ -1,5 +1,6 @@
-import { ACT_META } from '@/core/storyArc'
+import { ACT_META, getActLabel } from '@/core/storyArc'
 import type { StoryboardAspectRatio, StoryboardCut } from '@/types/storyboard'
+import { useT } from '@/i18n/useT'
 
 interface StoryBeatPlaceholderProps {
   cut: StoryboardCut
@@ -16,8 +17,9 @@ export function StoryBeatPlaceholder({
   defaultAspectRatio,
   compact = false,
   dimmed = false,
-  darkSurface = false,
+  darkSurface,
 }: StoryBeatPlaceholderProps) {
+  const { t, lang } = useT()
   const act = cut.narrative.act
   const actMeta = act ? ACT_META[act] : null
   const shot = cut.direction.shotSize || 'MS'
@@ -26,28 +28,33 @@ export function StoryBeatPlaceholder({
   const ratio = cut.direction.aspectRatio ?? defaultAspectRatio
   const hasAction = Boolean(cut.narrative.action.trim())
 
+  const surfaceCls =
+    darkSurface === true
+      ? 'bg-zinc-900 text-zinc-100'
+      : darkSurface === false
+        ? 'bg-gradient-to-br from-zinc-50 via-white to-zinc-100 text-zinc-800'
+        : 'bg-gradient-to-br from-zinc-50 via-white to-zinc-100/80 text-zinc-800 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900 dark:text-zinc-100'
+
   return (
     <div
       className={`flex h-full w-full flex-col justify-between transition ${
         compact ? 'p-3' : 'p-5'
-      } ${
-        darkSurface
-          ? 'bg-zinc-900 text-zinc-100'
-          : 'bg-gradient-to-br from-zinc-50 via-white to-zinc-100/80 text-zinc-800 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-900 dark:text-zinc-100'
-      } ${dimmed ? 'opacity-25' : 'opacity-100'}`}
+      } ${surfaceCls} ${dimmed ? 'opacity-25' : 'opacity-100'}`}
     >
       <div className="flex items-center justify-between gap-2 text-[10px]">
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <span className="font-mono font-bold text-zinc-400">
             #{String(index + 1).padStart(2, '0')}
           </span>
-          {actMeta && (
-            <span className={`rounded-full px-1.5 py-0.5 font-semibold ${actMeta.badgeClass}`}>
-              {actMeta.label}
+          {actMeta && act && (
+            <span
+              className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 font-semibold ${actMeta.badgeClass}`}
+            >
+              {getActLabel(act, lang)}
             </span>
           )}
         </div>
-        <span className="font-mono text-zinc-400">
+        <span className="truncate font-mono text-zinc-400">
           {shot}
           {angle ? ` · ${angle}` : ''} · {ratio} · {dur}s
         </span>
@@ -64,7 +71,7 @@ export function StoryBeatPlaceholder({
           </p>
         ) : (
           <p className="text-[11px] leading-relaxed text-zinc-400">
-            글만 써도 스토리가 됩니다 · 그림은 선택입니다
+            {t('placeholder.tagline')}
           </p>
         )}
         {cut.narrative.sfx && (

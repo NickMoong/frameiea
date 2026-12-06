@@ -15,9 +15,10 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
-import { STORY_STAMPS } from '@/core/stamps'
-import { ACT_META, STORY_ACT_ORDER } from '@/core/storyArc'
+import { getStampLabel, STORY_STAMPS } from '@/core/stamps'
+import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 
 interface CommandPaletteModalProps {
   open: boolean
@@ -63,6 +64,7 @@ export function CommandPaletteModal({
     showToast,
   } = useFrameieaStore()
 
+  const { t, lang } = useT()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -72,8 +74,8 @@ export function CommandPaletteModal({
     const list: CommandItem[] = [
       {
         id: 'mode-canvas',
-        group: '모드 전환',
-        title: 'Canvas 모드로 전환',
+        group: t('cmd.group.mode'),
+        title: t('cmd.mode.canvas'),
         keywords: 'canvas 무한 캔버스 1',
         shortcut: '1',
         icon: Network,
@@ -81,8 +83,8 @@ export function CommandPaletteModal({
       },
       {
         id: 'mode-board',
-        group: '모드 전환',
-        title: 'Board 모드로 전환',
+        group: t('cmd.group.mode'),
+        title: t('cmd.mode.board'),
         keywords: 'board 보드 카드 2',
         shortcut: '2',
         icon: LayoutGrid,
@@ -90,8 +92,8 @@ export function CommandPaletteModal({
       },
       {
         id: 'mode-scroll',
-        group: '모드 전환',
-        title: 'Scroll 모드로 전환',
+        group: t('cmd.group.mode'),
+        title: t('cmd.mode.scroll'),
         keywords: 'scroll 웹툰 세로 스크롤 3',
         shortcut: '3',
         icon: ScrollText,
@@ -99,8 +101,8 @@ export function CommandPaletteModal({
       },
       {
         id: 'cut-add',
-        group: '스토리 · 컷',
-        title: '새 컷 추가',
+        group: t('cmd.group.cut'),
+        title: t('cmd.cut.add'),
         keywords: 'add cut 컷 추가',
         shortcut: 'C',
         icon: PlusSquare,
@@ -110,106 +112,112 @@ export function CommandPaletteModal({
         ? [
             {
               id: 'cut-dup',
-              group: '스토리 · 컷',
-              title: '선택된 컷 복제',
+              group: t('cmd.group.cut'),
+              title: t('cmd.cut.dup'),
               keywords: 'duplicate cut 복제',
               icon: CopyPlus,
               run: () => duplicateCut(targetCutId),
             },
-            ...STORY_ACT_ORDER.map((act) => ({
-              id: `act-${act}`,
-              group: '스토리 막 (Act)',
-              title: `선택 컷 막 설정: ${ACT_META[act].label} (${ACT_META[act].enLabel})`,
-              keywords: `act 막 ${ACT_META[act].label} ${act}`,
-              icon: Sparkles,
-              run: () => {
-                updateNarrative(targetCutId, { act })
-                showToast(`컷의 막을 "${ACT_META[act].label}"으로 설정했습니다.`)
-              },
-            })),
+            ...STORY_ACT_ORDER.map((act) => {
+              const label = getActLabel(act, lang)
+              return {
+                id: `act-${act}`,
+                group: t('cmd.group.act'),
+                title: t('cmd.act.set', { label }),
+                keywords: `act 막 ${ACT_META[act].label} ${ACT_META[act].enLabel} ${act}`,
+                icon: Sparkles,
+                run: () => {
+                  updateNarrative(targetCutId, { act })
+                  showToast(t('cmd.act.toast', { label }))
+                },
+              }
+            }),
           ]
         : []),
       {
         id: 'guide-none',
-        group: '연출 어시스트',
-        title: '구도 가이드: 끄기',
+        group: t('cmd.group.assist'),
+        title: t('cmd.guide.none'),
         keywords: 'guide none 가이드 끄기',
         icon: Grid3X3,
         run: () => setGuideMode('none'),
       },
       {
         id: 'guide-thirds',
-        group: '연출 어시스트',
-        title: '구도 가이드: 3분할선 (Rule of Thirds)',
+        group: t('cmd.group.assist'),
+        title: t('cmd.guide.thirds'),
         keywords: 'guide thirds 3분할 구도선',
         icon: Grid3X3,
         run: () => setGuideMode('thirds'),
       },
       {
         id: 'guide-shorts',
-        group: '연출 어시스트',
-        title: '구도 가이드: 쇼츠/릴스 안전영역 (Safe Area)',
+        group: t('cmd.group.assist'),
+        title: t('cmd.guide.shorts'),
         keywords: 'guide shorts safe area 쇼츠 안전영역',
         icon: Grid3X3,
         run: () => setGuideMode('shorts_safe'),
       },
       {
         id: 'onion-toggle',
-        group: '연출 어시스트',
-        title: `어니언 스킨 (이전 컷 잔상) ${onionSkin ? '끄기' : '켜기'}`,
+        group: t('cmd.group.assist'),
+        title: t('cmd.onion.toggle', { state: onionSkin ? t('cmd.off') : t('cmd.on') }),
         keywords: 'onion skin 어니언 스킨 잔상',
         icon: Layers,
         run: () => setOnionSkin(!onionSkin),
       },
       ...(targetCutId
-        ? STORY_STAMPS.map((st) => ({
-            id: `stamp-${st.id}`,
-            group: '1클릭 구도 스탬프',
-            title: `스탬프 삽입: ${st.label}`,
-            keywords: `stamp 스탬프 ${st.label} ${st.description}`,
-            icon: Sparkles,
-            run: () => {
-              insertStampToCut(targetCutId, st.id)
-              showToast(`"${st.label}" 구도 스탬프를 삽입했습니다.`)
-            },
-          }))
+        ? STORY_STAMPS.map((st) => {
+            const label = getStampLabel(st, lang)
+            return {
+              id: `stamp-${st.id}`,
+              group: t('cmd.group.stamp'),
+              title: t('cmd.stamp.insert', { label }),
+              keywords: `stamp 스탬프 ${st.label} ${st.labelKo} ${st.description}`,
+              icon: Sparkles,
+              run: () => {
+                insertStampToCut(targetCutId, st.id)
+                showToast(t('cmd.stamp.toast', { label }))
+              },
+            }
+          })
         : []),
       {
         id: 'modal-projects',
-        group: '워크플로우',
-        title: '로컬 프로젝트 & 포맷 프리셋 열기',
+        group: t('cmd.group.workflow'),
+        title: t('cmd.workflow.projects'),
         keywords: 'project preset 프로젝트 포맷',
         icon: FolderOpen,
         run: onOpenProjects,
       },
       {
         id: 'modal-script',
-        group: '워크플로우',
-        title: '원고 / 대본 → 컷 자동 분할',
+        group: t('cmd.group.workflow'),
+        title: t('cmd.workflow.script'),
         keywords: 'script import 원고 대본 분할',
         icon: FileText,
         run: onOpenScriptImport,
       },
       {
         id: 'modal-animatic',
-        group: '워크플로우',
-        title: '애니매틱 (Animatic) 재생',
+        group: t('cmd.group.workflow'),
+        title: t('cmd.workflow.animatic'),
         keywords: 'animatic play 애니매틱 재생',
         icon: Play,
         run: onOpenAnimatic,
       },
       {
         id: 'modal-export',
-        group: '워크플로우',
-        title: '멀티 포맷 내보내기 허브',
+        group: t('cmd.group.workflow'),
+        title: t('cmd.workflow.export'),
         keywords: 'export png zip md csv auf 내보내기',
         icon: Download,
         run: onOpenExport,
       },
       {
         id: 'modal-shortcuts',
-        group: '도움말',
-        title: '단축키 치트시트 보기',
+        group: t('cmd.group.help'),
+        title: t('cmd.help.shortcuts'),
         keywords: 'shortcuts help 단축키 도움말',
         shortcut: '?',
         icon: Keyboard,
@@ -217,8 +225,11 @@ export function CommandPaletteModal({
       },
       ...doc.cuts.map((c, idx) => ({
         id: `jump-${c.id}`,
-        group: '컷 빠른 이동',
-        title: `CUT #${idx + 1} 이동 — ${c.narrative.action || c.narrative.dialogue || '(내용 없음)'}`,
+        group: t('cmd.group.jump'),
+        title: t('cmd.jump.title', {
+          num: idx + 1,
+          preview: c.narrative.action || c.narrative.dialogue || t('rail.noContent'),
+        }),
         keywords: `cut ${idx + 1} ${c.narrative.action} ${c.narrative.dialogue}`,
         icon: Search,
         run: () => selectCut(c.id),
@@ -305,7 +316,7 @@ export function CommandPaletteModal({
                 execute(filtered[activeIndex])
               }
             }}
-            placeholder="명령어, 컷 번호, 구도 가이드, 내보내기 검색..."
+            placeholder={t('cmd.placeholder')}
             className="w-full bg-transparent text-sm focus:outline-none"
           />
           <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800">
@@ -315,7 +326,7 @@ export function CommandPaletteModal({
 
         <div className="max-h-80 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <p className="py-8 text-center text-xs text-zinc-400">일치하는 명령이 없습니다.</p>
+            <p className="py-8 text-center text-xs text-zinc-400">{t('cmd.empty')}</p>
           ) : (
             filtered.map((item, idx) => {
               const Icon = item.icon

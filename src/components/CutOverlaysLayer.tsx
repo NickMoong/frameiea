@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MessageSquare, Square, Trash2 } from 'lucide-react'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 import type { CutOverlay } from '@/types/storyboard'
 
 interface CutOverlaysLayerProps {
@@ -11,6 +12,7 @@ interface CutOverlaysLayerProps {
 
 export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverlaysLayerProps) {
   const { tool, updateOverlay, removeOverlay } = useFrameieaStore()
+  const { t } = useT()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draftText, setDraftText] = useState('')
@@ -138,7 +140,7 @@ export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverla
                     })
                   }
                   className="rounded p-1 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                  title={ov.type === 'narration_box' ? '말풍선으로 변경' : '나레이션 박스로 변경'}
+                  title={ov.type === 'narration_box' ? t('overlay.toBubble') : t('overlay.toNarration')}
                 >
                   {ov.type === 'narration_box' ? (
                     <MessageSquare className="h-3 w-3" />
@@ -153,7 +155,7 @@ export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverla
                     setSelectedId(null)
                   }}
                   className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40"
-                  title="말풍선 삭제"
+                  title={t('overlay.delete')}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -178,7 +180,7 @@ export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverla
                 className="w-32 resize-none bg-transparent text-center text-inherit focus:outline-none"
               />
             ) : (
-              ov.text || '더블클릭 편집'
+              ov.text || t('overlay.doubleClickEdit')
             )}
           </div>
         )

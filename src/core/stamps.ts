@@ -1,15 +1,26 @@
+import type { Lang } from '@/i18n'
 import { makeStoryboardId } from '@/core/schema'
 import { parseSketchViewBox } from '@/core/sketchSvg'
 import type { SketchPoint, SketchStroke } from '@/types/storyboard'
 
 export type StoryStampId = 'bust' | 'two_shot' | 'full_body' | 'focus_lines'
 
-export const STORY_STAMPS: { id: StoryStampId; label: string; description: string }[] = [
-  { id: 'bust', label: '상반신', description: '인물 클로즈업/미디엄 샷 구도' },
-  { id: 'two_shot', label: '2인 대치', description: '대화·대립 2인 투샷 구도' },
-  { id: 'full_body', label: '전신 · 지평선', description: '배경과 전신 풀샷 구도' },
-  { id: 'focus_lines', label: '집중선', description: '시선 집중 · 긴장감 강조' },
+export const STORY_STAMPS: {
+  id: StoryStampId
+  label: string
+  labelKo: string
+  description: string
+  descriptionKo: string
+}[] = [
+  { id: 'bust', label: 'Bust Shot', labelKo: '상반신', description: 'Close-up / medium character framing', descriptionKo: '인물 클로즈업/미디엄 샷 구도' },
+  { id: 'two_shot', label: 'Two-Shot', labelKo: '2인 대치', description: 'Dialogue / confrontation two-shot', descriptionKo: '대화·대립 2인 투샷 구도' },
+  { id: 'full_body', label: 'Full Body · Horizon', labelKo: '전신 · 지평선', description: 'Full figure with horizon line', descriptionKo: '배경과 전신 풀샷 구도' },
+  { id: 'focus_lines', label: 'Focus Lines', labelKo: '집중선', description: 'Action & tension speed lines', descriptionKo: '시선 집중 · 긴장감 강조' },
 ]
+
+export function getStampLabel(stamp: (typeof STORY_STAMPS)[number], lang: Lang): string {
+  return lang === 'ko' ? stamp.labelKo : stamp.label
+}
 
 function r1(n: number): number {
   return Math.round(n * 10) / 10

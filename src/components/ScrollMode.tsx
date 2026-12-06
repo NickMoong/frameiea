@@ -7,6 +7,7 @@ import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 
 export function ScrollMode() {
   const {
@@ -25,10 +26,14 @@ export function ScrollMode() {
     toggleWebtoonBg,
     showToast,
   } = useFrameieaStore()
+  const { t, lang } = useT()
   const isDarkBg = doc.webtoonBackground === 'dark'
 
   const [dragGutter, setDragGutter] = useState<{ cutId: string; px: number } | null>(null)
   const gutterDragRef = useRef<{ cutId: string; startY: number; basePx: number } | null>(null)
+  const defaultStripW =
+    doc.defaultAspectRatio === 'webtoon' || doc.defaultAspectRatio === '9:16' ? 390 : 560
+  const [stripWidth, setStripWidth] = useState<390 | 560 | 720>(defaultStripW)
 
   const handleDropImage = async (cutId: string, e: React.DragEvent) => {
     const file = e.dataTransfer.files?.[0]
@@ -38,38 +43,61 @@ export function ScrollMode() {
     const url = await fileToDataUrl(file)
     attachImage(cutId, url)
     selectCut(cutId)
-    showToast('이미지를 컷에 추가했습니다.')
+    showToast(t('scroll.imageAdded'))
   }
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] bg-zinc-200 py-8 pb-28 dark:bg-zinc-950">
-      <div className="no-print mx-auto mb-4 flex w-[390px] items-center justify-between text-xs text-zinc-600 dark:text-zinc-400">
-        <span>모바일 기준 폭: 390px · {doc.cuts.length}컷</span>
+    <div className="min-h-full bg-zinc-200/80 py-6 pb-28 dark:bg-zinc-950">
+      <div
+        style={{ width: stripWidth }}
+        className="no-print mx-auto mb-4 flex max-w-[calc(100%-2rem)] items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400"
+      >
+        <div className="flex items-center gap-1 rounded-lg border border-zinc-300/80 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+          {([
+            { w: 390 as const, label: lang === 'ko' ? '390 모바일' : '390 Mobile' },
+            { w: 560 as const, label: lang === 'ko' ? '560 태블릿' : '560 Tablet' },
+            { w: 720 as const, label: lang === 'ko' ? '720 와이드' : '720 Wide' },
+          ]).map((opt) => (
+            <button
+              key={opt.w}
+              type="button"
+              onClick={() => setStripWidth(opt.w)}
+              className={`rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                stripWidth === opt.w
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
         <button
           type="button"
           onClick={toggleWebtoonBg}
           className="flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
         >
           {isDarkBg ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {isDarkBg ? '화이트 배경' : '다크 배경'}
+          {isDarkBg ? t('scroll.whiteBg') : t('scroll.darkBg')}
         </button>
       </div>
 
       <div
-        className={`mx-auto w-[390px] shadow-2xl transition ${
+        style={{ width: stripWidth }}
+        className={`mx-auto max-w-[calc(100%-2rem)] shadow-2xl transition-colors ${
           isDarkBg ? 'bg-zinc-950 text-zinc-100' : 'bg-white text-zinc-900'
         }`}
       >
         {doc.cuts.length === 0 && (
           <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-xs text-zinc-500">아직 컷이 없습니다.</p>
+            <p className="text-xs text-zinc-500">{t('scroll.empty')}</p>
             <button
               type="button"
               onClick={addCut}
               className="flex items-center gap-1 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
             >
               <Plus className="h-3.5 w-3.5" />
-              첫 번째 컷 추가하기
+              {t('scroll.addFirstCut')}
             </button>
           </div>
         )}
@@ -82,7 +110,7 @@ export function ScrollMode() {
           const prevSketch = idx > 0 ? doc.cuts[idx - 1]?.visuals.sketch : undefined
 
           return (
-            <div key={cut.id}>
+            <div key={cut.id} data-cut-id={cut.id}>
               <div
                 onClick={(e) => {
                   selectCut(cut.id)
@@ -90,7 +118,7 @@ export function ScrollMode() {
                   const rect = e.currentTarget.getBoundingClientRect()
                   const x = Math.round(((e.clientX - rect.left) / rect.width) * 100)
                   const y = Math.round(((e.clientY - rect.top) / rect.height) * 100)
-                  addOverlay(cut.id, { type: 'speech_bubble', x, y, text: '새 말풍선' })
+                  addOverlay(cut.id, { type: 'speech_bubble', x, y, text: t('scroll.newBubble') })
                   if (!toolLock) setTool('select')
                 }}
                 onDragOver={(e) => {
@@ -125,7 +153,7 @@ export function ScrollMode() {
               </div>
               <div
                 style={{ height: Math.max(24, gutter) }}
-                title="위아래로 드래그하여 여백 직접 조절"
+                title={t('scroll.dragGutter')}
                 onPointerDown={(e) => {
                   if ((e.target as HTMLElement).closest('button, input')) return
                   e.preventDefault()
@@ -177,16 +205,16 @@ export function ScrollMode() {
                     value={gutter}
                     onChange={(e) => updateDirection(cut.id, { gutterAfterPx: Number(e.target.value) })}
                     className="w-24 accent-indigo-400"
-                    title={`컷 여백 ${gutter}px`}
+                    title={t('scroll.gutterTitle', { px: gutter })}
                   />
                   <button
                     type="button"
                     onClick={() => insertCutAt(idx + 1)}
                     className="flex items-center gap-0.5 rounded-full bg-indigo-500 px-2 py-0.5 font-medium text-white hover:bg-indigo-400"
-                    title="여기에 새 컷 삽입"
+                    title={t('scroll.insertCutTitle')}
                   >
                     <Plus className="h-3 w-3" />
-                    컷 삽입
+                    {t('scroll.insertCut')}
                   </button>
                 </div>
               </div>

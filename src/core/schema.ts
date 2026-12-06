@@ -196,7 +196,7 @@ export function createEmptyStoryboard(
     id: makeStoryboardId('sb'),
     projectId: String(projectId),
     ...(opts.episodeId ? { episodeId: opts.episodeId } : {}),
-    title: opts.title ?? '스토리보드',
+    title: opts.title ?? 'Storyboard',
     preset,
     fps: opts.fps && opts.fps > 0 ? opts.fps : DEFAULT_FPS_BY_PRESET[preset],
     defaultAspectRatio: DEFAULT_ASPECT_BY_PRESET[preset],
@@ -252,7 +252,7 @@ export function parseStoryboardDocument(raw: string): StoryboardParseResult {
   try {
     parsed = JSON.parse(raw)
   } catch (e) {
-    return { ok: false, reason: e instanceof Error ? `JSON 파싱 실패: ${e.message}` : 'JSON 파싱 실패' }
+    return { ok: false, reason: e instanceof Error ? `Invalid JSON: ${e.message}` : 'Invalid JSON' }
   }
 
   const res = StoryboardDocumentSchema.safeParse(parsed)
@@ -261,7 +261,7 @@ export function parseStoryboardDocument(raw: string): StoryboardParseResult {
     const path = issue ? issue.path.join('.') : ''
     return {
       ok: false,
-      reason: issue ? `스키마 불일치(${path || 'root'}): ${issue.message}` : '스키마 불일치',
+      reason: issue ? `Schema mismatch (${path || 'root'}): ${issue.message}` : 'Schema mismatch',
     }
   }
 

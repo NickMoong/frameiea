@@ -10,6 +10,7 @@ import {
 } from '@/adapters/browserExport'
 import { formatAllCutsForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 
 interface ExportModalProps {
   open: boolean
@@ -26,6 +27,7 @@ const AI_EXPORT_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
 
 export function ExportModal({ open, onClose }: ExportModalProps) {
   const { doc, showToast } = useFrameieaStore()
+  const { t } = useT()
   const [aiTarget, setAiTarget] = useState<ExternalHandoffTarget>('midjourney')
   const [busy, setBusy] = useState(false)
 
@@ -35,7 +37,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     setBusy(true)
     try {
       await fn()
-      showToast(`${label} 내보내기가 완료되었습니다.`)
+      showToast(t('export.zipDone', { label }))
     } finally {
       setBusy(false)
     }
@@ -44,7 +46,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   const handleCopyAllPrompts = async () => {
     const text = formatAllCutsForExternalTool(doc, aiTarget)
     await navigator.clipboard.writeText(text)
-    showToast(`전체 ${doc.cuts.length}개 컷의 ${aiTarget} 프롬프트를 복사했습니다.`)
+    showToast(t('export.promptsCopied', { count: doc.cuts.length, target: aiTarget }))
   }
 
   return (
@@ -59,7 +61,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 font-semibold">
             <Download className="h-4 w-4 text-indigo-500" />
-            <span>멀티 포맷 내보내기 ({doc.cuts.length}컷)</span>
+            <span>{t('export.title', { count: doc.cuts.length })}</span>
           </div>
           <button
             type="button"
@@ -74,43 +76,43 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           {/* Visuals */}
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              이미지 · 웹툰 · 인쇄
+              {t('export.sectionVisual')}
             </h3>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void runZip(() => exportCutsPngZip(doc, 1280), '개별 컷 PNG ZIP')}
+                onClick={() => void runZip(() => exportCutsPngZip(doc, 1280), t('export.cutsPng'))}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <Image className="h-4 w-4 text-indigo-500" />
                 <div>
-                  <div className="font-semibold">개별 컷 PNG ZIP</div>
-                  <div className="text-[11px] text-zinc-500">비율 유지 (1280px 기준)</div>
+                  <div className="font-semibold">{t('export.cutsPng')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.cutsPngDesc')}</div>
                 </div>
               </button>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void runZip(() => exportWebtoonZip(doc, 800), '웹툰 800px ZIP')}
+                onClick={() => void runZip(() => exportWebtoonZip(doc, 800), t('export.webtoon800'))}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <Image className="h-4 w-4 text-indigo-500" />
                 <div>
-                  <div className="font-semibold">웹툰 세로 분할 (800px)</div>
-                  <div className="text-[11px] text-zinc-500">표준 웹툰 업로드용</div>
+                  <div className="font-semibold">{t('export.webtoon800')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.webtoon800Desc')}</div>
                 </div>
               </button>
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void runZip(() => exportWebtoonZip(doc, 1600), '웹툰 1600px HD ZIP')}
+                onClick={() => void runZip(() => exportWebtoonZip(doc, 1600), t('export.webtoon1600'))}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-3 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <Image className="h-4 w-4 text-indigo-500" />
                 <div>
-                  <div className="font-semibold">웹툰 고해상도 (1600px)</div>
-                  <div className="text-[11px] text-zinc-500">HD 원고 세로 슬라이스</div>
+                  <div className="font-semibold">{t('export.webtoon1600')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.webtoon1600Desc')}</div>
                 </div>
               </button>
               <button
@@ -123,8 +125,8 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
               >
                 <Printer className="h-4 w-4 text-indigo-500" />
                 <div>
-                  <div className="font-semibold">콘티 PDF 인쇄</div>
-                  <div className="text-[11px] text-zinc-500">툴바 제외 클린 인쇄</div>
+                  <div className="font-semibold">{t('export.pdf')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.pdfDesc')}</div>
                 </div>
               </button>
             </div>
@@ -133,49 +135,49 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           {/* Production Docs */}
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              제작 문서 · 프로젝트 백업
+              {t('export.sectionDocs')}
             </h3>
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   exportMarkdownShotlist(doc)
-                  showToast('Markdown 샷리스트를 저장했습니다.')
+                  showToast(t('export.mdSaved'))
                 }}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2.5 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <FileText className="h-4 w-4 text-emerald-500" />
                 <div>
                   <div className="font-semibold">Markdown</div>
-                  <div className="text-[10px] text-zinc-500">샷리스트 표</div>
+                  <div className="text-[10px] text-zinc-500">{t('export.mdDesc')}</div>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   exportCsvShotlist(doc)
-                  showToast('CSV 샷리스트를 저장했습니다.')
+                  showToast(t('export.csvSaved'))
                 }}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2.5 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-500" />
                 <div>
                   <div className="font-semibold">CSV (Excel)</div>
-                  <div className="text-[10px] text-zinc-500">UTF-8 호환</div>
+                  <div className="text-[10px] text-zinc-500">{t('export.csvDesc')}</div>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   exportAufJson(doc)
-                  showToast('.auf.json 파일을 저장했습니다.')
+                  showToast(t('export.aufSaved'))
                 }}
                 className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2.5 text-left hover:border-indigo-500 dark:border-zinc-800"
               >
                 <FileCode className="h-4 w-4 text-emerald-500" />
                 <div>
                   <div className="font-semibold">.auf.json</div>
-                  <div className="text-[10px] text-zinc-500">Aether 호환</div>
+                  <div className="text-[10px] text-zinc-500">{t('export.aufDesc')}</div>
                 </div>
               </button>
             </div>
@@ -184,7 +186,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           {/* AI Batch Export */}
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              AI 파이프라인 배치 내보내기
+              {t('export.sectionAi')}
             </h3>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
               <select
@@ -192,9 +194,9 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
                 className="flex-1 rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 dark:border-zinc-700"
               >
-                {AI_EXPORT_TARGETS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
+                {AI_EXPORT_TARGETS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.value === 'midjourney' ? t('export.mjLabel') : item.label}
                   </option>
                 ))}
               </select>
@@ -204,18 +206,18 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
               >
                 <Copy className="h-3.5 w-3.5" />
-                전체 복사
+                {t('export.copyAll')}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   exportBatchPrompts(doc, aiTarget)
-                  showToast(`${aiTarget} 프롬프트 파일을 저장했습니다.`)
+                  showToast(t('export.promptsSaved', { target: aiTarget }))
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
               >
                 <Download className="h-3.5 w-3.5" />
-                파일 저장
+                {t('export.saveFile')}
               </button>
             </div>
           </section>

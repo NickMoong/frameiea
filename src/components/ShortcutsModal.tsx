@@ -1,37 +1,40 @@
 import { useEffect } from 'react'
 import { Keyboard, X } from 'lucide-react'
+import { useT } from '@/i18n/useT'
+import type { MessageKey } from '@/i18n'
 
 interface ShortcutsModalProps {
   open: boolean
   onClose: () => void
 }
 
-const GROUPS: { title: string; items: { keys: string; label: string }[] }[] = [
+const GROUPS: { titleKey: MessageKey; items: { keys: string; labelKey: MessageKey }[] }[] = [
   {
-    title: '네비게이션 & 모드',
+    titleKey: 'shortcuts.group.nav',
     items: [
-      { keys: 'Ctrl/Cmd + K', label: '퀵 커맨드 팔레트' },
-      { keys: '1 / 2 / 3', label: 'Canvas / Board / Scroll 전환' },
-      { keys: 'J / K', label: '다음 컷 / 이전 컷 이동' },
-      { keys: 'Space (Hold)', label: '임시 캔버스 패닝' },
-      { keys: '?', label: '단축키 안내 열기' },
+      { keys: 'Ctrl/Cmd + K', labelKey: 'shortcuts.cmdK' },
+      { keys: '1 / 2 / 3', labelKey: 'shortcuts.modes' },
+      { keys: 'J / K', labelKey: 'shortcuts.jk' },
+      { keys: 'Space (Hold)', labelKey: 'shortcuts.space' },
+      { keys: '?', labelKey: 'shortcuts.help' },
     ],
   },
   {
-    title: '도구 & 편집',
+    titleKey: 'shortcuts.group.edit',
     items: [
-      { keys: 'V / H', label: '선택 / 이동 도구' },
-      { keys: 'C', label: '새 컷 추가' },
-      { keys: 'B / T', label: '스케치 / 말풍선 도구' },
-      { keys: 'Ctrl/Cmd + Z', label: '실행 취소 (Undo)' },
-      { keys: 'Ctrl/Cmd + Shift + Z', label: '다시 실행 (Redo)' },
-      { keys: 'Ctrl/Cmd + V', label: '클립보드 이미지 붙여넣기' },
-      { keys: 'Delete / Backspace', label: '선택된 말풍선 삭제' },
+      { keys: 'V / H', labelKey: 'shortcuts.vh' },
+      { keys: 'C', labelKey: 'shortcuts.c' },
+      { keys: 'B / T', labelKey: 'shortcuts.bt' },
+      { keys: 'Ctrl/Cmd + Z', labelKey: 'shortcuts.undo' },
+      { keys: 'Ctrl/Cmd + Shift + Z', labelKey: 'shortcuts.redo' },
+      { keys: 'Ctrl/Cmd + V', labelKey: 'shortcuts.paste' },
+      { keys: 'Delete / Backspace', labelKey: 'shortcuts.del' },
     ],
   },
 ]
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
+  const { t } = useT()
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -58,7 +61,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 font-semibold">
             <Keyboard className="h-4 w-4 text-indigo-500" />
-            <span>키보드 단축키</span>
+            <span>{t('shortcuts.title')}</span>
           </div>
           <button
             type="button"
@@ -71,14 +74,14 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           {GROUPS.map((group) => (
-            <div key={group.title}>
+            <div key={group.titleKey}>
               <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                {group.title}
+                {t(group.titleKey)}
               </h3>
               <div className="space-y-2">
                 {group.items.map((item) => (
                   <div key={item.keys} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-zinc-600 dark:text-zinc-300">{item.label}</span>
+                    <span className="text-zinc-600 dark:text-zinc-300">{t(item.labelKey)}</span>
                     <kbd className="shrink-0 rounded-md border border-zinc-200 bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                       {item.keys}
                     </kbd>
@@ -90,7 +93,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
         </div>
 
         <p className="mt-5 border-t border-zinc-100 pt-3 text-center text-[11px] text-zinc-400 dark:border-zinc-800">
-          Story First, Drawing Optional — 그림이 아닌, 창작자의 스토리가 중요합니다.
+          {t('shortcuts.tagline')}
         </p>
       </div>
     </div>

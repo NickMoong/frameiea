@@ -1,8 +1,10 @@
-import { ACT_META, computeStoryArcStats, STORY_ACT_ORDER } from '@/core/storyArc'
+import { ACT_META, computeStoryArcStats, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useT } from '@/i18n/useT'
 
 export function StoryArcBar() {
   const { doc, selectedCutId, selectCut } = useFrameieaStore()
+  const { t, lang } = useT()
 
   if (doc.cuts.length === 0) return null
 
@@ -19,7 +21,7 @@ export function StoryArcBar() {
           {doc.cuts.map((cut, idx) => {
             const act = cut.narrative.act
             const isSelected = cut.id === selectedCutId
-            const actLabel = act ? ACT_META[act].label : '미지정'
+            const actLabel = act ? getActLabel(act, lang) : t('arc.unassigned')
             const dur = ((cut.direction.durationMs ?? 2500) / 1000).toFixed(1)
             const barClass = act
               ? ACT_META[act].barClass
@@ -51,13 +53,13 @@ export function StoryArcBar() {
                 key={act}
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.badgeClass}`}
               >
-                {meta.label} {count}
+                {getActLabel(act, lang)} {count}
               </span>
             )
           })}
         </div>
         <span className="font-mono text-zinc-500 dark:text-zinc-400">
-          {stats.totalCuts}컷 · {totalSec}s
+          {t('arc.cutsSummary', { count: stats.totalCuts, sec: totalSec })}
         </span>
       </div>
     </div>

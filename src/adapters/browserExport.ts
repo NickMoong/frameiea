@@ -26,7 +26,7 @@ export async function importAufJsonFile(file: File): Promise<StoryboardDocument>
   const text = await file.text()
   const res = parseStoryboardDocument(text)
   if (!res.ok) {
-    throw new Error(res.reason || '유효한 .auf.json 스토리보드 파일이 아닙니다.')
+    throw new Error(res.reason || 'Not a valid .auf.json storyboard file.')
   }
   return res.doc
 }

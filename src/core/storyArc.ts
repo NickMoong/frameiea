@@ -1,3 +1,4 @@
+import type { Lang } from '@/i18n'
 import type { StoryboardAct, StoryboardCut } from '@/types/storyboard'
 
 export const STORY_ACT_ORDER: StoryboardAct[] = ['intro', 'event', 'tension', 'climax']
@@ -40,6 +41,10 @@ export const ACT_META: Record<
     badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
     borderClass: 'border-rose-500/40',
   },
+}
+
+export function getActLabel(act: StoryboardAct, lang: Lang): string {
+  return lang === 'ko' ? ACT_META[act].label : ACT_META[act].enLabel
 }
 
 export interface StoryArcStats {
