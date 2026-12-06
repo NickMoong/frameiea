@@ -12,6 +12,10 @@
 
 [주요 기능](#-주요-기능) · [기술 스택](#-기술-스택) · [단축키](#-단축키) · [빠른 시작](#-빠른-시작) · [프로젝트 구조](#-프로젝트-구조) · [English](README.md)
 
+<br />
+
+<img src="docs/screenshots/board.png" alt="Frameiea Board Mode" width="100%" />
+
 </div>
 
 ---
@@ -26,6 +30,12 @@ Frameiea는 **Excalidraw의 즉각적인 속도**를 **스토리보드·웹툰 �
 | **Canvas** | 씬·컷 공간 배치 | 컷 위치 자유 드래그·저장, `Space` 홀드 패닝, 더블클릭 편집 진입 |
 | **Board** | 컷 순서·콘티 편집 | 드래그 핸들 정렬, 컷 복제, 지문·대사·샷 사이즈, AI 프롬프트 복사 |
 | **Scroll** | 웹툰 세로 스크롤 | `390px` 모바일 뷰, 여백(`0–240px`) 조절, 컷 삽입, 화이트/다크 배경 |
+
+### 📸 화면 미리보기
+
+| Canvas 모드 | Scroll 모드 (`390px` 웹툰 뷰) |
+| :---: | :---: |
+| <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
 
 ---
 

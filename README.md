@@ -13,6 +13,10 @@ Sketch cuts, place inline speech bubbles, preview vertical webtoon flow, and exp
 
 [Features](#-features) · [Tech Stack](#-tech-stack) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [Structure](#-project-structure) · [한국어](README.ko.md)
 
+<br />
+
+<img src="docs/screenshots/board.png" alt="Frameiea Board Mode" width="100%" />
+
 </div>
 
 ---
@@ -27,6 +31,12 @@ Every edit is stored locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ct
 | **Canvas** | Spatial scene clustering | Free drag & persist cut positions, `Space`-hold pan, double-click to edit |
 | **Board** | Cut sequencing & scripting | Drag-handle reorder, duplicate cuts, action/dialogue/shot size, AI prompt copy |
 | **Scroll** | Webtoon vertical preview | `390px` mobile strip, per-cut gutter (`0–240px`), inline cut insert, white/dark bg |
+
+### 📸 Mode Previews
+
+| Canvas Mode | Scroll Mode (`390px` Webtoon Strip) |
+| :---: | :---: |
+| <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
 
 ---
 
