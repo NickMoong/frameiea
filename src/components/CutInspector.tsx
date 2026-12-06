@@ -504,29 +504,20 @@ export function CutInspector() {
               </section>
             </div>
           ) : tab === 'story' && cut ? (
-            <div className="space-y-5 pb-6">
-              {/* Quick Beat Actions: Focus Stage, Split, Merge */}
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setFocusCutId(cut.id)}
-                  className="flex items-center justify-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-50/70 px-2 py-1.5 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-950/40 dark:text-indigo-300"
-                  title={t('board.focusStage')}
-                >
-                  <Maximize2 className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{t('stage.title')}</span>
-                </button>
+            <div className="space-y-4 pb-6">
+              {/* Quick Beat Actions: Split & Merge */}
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     splitCut(cut.id)
                     showToast(t('inspector.splitDone'))
                   }}
-                  className="flex items-center justify-center gap-1 rounded-xl border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   title={t('inspector.splitBeat')}
                 >
-                  <Scissors className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{t('inspector.splitBeat')}</span>
+                  <Scissors className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                  <span>{t('inspector.splitBeat')}</span>
                 </button>
                 <button
                   type="button"
@@ -535,16 +526,16 @@ export function CutInspector() {
                     mergeWithNextCut(cut.id)
                     showToast(t('inspector.mergeDone'))
                   }}
-                  className="flex items-center justify-center gap-1 rounded-xl border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-35 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-35 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   title={t('inspector.mergeNext')}
                 >
-                  <Merge className="h-3 w-3 shrink-0" />
-                  <span className="truncate">{t('inspector.mergeNext')}</span>
+                  <Merge className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                  <span>{t('inspector.mergeNext')}</span>
                 </button>
               </div>
 
               {/* Story Act & Narrative */}
-              <section className="space-y-2.5">
+              <section className="space-y-2">
                 <div>
                   <label className="mb-1.5 block font-semibold text-zinc-700 dark:text-zinc-200">
                     {t('inspector.storyAct')}
@@ -576,7 +567,7 @@ export function CutInspector() {
                     {t('inspector.actionLabel')}
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={cut.narrative.action}
                     onChange={(e) => updateNarrative(cut.id, { action: e.target.value })}
                     placeholder={t('inspector.actionPlaceholder')}
@@ -594,50 +585,53 @@ export function CutInspector() {
                     className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
                   />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.narrationLabel')}
-                  </label>
-                  <input
-                    value={cut.narrative.narration}
-                    onChange={(e) => updateNarrative(cut.id, { narration: e.target.value })}
-                    placeholder={t('inspector.narrationPlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                  />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-500">
+                      {t('inspector.narrationLabel')}
+                    </label>
+                    <input
+                      value={cut.narrative.narration}
+                      onChange={(e) => updateNarrative(cut.id, { narration: e.target.value })}
+                      placeholder={t('inspector.narrationPlaceholder')}
+                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-500">
+                      {t('inspector.sfxLabel')}
+                    </label>
+                    <input
+                      value={cut.narrative.sfx}
+                      onChange={(e) => updateNarrative(cut.id, { sfx: e.target.value })}
+                      placeholder={t('inspector.sfxPlaceholder')}
+                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.sfxLabel')}
-                  </label>
-                  <input
-                    value={cut.narrative.sfx}
-                    onChange={(e) => updateNarrative(cut.id, { sfx: e.target.value })}
-                    placeholder={t('inspector.sfxPlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.captionLabel')}
-                  </label>
-                  <input
-                    value={cut.narrative.caption}
-                    onChange={(e) => updateNarrative(cut.id, { caption: e.target.value })}
-                    placeholder={t('inspector.captionPlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.notesLabel')}
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={cut.narrative.notes ?? ''}
-                    onChange={(e) => updateNarrative(cut.id, { notes: e.target.value })}
-                    placeholder={t('inspector.notesPlaceholder')}
-                    className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                  />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-500">
+                      {t('inspector.captionLabel')}
+                    </label>
+                    <input
+                      value={cut.narrative.caption}
+                      onChange={(e) => updateNarrative(cut.id, { caption: e.target.value })}
+                      placeholder={t('inspector.captionPlaceholder')}
+                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-500">
+                      {t('inspector.notesLabel')}
+                    </label>
+                    <input
+                      value={cut.narrative.notes ?? ''}
+                      onChange={(e) => updateNarrative(cut.id, { notes: e.target.value })}
+                      placeholder={t('inspector.notesPlaceholder')}
+                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                    />
+                  </div>
                 </div>
               </section>
 

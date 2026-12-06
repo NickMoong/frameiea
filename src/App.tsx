@@ -10,7 +10,6 @@ import { CutInspector } from '@/components/CutInspector'
 import { CutStageModal } from '@/components/CutStageModal'
 import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
-import { FormatDiagnosticsBanner } from '@/components/FormatDiagnosticsBanner'
 import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
 import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
@@ -352,7 +351,6 @@ export default function App() {
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StoryArcBar />
-          <FormatDiagnosticsBanner />
 
           <main
             className={`min-h-0 flex-1 ${

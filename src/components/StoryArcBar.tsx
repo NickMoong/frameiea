@@ -1,6 +1,7 @@
-import { formatTimecode, projectStoryForFormat } from '@/core/formats'
-import { ACT_META, computeStoryArcStats, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
+import { projectStoryForFormat } from '@/core/formats'
+import { ACT_META, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
+import { FormatDiagnosticsBanner } from '@/components/FormatDiagnosticsBanner'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { StoryboardAct } from '@/types/storyboard'
 
@@ -19,9 +20,7 @@ export function StoryArcBar() {
   if (doc.cuts.length === 0) return null
 
   const projection = projectStoryForFormat(doc, activeFormat)
-  const stats = computeStoryArcStats(doc.cuts, projection.meta.defaultDurationMs)
   const totalSec = (projection.totalDurationMs / 1000).toFixed(1)
-  const timecode = formatTimecode(projection.totalDurationMs)
 
   const cycleCutAct = (cutId: string, currentAct?: StoryboardAct) => {
     const idx = ACT_CYCLE.indexOf(currentAct)
@@ -101,27 +100,10 @@ export function StoryArcBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-2">
-        <div className="hidden items-center gap-1 md:flex">
-          {STORY_ACT_ORDER.map((act) => {
-            const count = stats.actCounts[act]
-            if (count === 0) return null
-            const meta = ACT_META[act]
-            return (
-              <span
-                key={act}
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.badgeClass}`}
-              >
-                {getActLabel(act, lang)} {count}
-              </span>
-            )
-          })}
-        </div>
-        <span className="font-mono text-zinc-500 dark:text-zinc-400">
-          {t('arc.cutsSummary', { count: stats.totalCuts, sec: totalSec })}
+        <span className="hidden font-mono text-zinc-500 dark:text-zinc-400 sm:inline">
+          {t('arc.cutsSummary', { count: doc.cuts.length, sec: totalSec })}
         </span>
-        <span className="hidden rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300 sm:inline">
-          {timecode}
-        </span>
+        <FormatDiagnosticsBanner />
       </div>
     </div>
   )

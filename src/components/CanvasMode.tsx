@@ -11,16 +11,12 @@ import {
   type NodePositionChange,
 } from '@xyflow/react'
 import { GitBranch, LayoutGrid, Maximize2, PlusSquare } from 'lucide-react'
-import {
-  aspectRatioHeightFactor,
-  getAspectRatioClass,
-  projectStoryForFormat,
-} from '@/core/formats'
+import { getAspectRatioClass, projectStoryForFormat } from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
 import { ACT_META, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
-import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
+import { EmptyLaunchpad } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 export interface CanvasModeProps {
@@ -85,8 +81,8 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
     const actMeta = act ? ACT_META[act] : null
     const projected = projection.cuts[idx]
     const effectiveRatio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
-    const maxFrameWidthPx = Math.round(100 / aspectRatioHeightFactor(effectiveRatio))
     const durSec = ((projected?.effectiveDurationMs ?? cut.direction.durationMs ?? 2500) / 1000).toFixed(1)
+    const hasVisualOrSketch = Boolean(visual?.url) || Boolean(cut.visuals.sketch?.strokes.length)
 
     return {
       id: cut.id,
@@ -143,44 +139,55 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
                 </div>
               </div>
 
-              <div className="mb-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-100 p-1.5 dark:bg-zinc-950">
-                <div
-                  style={{ width: '100%', maxWidth: `${maxFrameWidthPx}px` }}
-                  className={`relative overflow-hidden rounded-lg border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${getAspectRatioClass(
-                    effectiveRatio,
-                  )}`}
-                >
-                  {visual?.url ? (
-                    <img src={visual.url} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <StoryBeatPlaceholder
-                      cut={cut}
-                      index={idx}
-                      defaultAspectRatio={doc.defaultAspectRatio}
-                      projectedAspectRatio={effectiveRatio}
-                      projectedDurationMs={projected?.effectiveDurationMs}
-                      slideBadge={projected?.slideBadge}
-                      compact
-                      dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
-                    />
-                  )}
-                  {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
-                    <CutSketchCanvas
-                      sketch={cut.visuals.sketch}
-                      aspectRatio={effectiveRatio}
-                      editable={false}
-                      showGuides={false}
-                      onChange={() => {}}
-                    />
+              {hasVisualOrSketch ? (
+                <>
+                  <div className="mb-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-100 p-1.5 dark:bg-zinc-950">
+                    <div
+                      className={`relative h-full max-w-full overflow-hidden rounded-lg border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${getAspectRatioClass(
+                        effectiveRatio,
+                      )}`}
+                    >
+                      {visual?.url && (
+                        <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                      )}
+                      {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
+                        <CutSketchCanvas
+                          sketch={cut.visuals.sketch}
+                          aspectRatio={effectiveRatio}
+                          editable={false}
+                          showGuides={false}
+                          onChange={() => {}}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <p className="line-clamp-2 text-xs text-zinc-700 dark:text-zinc-300">
+                    {cut.narrative.dialogue
+                      ? `“${cut.narrative.dialogue}”`
+                      : cut.narrative.action || t('canvas.noAction')}
+                  </p>
+                </>
+              ) : (
+                <div className="space-y-2 rounded-xl border border-zinc-100 bg-zinc-50/70 p-2.5 dark:border-zinc-800/80 dark:bg-zinc-950/60">
+                  <p className="line-clamp-3 text-xs leading-relaxed text-zinc-700 dark:text-zinc-200">
+                    {cut.narrative.action.trim() || t('canvas.noAction')}
+                  </p>
+                  {(cut.narrative.dialogue.trim() || cut.narrative.sfx.trim()) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {cut.narrative.dialogue.trim() && (
+                        <span className="line-clamp-1 rounded-md bg-zinc-200/70 px-1.5 py-0.5 text-[11px] font-medium text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+                          “{cut.narrative.dialogue}”
+                        </span>
+                      )}
+                      {cut.narrative.sfx.trim() && (
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] italic text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700">
+                          {cut.narrative.sfx}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
-              </div>
-
-              <p className="line-clamp-2 text-xs text-zinc-700 dark:text-zinc-300">
-                {cut.narrative.dialogue
-                  ? `“${cut.narrative.dialogue}”`
-                  : cut.narrative.action || t('canvas.noAction')}
-              </p>
+              )}
             </div>
           </div>
         ),

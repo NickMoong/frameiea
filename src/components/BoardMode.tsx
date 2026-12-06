@@ -19,6 +19,7 @@ import {
   Maximize2,
   PlusSquare,
   Scissors,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
@@ -75,6 +76,7 @@ function SortableCutCard({
     selectCut,
     setTool,
     setFocusCutId,
+    setInspectorOpen,
     updateNarrative,
     updateDirection,
     updateSketch,
@@ -102,7 +104,7 @@ function SortableCutCard({
   const visual = getActiveCutVisual(cut)
   const effectiveRatio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
   const ratioClass = getAspectRatioClass(effectiveRatio)
-  const maxFrameWidthPx = Math.round(188 / aspectRatioHeightFactor(effectiveRatio))
+  const maxFrameWidthPx = Math.round(232 / aspectRatioHeightFactor(effectiveRatio))
   const effectiveDurationMs = projected?.effectiveDurationMs ?? cut.direction.durationMs ?? 2500
   const takeCount = cut.visuals.candidates.length
   const activeTakeIdx =
@@ -225,6 +227,18 @@ function SortableCutCard({
               onClick={(e) => {
                 e.stopPropagation()
                 selectCut(cut.id)
+                setInspectorOpen(true)
+              }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              title={lang === 'ko' ? '상세 설정' : 'Details'}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                selectCut(cut.id)
                 setFocusCutId(cut.id)
               }}
               className="rounded p-1 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
@@ -286,7 +300,7 @@ function SortableCutCard({
 
       {/* Aspect-Preserving Centered Frame Container */}
       <div
-        className="relative flex h-52 w-full items-center justify-center bg-zinc-100/75 p-2.5 dark:bg-zinc-950"
+        className="relative flex h-60 w-full items-center justify-center bg-zinc-100/75 p-2.5 dark:bg-zinc-950"
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) e.preventDefault()
         }}
@@ -320,6 +334,7 @@ function SortableCutCard({
               projectedDurationMs={projected?.effectiveDurationMs}
               slideBadge={projected?.slideBadge}
               compact
+              minimal
               dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
             />
           )}
@@ -468,7 +483,7 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
         onDragEnd={handleDragEnd}
       >
         <SortableContext items={doc.cuts.map((c) => c.id)} strategy={rectSortingStrategy}>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {doc.cuts.map((cut, idx) => (
               <SortableCutCard
                 key={cut.id}

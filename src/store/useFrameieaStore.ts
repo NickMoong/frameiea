@@ -340,7 +340,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     tempPan: false,
     toolLock: false,
     leftRailOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
-    inspectorOpen: typeof window !== 'undefined' ? window.innerWidth >= 1280 : false,
+    inspectorOpen: false,
     guideMode: 'none',
     onionSkin: false,
     sketchTool: { mode: 'pen', color: '#18181b', width: 4 },

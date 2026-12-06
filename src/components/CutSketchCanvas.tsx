@@ -187,6 +187,7 @@ export function CutSketchCanvas({
   return (
     <svg
       ref={svgRef}
+      data-sketch-canvas="true"
       viewBox={viewBox}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

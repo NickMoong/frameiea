@@ -89,7 +89,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     // Apply 1-click Bust Stamp via Frame / Stamp (F) toolbar
     await page.getByRole('button', { name: 'Frame / Stamp (F)' }).click()
     await page.getByRole('button', { name: 'Bust Stamp' }).click()
-    await expect(firstCard.locator('svg path').first()).toBeVisible()
+    await expect(firstCard.locator('[data-sketch-canvas] path').first()).toBeVisible()
 
     // Add a Speech Bubble via Bubble / Caption (T)
     await page.getByRole('button', { name: 'Bubble / Caption (T)' }).click()
@@ -131,7 +131,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await expect(reloadedFirstCard.locator('textarea')).toHaveValue(
       'Persisted beat action from Cut Focus Stage.',
     )
-    await expect(reloadedFirstCard.locator('svg path').first()).toBeVisible()
+    await expect(reloadedFirstCard.locator('[data-sketch-canvas] path').first()).toBeVisible()
     await expect(reloadedFirstCard.locator('[data-overlay-type="speech_bubble"]')).toHaveCount(2)
 
     // Test Empty 3-Action Launchpad when all cuts are removed

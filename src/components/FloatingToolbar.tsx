@@ -36,7 +36,7 @@ import {
 } from '@/store/useFrameieaStore'
 import type { CutOverlayType } from '@/types/storyboard'
 
-const TOOLS: {
+const CANVAS_TOOLS: {
   id: FrameieaTool
   key: MessageKey
   shortKey: MessageKey
@@ -45,11 +45,18 @@ const TOOLS: {
 }[] = [
   { id: 'select', key: 'tool.select', shortKey: 'tool.select', shortcut: 'V', icon: MousePointer2 },
   { id: 'pan', key: 'tool.pan', shortKey: 'tool.pan', shortcut: 'H', icon: Hand },
-  { id: 'cut', key: 'tool.cut', shortKey: 'tool.cut', shortcut: 'C', icon: PlusSquare },
   { id: 'stamp', key: 'tool.stamp', shortKey: 'tool.stampShort', shortcut: 'F', icon: Frame },
   { id: 'sketch', key: 'tool.sketch', shortKey: 'tool.sketch', shortcut: 'B', icon: PenTool },
   { id: 'bubble', key: 'tool.bubble', shortKey: 'tool.bubbleShort', shortcut: 'T', icon: MessageSquarePlus },
 ]
+
+const ADD_CUT_TOOL = {
+  id: 'cut' as FrameieaTool,
+  key: 'tool.cut' as MessageKey,
+  shortKey: 'tool.cut' as MessageKey,
+  shortcut: 'C',
+  icon: PlusSquare,
+}
 
 const SKETCH_MODES: { id: SketchSubTool; key: MessageKey; icon: typeof PenTool }[] = [
   { id: 'pen', key: 'sketch.pen', icon: PenTool },
@@ -114,7 +121,23 @@ export function FloatingToolbar() {
     updateSketch,
     showToast,
   } = useFrameieaStore()
-  const { t } = useT()
+  const { t, lang } = useT()
+  const isKo = lang === 'ko'
+
+  const toolHint =
+    tool === 'stamp'
+      ? isKo
+        ? '스탬프를 눌러 컷에 구도를 추가하거나 Esc로 선택 복귀'
+        : 'Pick a stamp or click a cut to frame · Esc to exit'
+      : tool === 'sketch'
+        ? isKo
+          ? '컷 프레임 위에서 자유롭게 스케치 · Esc로 선택 복귀'
+          : 'Draw directly on any cut frame · Esc to exit'
+        : tool === 'bubble'
+          ? isKo
+            ? '컷 위를 클릭해 말풍선 배치 · Esc로 선택 복귀'
+            : 'Click any cut frame to place overlay · Esc to exit'
+          : null
 
   const targetCut =
     doc.cuts.find((c) => c.id === selectedCutId) ?? doc.cuts[0]
@@ -164,6 +187,12 @@ export function FloatingToolbar() {
 
   return (
     <div className="no-print pointer-events-none absolute bottom-3 left-1/2 z-30 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-4 sm:gap-2">
+      {toolHint && (
+        <div className="rounded-full bg-zinc-900/85 px-3 py-1 text-[11px] font-medium text-white shadow backdrop-blur dark:bg-zinc-100/90 dark:text-zinc-900">
+          {toolHint}
+        </div>
+      )}
+
       {/* Contextual Bar: Frame / Stamp (F) */}
       {tool === 'stamp' && (
         <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
@@ -398,7 +427,7 @@ export function FloatingToolbar() {
 
       {/* Primary Excalidraw-Style Floating Pill */}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-2xl border border-zinc-200 bg-white/95 p-1 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 sm:gap-1 sm:p-1.5">
-        {TOOLS.map((item) => {
+        {CANVAS_TOOLS.map((item) => {
           const Icon = item.icon
           const fullLabel = t(item.key)
           const shortLabel = t(item.shortKey)
@@ -425,6 +454,21 @@ export function FloatingToolbar() {
             </button>
           )
         })}
+
+        <div className="mx-0.5 h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
+        <button
+          type="button"
+          onClick={() => handleClick(ADD_CUT_TOOL.id)}
+          title={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
+          aria-label={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
+          className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 sm:gap-1.5 sm:px-3 sm:py-2"
+        >
+          <ADD_CUT_TOOL.icon className="h-4 w-4 shrink-0" />
+          <span className="hidden whitespace-nowrap sm:inline">{t(ADD_CUT_TOOL.shortKey)}</span>
+          <kbd className="hidden rounded bg-indigo-500/10 px-1 text-[10px] sm:inline">
+            {ADD_CUT_TOOL.shortcut}
+          </kbd>
+        </button>
 
         <div className="mx-0.5 h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
         <button

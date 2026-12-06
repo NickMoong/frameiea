@@ -10,6 +10,7 @@ interface StoryBeatPlaceholderProps {
   index: number
   defaultAspectRatio: StoryboardAspectRatio
   compact?: boolean
+  minimal?: boolean
   dimmed?: boolean
   darkSurface?: boolean
   projectedAspectRatio?: StoryboardAspectRatio
@@ -22,6 +23,7 @@ export function StoryBeatPlaceholder({
   index,
   defaultAspectRatio,
   compact = false,
+  minimal = false,
   dimmed = false,
   darkSurface,
   projectedAspectRatio,
@@ -76,41 +78,59 @@ export function StoryBeatPlaceholder({
         </span>
       </div>
 
-      <div className="my-auto flex flex-col items-center justify-center gap-1.5 px-1.5 text-center">
-        {hasAction ? (
-          <p
-            className={`font-medium leading-relaxed ${
-              compact ? 'line-clamp-3 text-[11px]' : 'line-clamp-4 text-xs sm:text-sm'
-            }`}
-          >
-            {cut.narrative.action}
-          </p>
-        ) : (
-          <p className="text-[11px] leading-relaxed text-zinc-400">
-            {t('placeholder.tagline')}
-          </p>
-        )}
+      {minimal ? (
+        <div className="my-auto flex flex-col items-center justify-center px-2 text-center">
+          {!dimmed && cut.visuals.overlays.length === 0 && (
+            <span className="text-[11px] text-zinc-400/80 dark:text-zinc-500">
+              {lang === 'ko' ? '스케치 · 스탬프 · 이미지 드롭' : 'Sketch · Stamp · Drop image'}
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="my-auto flex flex-col items-center justify-center gap-1.5 px-1.5 text-center">
+          {hasAction ? (
+            <p
+              className={`font-medium leading-relaxed ${
+                compact ? 'line-clamp-3 text-[11px]' : 'line-clamp-4 text-xs sm:text-sm'
+              }`}
+            >
+              {cut.narrative.action}
+            </p>
+          ) : (
+            <p className="text-[11px] leading-relaxed text-zinc-400">
+              {t('placeholder.tagline')}
+            </p>
+          )}
 
-        {!compact && hasDialogue && (
-          <p className="line-clamp-2 max-w-[90%] rounded-lg bg-zinc-200/60 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-100">
-            “{cut.narrative.dialogue}”
-          </p>
-        )}
+          {!compact && hasDialogue && (
+            <p className="line-clamp-2 max-w-[90%] rounded-lg bg-zinc-200/60 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 dark:bg-zinc-800/80 dark:text-zinc-100">
+              “{cut.narrative.dialogue}”
+            </p>
+          )}
 
-        {!compact && hasNarration && (
-          <p className="line-clamp-2 max-w-[90%] text-[11px] italic text-indigo-600 dark:text-indigo-300">
-            {cut.narrative.narration}
-          </p>
-        )}
+          {!compact && hasNarration && (
+            <p className="line-clamp-2 max-w-[90%] text-[11px] italic text-indigo-600 dark:text-indigo-300">
+              {cut.narrative.narration}
+            </p>
+          )}
 
-        {cut.narrative.sfx && (
-          <span className="rounded-md border border-zinc-200 bg-white/70 px-2 py-0.5 text-[10px] font-semibold italic text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300">
+          {cut.narrative.sfx && (
+            <span className="rounded-md border border-zinc-200 bg-white/70 px-2 py-0.5 text-[10px] font-semibold italic text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300">
+              SFX: {cut.narrative.sfx}
+            </span>
+          )}
+        </div>
+      )}
+
+      {minimal && cut.narrative.sfx ? (
+        <div className="flex justify-start">
+          <span className="rounded-md border border-zinc-200/80 bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold italic text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300">
             SFX: {cut.narrative.sfx}
           </span>
-        )}
-      </div>
-
-      <div className="h-0.5" />
+        </div>
+      ) : (
+        <div className="h-0.5" />
+      )}
     </div>
   )
 }
