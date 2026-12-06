@@ -198,7 +198,7 @@ export function TopBar({
           className="hidden items-center gap-2 rounded-lg px-1 py-0.5 font-semibold tracking-tight transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80 sm:flex"
         >
           <img
-            src="./favicon.svg"
+            src="./favicon.svg?v=2"
             alt="Frameiea"
             className="h-6 w-6 shrink-0"
           />
