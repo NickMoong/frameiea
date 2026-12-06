@@ -1,110 +1,127 @@
 <div align="center">
 
-<img src="public/favicon.svg" alt="Frameiea" width="72" height="72" />
+<img src="public/favicon.svg" alt="Frameiea" width="76" height="76" />
 
 # Frameiea
 
-**Open-source, local-first multi-format storyboard & webtoon studio in your browser.**  
-*Story First, Drawing Optional.* — Write beats, project across 5 production formats, frame cuts without drawing skills, and export production deliverables with zero install or login.
-
-[![Live Demo](https://img.shields.io/badge/Demo-Try_Live-6366f1?style=for-the-badge)](https://nickmoong.github.io/frameiea/)
-[![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg?style=for-the-badge)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-3b82f6?style=for-the-badge)](CONTRIBUTING.md)
-
-[Philosophy](PHILOSOPHY.md) · [Multi-Format Pipeline](#-multi-format-pipeline) · [Features](#-core-features) · [Tech Stack](#-tech-stack) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [한국어](README.ko.md)
+### Turn your story into a storyboard or webtoon — right in your browser.
+**No drawing skills required. No installation. No sign-up. 100% free & private.**
 
 <br />
 
-<img src="docs/screenshots/board.png" alt="Frameiea 3-Pane Studio Board Mode" width="100%" />
+[![Open Frameiea](https://img.shields.io/badge/LAUNCH_APP-Free_%26_No_Login-6366f1?style=for-the-badge)](https://nickmoong.github.io/frameiea/)
+
+[![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
+[![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-3b82f6?style=flat-square)](CONTRIBUTING.md)
+
+[How It Works](#-how-it-works-3-simple-steps) · [Who It's For](#-who-is-frameiea-for) · [3 Workspace Views](#-3-ways-to-view-your-story) · [5 Production Formats](#-one-story--5-production-formats) · [For Developers](#-for-developers) · **[한국어](README.ko.md)**
+
+<br />
+
+<a href="https://nickmoong.github.io/frameiea/">
+  <img src="docs/screenshots/board.png" alt="Frameiea Studio Board Mode" width="100%" />
+</a>
+
+<sub><i>Click the image above to open Frameiea instantly in your browser. Everything stays saved on your device.</i></sub>
 
 </div>
 
 ---
 
-## ✨ Overview
+## 💡 Why Frameiea?
 
-> **"Story First, Drawing Optional."** — Read the [Frameiea Philosophy](PHILOSOPHY.md).
+> **"Story First, Drawing Optional."** — [Read our philosophy](PHILOSOPHY.md)
 
-Most storyboard and webtoon tools expect drawing skill upfront. Frameiea puts **story structure, dramatic pacing, and format projection** first—with Excalidraw-inspired zero-ceremony convenience, 100% browser-local persistence (IndexedDB), 40-step Undo/Redo, and full **AUF v2 (`.auf.json`)** compatibility.
+Most storyboard and webtoon tools expect you to draw like an illustrator from cut #1.  
+**Frameiea flips that around:** write your scenes and dialogue first, drop in simple framing stamps or reference images, test your pacing like a video, and export ready-to-use files for webtoons, film, Shorts, or AI video tools.
 
-| Mode | Purpose | Core Interaction |
-| :--- | :--- | :--- |
-| **Canvas** | Spatial scene & beat graph | Freeform drag, sequence flow edges, Auto-Arrange Grid, `Space`-hold pan, double-click to Focus Stage |
-| **Board** | Cut sequencing & scripting | `@dnd-kit` drag-handle reorder, Story Beat cards, aspect-preserving frames, split/merge & duplicate |
-| **Scroll** | Webtoon & vertical strip | `390 / 560 / 720px` strip, `1280px` slice seam markers, direct vertical gutter dragging, dark/light paper |
+- **Zero friction:** Opens instantly in your browser — no download, no account, no subscription.
+- **100% Private & Offline-First:** Your scripts and images never leave your browser (saved locally on your device).
+- **English & Korean UI:** Switch between `EN` and `KO` in one click.
 
-### 📸 Mode Previews
+---
 
-| Canvas Mode (Flow Graph) | Scroll Mode (`390px` Strip & Seam Audit) |
+## ⚡ How It Works (3 Simple Steps)
+
+| Step | What you do | What Frameiea gives you |
+| :---: | :--- | :--- |
+| **1. Write** | Paste a novel/script or add cuts one by one | Auto-splits text (`"dialogue"`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`) into structured cuts & speech bubbles |
+| **2. Frame** | Drop images (`Ctrl+V`), use composition stamps, or sketch lightly | Switch live between **Canvas**, **Board**, and **Webtoon Scroll** — plus play back timing with the built-in **Animatic Player** |
+| **3. Export** | Pick your target format and export in one click | **Webtoon Sliced PNGs**, **PDF**, **`.srt` Subtitles**, **Shotlists (CSV/MD)**, or **AI Video Prompts** (Midjourney, Kling, Runway, Veo, ComfyUI) |
+
+---
+
+## 🎯 Who Is Frameiea For?
+
+- **Webtoon & Comic Writers:** Plan vertical scroll pacing, check `1280px` slice seams before drawing, and export sliced PNGs.
+- **YouTube Shorts / Reels Creators:** Check your 3-second hook, `<= 60s` runtime, and HUD safe zones automatically.
+- **Indie Filmmakers & Animators:** Organize shotlists, preview cut timing in the Animatic Player, and export `.srt` subtitles or print-ready PDFs.
+- **AI Video / Image Creators:** Keep character & style consistency across cuts with a project **Style Bible**, **Character Anchors**, and multi-take image comparisons (`T1`, `T2`).
+
+---
+
+## 🖼 3 Ways to View Your Story
+
+Work on the **same story** from whichever angle feels natural — changes stay synced across all three views:
+
+| Canvas Mode *(Spatial Flow)* | Scroll Mode *(Webtoon Vertical Preview)* |
 | :---: | :---: |
 | <img src="docs/screenshots/canvas.png" alt="Canvas Mode" width="100%" /> | <img src="docs/screenshots/scroll.png" alt="Scroll Mode" width="100%" /> |
+| Arrange scenes freely, connect story flow, and see the big picture. | Preview `390 / 560 / 720px` mobile widths with `1280px` slice seam warnings. |
+
+- **Board Mode** *(top hero screenshot)*: Clean card grid for fast drag-and-drop cut ordering, writing dialogue, and splitting/merging beats.
+- **Cut Focus Stage (`E` or `Enter`)**: Double-click any cut for a distraction-free workspace with composition stamps, framing guides, onion skinning, speech bubbles, and freehand sketching.
 
 ---
 
-## 🧩 Multi-Format Pipeline
+## 🧩 One Story → 5 Production Formats
 
-One story document projects non-destructively into **5 production formats** without overwriting your underlying story:
+Write your story once, then switch formats anytime without losing your work. Frameiea's live **Format Audit** checks real-world production issues automatically:
 
-- **5 Format Projections & Diagnostics**: Switch live between **Webtoon (`3:4`)**, **Film (`16:9`)**, **Shorts / Reels (`9:16`)**, **SNS Carousel (`1:1`)**, and **Animation (`4:3`)**—complete with live **Format Audit** checks (Webtoon `1280px` slice-seam collisions, Shorts 3s hook & `<=60s` runtime + HUD safe zone, SNS `1/N` slide density, Film shot variety).
-- **Distraction-Free Cut Focus Stage (`E` / `Enter`)**: Deep-edit a single beat with narrative, dialogue, narration, SFX, framing stamps, sketches, overlays, **Split Beat**, and **Merge Next**.
-- **Script → Cuts Local Splitter**: Paste novels, webtoon scripts, or screenplays (`[CU]`, `[2.5s]`, `"dialogue"`, `Narration:`, `SFX:`) to auto-split into structured beats and bubbles offline.
-- **Animatic Player**: Play back your story using per-cut durations (`0.5x / 1x / 1.5x`, loop, keyboard navigation).
-- **Rich Production & AI Exports**:
-  - **Visuals**: Format-aware PNG ZIP (`1280px`), Webtoon Sliced PNG ZIP (`800px` / `1600px`), Print / PDF
-  - **Production Docs**: Timed `.srt` Subtitles, SNS Carousel Caption Pack, Markdown Shotlist (`.md`), UTF-8 BOM CSV (`.csv`), `.auf.json`
-  - **AI Continuity Handoff**: Project-wide **Style Bible** + **Character Anchors** + per-cut Refs packaged for **Midjourney**, **Kling Video**, **Runway**, **Google Veo**, and **ComfyUI JSON**
-
----
-
-## 🚀 Core Features
-
-- **Excalidraw-Style Ergonomics**: Dedicated **Frame / Stamp (`F`)** tool (4 composition stamps + 4 framing guides including Center Cross & Shorts Safe Area), **Sketch (`B`)** (`perfect-freehand` pen, arrow, box, eraser), **Bubble / Caption (`T`)** (speech, narration, subtitle, note), and **Tool Lock (`Lock`)**.
-- **Story Arc & Progressive Fidelity**: Proportional `Intro / Event / Tension / Climax` Story Arc bar, collapsible left **Story Outline** rail (`[`), tabbed right **Cut Inspector** (`]`), previous-cut **Onion Skinning**, and multi-take image switcher (`T1`, `T2`, ...).
-- **Zero-Friction Assets & Bilingual UI**: `Ctrl/Cmd + V` clipboard image paste, filename-matched multi-image drop (`cut_01.png`), `Ctrl/Cmd + K` Command Palette, and instant **`EN / KO`** language switching.
-- **AUF v2 Interop**: Lossless `.auf.json` round-trip preserving external metadata for [Aether AI](https://nickmoong.com).
+| Format | Aspect Ratio | Built-in Live Checks |
+| :--- | :---: | :--- |
+| **Webtoon** | `3:4` | `1280px` vertical slice-seam collision warnings |
+| **Film / Video** | `16:9` | Shot variety & pacing balance |
+| **Shorts / Reels** | `9:16` | 3-second hook, `<= 60s` runtime, and mobile HUD safe-zone guide |
+| **SNS Carousel** | `1:1` | Slide text density & `1/N` card flow |
+| **Animation** | `4:3` | Classic storyboard framing & animatic timing |
 
 ---
 
-## 🛠 Tech Stack
+## 📦 Export Everything You Need
 
-<div align="center">
-
-![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Zustand](https://img.shields.io/badge/Zustand-443E38?style=for-the-badge&logo=react&logoColor=white)
-![Zod](https://img.shields.io/badge/Zod-3E67B1?style=for-the-badge&logo=zod&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)
-
-</div>
-
-| Layer | Libraries | Role |
-| :--- | :--- | :--- |
-| **UI & Studio Shell** | `react`, `tailwindcss`, `lucide-react` | 3-pane studio layout, Cut Focus Stage, EN/KO i18n, dark theme |
-| **Canvas & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | Infinite beat graph & smooth card reordering |
-| **Sketching** | `perfect-freehand` | Variable-width SVG strokes, stamps, arrows & boxes |
-| **State & Storage** | `zustand`, `idb-keyval` | Multi-project IndexedDB workspace & 40-step Undo/Redo |
-| **Core & Verification** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v2 validation, format projections, ZIP/SRT/CSV/MD exports & E2E tests |
+- **Images & Print:** Format-aware PNG ZIP (`1280px`), Webtoon Sliced PNG ZIP (`800px` / `1600px`), Clean PDF Print
+- **Production Docs:** Timed `.srt` Subtitles, SNS Carousel Caption Pack, Markdown Shotlist (`.md`), Excel-ready CSV (`.csv`)
+- **AI Continuity Packs:** Ready-to-use prompts & JSON with Style Bible + Character Anchors for **Midjourney**, **Kling**, **Runway**, **Google Veo**, and **ComfyUI**
+- **Open Standard File:** Lossless **AUF v2 (`.auf.json`)** project import/export (compatible with [Aether AI](https://nickmoong.com))
 
 ---
 
 ## ⌨️ Keyboard Shortcuts
 
+<details>
+<summary><b>Click to expand shortcut cheatsheet</b> (press <code>?</code> anytime inside the app)</summary>
+
+<br />
+
 | Key | Action | Key | Action |
 | :--- | :--- | :--- | :--- |
-| `Ctrl/Cmd + K` | Quick Command Palette | `Ctrl/Cmd + Z` | Undo |
+| `Ctrl/Cmd + K` | Command Palette | `Ctrl/Cmd + Z` | Undo (40 steps) |
 | `1 / 2 / 3` | Canvas / Board / Scroll | `Ctrl/Cmd + Shift + Z` | Redo |
 | `[ / ]` | Toggle Story Outline / Inspector | `Ctrl/Cmd + V` | Paste clipboard image |
 | `E` / `Enter` | Open Cut Focus Stage | `J / K` | Next / Previous cut |
-| `V / H / Space` | Select / Pan / Hold pan | `C / F / B / T` | Add cut / Frame / Sketch / Bubble |
+| `V / H / Space` | Select / Pan / Hold Pan | `C / F / B / T` | Add Cut / Frame / Sketch / Bubble |
 | `Delete` / `Backspace` | Delete selected overlay | `?` | Shortcut cheatsheet |
+
+</details>
 
 ---
 
-## 📦 Quick Start
+## 🛠 For Developers
+
+Want to run Frameiea locally, self-host it, or contribute?
 
 ```bash
 git clone https://github.com/NickMoong/frameiea.git
@@ -113,19 +130,42 @@ npm install
 npm run dev
 ```
 
-### Test, Typecheck & Build
+<details>
+<summary><b>Tech Stack, Scripts & Architecture</b></summary>
+
+<br />
+
+![React](https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+![Zustand](https://img.shields.io/badge/Zustand-443E38?style=flat-square)
+![Zod](https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+
+| Layer | Libraries | Role |
+| :--- | :--- | :--- |
+| **UI & Studio Shell** | `react`, `tailwindcss`, `lucide-react` | 3-pane studio layout, Cut Focus Stage, EN/KO i18n |
+| **Canvas & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | Spatial beat graph & drag-and-drop card reordering |
+| **Sketching** | `perfect-freehand` | Variable-width SVG strokes, stamps, arrows & boxes |
+| **State & Storage** | `zustand`, `idb-keyval` | Multi-project IndexedDB persistence & 40-step Undo/Redo |
+| **Core & Verification** | `zod`, `jszip`, `vitest`, `@playwright/test` | AUF v2 validation, format projections, exports & E2E tests |
 
 ```bash
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e
+npm run typecheck   # TypeScript strict check
+npm test            # Vitest unit tests
+npm run build       # Production static bundle (dist/)
+npm run test:e2e    # Playwright E2E tests
 ```
 
-Outputs a static bundle to `dist/` (`base: './'`) and auto-deploys to **GitHub Pages** via `.github/workflows/deploy.yml`.
+Static builds (`dist/`) auto-deploy to **GitHub Pages** via `.github/workflows/deploy.yml`.
+
+</details>
 
 ---
 
-## License
+## 🤝 Contributing & License
 
+Bug reports, feature ideas, and pull requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).  
 Released under the [MIT License](LICENSE).
