@@ -3,7 +3,16 @@
 Frameiea is **100% local-first** and never uploads user scripts, images, or personal data.
 To measure real-world adoption (active visitors, format usage, export counts) without cookies or PII, `src/adapters/analytics.ts` supports four zero-cookie providers via GitHub Actions repository variables.
 
-## Recommended: Umami Cloud (Free Tier + Public Dashboard + Custom Events)
+## Option 1: Google Analytics 4 (GA4 — Official)
+
+1. Go to [analytics.google.com](https://analytics.google.com/) (or your Firebase Console → Analytics) and create a Web data stream for `https://frameiea.com/`.
+2. Copy the **Measurement ID** (`G-XXXXXXXXXX`).
+3. Set `VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX`:
+   - **GitHub Pages**: Repo **Settings → Secrets and variables → Actions → Variables** → add `VITE_GA_MEASUREMENT_ID`
+   - **Firebase Hosting / local build**: Add `VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX` to `.env.production` before `npm run build`
+4. Custom events (`export_done`, `script_import`, `format_switch`, `mode_switch`, `animatic_play`, `github_star_click`) appear automatically under **Reports → Engagement → Events**.
+
+## Option 2: Umami Cloud (Cookieless + Public Dashboard)
 
 Umami Cloud's free hobby plan gives you pageviews, referrers, countries, **custom events** (`export_done`, `script_import`, `format_switch`, `mode_switch`, `animatic_play`, `github_star_click`), and a **shareable public dashboard URL** you can cite for open-source grants.
 

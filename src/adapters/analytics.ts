@@ -6,10 +6,11 @@
  * - Automatically disabled on localhost / 127.0.0.1 and in automated test runs.
  *
  * Supported providers (configure any one via GitHub Actions repo variables or .env):
- *  1. Umami Cloud / self-hosted: VITE_UMAMI_WEBSITE_ID (+ optional VITE_UMAMI_SCRIPT_URL)
- *  2. Plausible:                 VITE_PLAUSIBLE_DOMAIN (+ optional VITE_PLAUSIBLE_SCRIPT_URL)
- *  3. Cloudflare Web Analytics:  VITE_CF_BEACON_TOKEN
- *  4. GoatCounter:               VITE_GOATCOUNTER_URL
+ *  1. Google Analytics 4 (GA4):  VITE_GA_MEASUREMENT_ID (e.g. G-XXXXXXXXXX)
+ *  2. Umami Cloud / self-hosted: VITE_UMAMI_WEBSITE_ID (+ optional VITE_UMAMI_SCRIPT_URL)
+ *  3. Plausible:                 VITE_PLAUSIBLE_DOMAIN (+ optional VITE_PLAUSIBLE_SCRIPT_URL)
+ *  4. Cloudflare Web Analytics:  VITE_CF_BEACON_TOKEN
+ *  5. GoatCounter:               VITE_GOATCOUNTER_URL
  */
 
 export type AnalyticsEventName =
@@ -24,6 +25,8 @@ export type AnalyticsProps = Record<string, string | number | boolean>
 
 declare global {
   interface Window {
+    dataLayer?: unknown[]
+    gtag?: (...args: unknown[]) => void
     umami?: {
       track: (event: string, data?: AnalyticsProps) => void
     }
@@ -61,6 +64,19 @@ export function initAnalytics(): void {
   initialized = true
 
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {}
+
+  const gaId = (env.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim()
+  if (gaId) {
+    window.dataLayer = window.dataLayer || []
+    window.gtag = function gtag(...args: unknown[]) {
+      window.dataLayer?.push(args)
+    }
+    window.gtag('js', new Date())
+    window.gtag('config', gaId, { anonymize_ip: true })
+    appendScript({
+      src: `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`,
+    })
+  }
 
   const umamiId = (env.VITE_UMAMI_WEBSITE_ID as string | undefined)?.trim()
   if (umamiId) {
@@ -105,6 +121,9 @@ export function initAnalytics(): void {
 export function trackEvent(event: AnalyticsEventName, props?: AnalyticsProps): void {
   if (typeof window === 'undefined' || isLocalEnvironment()) return
   try {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', event, props ?? {})
+    }
     if (typeof window.umami?.track === 'function') {
       window.umami.track(event, props)
     }
