@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import { loadBrowserDocument, saveBrowserDocument } from '@/adapters/browserStorage'
+import {
+  deleteProjectById,
+  loadInitialWorkspace,
+  loadProjectById,
+  saveProject,
+  type ProjectSummary,
+} from '@/adapters/browserStorage'
 import {
   opAddCut,
   opAddCutOverlay,
@@ -8,16 +14,22 @@ import {
   opInsertCutAt,
   opRemoveCut,
   opRemoveCutOverlay,
+  opRemoveVisualCandidate,
   opReorderCuts,
+  opSetActiveVisualCandidate,
   opUpdateCutDirection,
+  opUpdateCutExternalBrief,
   opUpdateCutNarrative,
   opUpdateCutOverlay,
   opUpdateCutSketch,
+  opUpdateStoryboardMeta,
 } from '@/core/ops'
-import { createEmptyCut, createEmptyStoryboard, makeStoryboardId } from '@/core/schema'
+import { createPresetDocument, type FrameieaPresetKey } from '@/core/presets'
+import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
 import type {
   CutOverlay,
   CutSketch,
+  StoryboardCut,
   StoryboardCutDirection,
   StoryboardCutNarrative,
   StoryboardDocument,
@@ -96,12 +108,14 @@ function createSampleDocument(): StoryboardDocument {
 
 interface FrameieaState {
   doc: StoryboardDocument
+  projects: ProjectSummary[]
   past: StoryboardDocument[]
   future: StoryboardDocument[]
   mode: FrameieaMode
   tool: FrameieaTool
   tempPan: boolean
   toolLock: boolean
+  inspectorOpen: boolean
   sketchTool: SketchToolConfig
   selectedCutId: string | null
   canvasPositions: Record<string, { x: number; y: number }>
@@ -113,6 +127,7 @@ interface FrameieaState {
   setTool: (tool: FrameieaTool) => void
   setTempPan: (active: boolean) => void
   setToolLock: (locked: boolean) => void
+  setInspectorOpen: (open: boolean) => void
   setSketchTool: (patch: Partial<SketchToolConfig>) => void
   selectCut: (cutId: string | null) => void
   setCanvasPosition: (cutId: string, pos: { x: number; y: number }) => void
@@ -121,6 +136,17 @@ interface FrameieaState {
   undo: () => void
   redo: () => void
   setTitle: (title: string) => void
+  updateDocMeta: (
+    patch: Partial<
+      Pick<
+        StoryboardDocument,
+        'title' | 'preset' | 'fps' | 'defaultAspectRatio' | 'episodeId' | 'defaultGutterPx' | 'webtoonBackground'
+      >
+    >,
+  ) => void
+  createProject: (presetKey: FrameieaPresetKey, title?: string) => Promise<void>
+  switchProject: (projectId: string) => Promise<void>
+  deleteProject: (projectId: string) => Promise<void>
   replaceDocument: (doc: StoryboardDocument) => void
   resetSample: () => void
   addCut: () => void
@@ -128,13 +154,17 @@ interface FrameieaState {
   duplicateCut: (cutId: string) => void
   removeCut: (cutId: string) => void
   reorderCuts: (fromIndex: number, toIndex: number) => void
+  appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean) => void
   updateNarrative: (cutId: string, patch: Partial<StoryboardCutNarrative>) => void
   updateDirection: (cutId: string, patch: Partial<StoryboardCutDirection>) => void
+  updateExternalBrief: (cutId: string, brief: string) => void
   updateSketch: (cutId: string, sketch: CutSketch) => void
   addOverlay: (cutId: string, overlay: Omit<CutOverlay, 'id'>) => void
   updateOverlay: (cutId: string, overlayId: string, patch: Partial<CutOverlay>) => void
   removeOverlay: (cutId: string, overlayId: string) => void
   attachImage: (cutId: string, url: string) => void
+  setActiveCandidate: (cutId: string, candidateId: string) => void
+  removeCandidate: (cutId: string, candidateId: string) => void
   toggleWebtoonBg: () => void
 }
 
@@ -164,9 +194,13 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     set({ saveStatus: 'saving' })
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
-      void saveBrowserDocument(doc).finally(() => {
-        set({ saveStatus: 'saved' })
-      })
+      void saveProject(doc)
+        .then((projects) => {
+          set({ projects, saveStatus: 'saved' })
+        })
+        .catch(() => {
+          set({ saveStatus: 'saved' })
+        })
     }, 250)
   }
 
@@ -180,12 +214,14 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
   return {
     doc: createSampleDocument(),
+    projects: [],
     past: [],
     future: [],
     mode: 'board',
     tool: 'select',
     tempPan: false,
     toolLock: false,
+    inspectorOpen: typeof window !== 'undefined' ? window.innerWidth >= 1280 : false,
     sketchTool: { mode: 'pen', color: '#18181b', width: 4 },
     selectedCutId: null,
     canvasPositions: {},
@@ -194,17 +230,20 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     toast: null,
 
     hydrate: async () => {
-      const saved = await loadBrowserDocument()
-      if (saved) {
+      const { activeDoc, projects } = await loadInitialWorkspace()
+      if (activeDoc) {
         set({
-          doc: saved,
+          doc: activeDoc,
+          projects,
           hydrated: true,
-          selectedCutId: saved.cuts[0]?.id ?? null,
-          canvasPositions: loadCanvasPositions(saved.id),
+          selectedCutId: activeDoc.cuts[0]?.id ?? null,
+          canvasPositions: loadCanvasPositions(activeDoc.id),
         })
       } else {
         const sample = get().doc
+        const savedProjects = await saveProject(sample)
         set({
+          projects: savedProjects,
           hydrated: true,
           selectedCutId: sample.cuts[0]?.id ?? null,
           canvasPositions: loadCanvasPositions(sample.id),
@@ -216,6 +255,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     setTool: (tool) => set({ tool }),
     setTempPan: (tempPan) => set({ tempPan }),
     setToolLock: (toolLock) => set({ toolLock }),
+    setInspectorOpen: (inspectorOpen) => set({ inspectorOpen }),
     setSketchTool: (patch) => set({ sketchTool: { ...get().sketchTool, ...patch } }),
     selectCut: (selectedCutId) => set({ selectedCutId }),
 
@@ -267,6 +307,73 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
+    updateDocMeta: (patch) => {
+      const next = opUpdateStoryboardMeta(get().doc, patch)
+      commitDoc(next)
+    },
+
+    createProject: async (presetKey, title) => {
+      const nextDoc = createPresetDocument(presetKey, title)
+      const projects = await saveProject(nextDoc)
+      set({
+        doc: nextDoc,
+        projects,
+        past: [],
+        future: [],
+        selectedCutId: nextDoc.cuts[0]?.id ?? null,
+        canvasPositions: loadCanvasPositions(nextDoc.id),
+      })
+    },
+
+    switchProject: async (projectId) => {
+      if (projectId === get().doc.id) return
+      const loaded = await loadProjectById(projectId)
+      if (!loaded) {
+        get().showToast('프로젝트를 불러오지 못했습니다.', 'error')
+        return
+      }
+      await saveProject(loaded)
+      set({
+        doc: loaded,
+        past: [],
+        future: [],
+        selectedCutId: loaded.cuts[0]?.id ?? null,
+        canvasPositions: loadCanvasPositions(loaded.id),
+      })
+    },
+
+    deleteProject: async (projectId) => {
+      const remaining = await deleteProjectById(projectId)
+      if (projectId === get().doc.id) {
+        if (remaining[0]) {
+          const nextDoc = await loadProjectById(remaining[0].id)
+          if (nextDoc) {
+            set({
+              doc: nextDoc,
+              projects: remaining,
+              past: [],
+              future: [],
+              selectedCutId: nextDoc.cuts[0]?.id ?? null,
+              canvasPositions: loadCanvasPositions(nextDoc.id),
+            })
+            return
+          }
+        }
+        const fresh = createSampleDocument()
+        const projects = await saveProject(fresh)
+        set({
+          doc: fresh,
+          projects,
+          past: [],
+          future: [],
+          selectedCutId: fresh.cuts[0]?.id ?? null,
+          canvasPositions: loadCanvasPositions(fresh.id),
+        })
+        return
+      }
+      set({ projects: remaining })
+    },
+
     replaceDocument: (doc) => {
       commitDoc(doc, {
         selectedCutId: doc.cuts[0]?.id ?? null,
@@ -283,13 +390,25 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     addCut: () => {
-      const next = opAddCut(get().doc)
+      const doc = get().doc
+      const next = opAddCut(doc, {
+        direction: {
+          aspectRatio: doc.defaultAspectRatio,
+          gutterAfterPx: doc.defaultGutterPx,
+        },
+      })
       const added = next.cuts[next.cuts.length - 1]
       commitDoc(next, { selectedCutId: added?.id ?? null })
     },
 
     insertCutAt: (index) => {
-      const next = opInsertCutAt(get().doc, index)
+      const doc = get().doc
+      const next = opInsertCutAt(doc, index, {
+        direction: {
+          aspectRatio: doc.defaultAspectRatio,
+          gutterAfterPx: doc.defaultGutterPx,
+        },
+      })
       const inserted = next.cuts[index]
       commitDoc(next, { selectedCutId: inserted?.id ?? null })
     },
@@ -311,6 +430,18 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
+    appendImportedCuts: (cuts, replaceExisting) => {
+      if (cuts.length === 0) return
+      const prev = get().doc
+      const nextCuts = replaceExisting ? reindexCuts(cuts) : reindexCuts([...prev.cuts, ...cuts])
+      const next: StoryboardDocument = {
+        ...prev,
+        cuts: nextCuts,
+        updatedAt: Date.now(),
+      }
+      commitDoc(next, { selectedCutId: cuts[0]?.id ?? nextCuts[0]?.id ?? null })
+    },
+
     updateNarrative: (cutId, patch) => {
       const next = opUpdateCutNarrative(get().doc, cutId, patch)
       commitDoc(next)
@@ -318,6 +449,11 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateDirection: (cutId, patch) => {
       const next = opUpdateCutDirection(get().doc, cutId, patch)
+      commitDoc(next)
+    },
+
+    updateExternalBrief: (cutId, brief) => {
+      const next = opUpdateCutExternalBrief(get().doc, cutId, brief)
       commitDoc(next)
     },
 
@@ -348,6 +484,16 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         source: 'upload',
         createdAt: Date.now(),
       })
+      commitDoc(next)
+    },
+
+    setActiveCandidate: (cutId, candidateId) => {
+      const next = opSetActiveVisualCandidate(get().doc, cutId, candidateId)
+      commitDoc(next)
+    },
+
+    removeCandidate: (cutId, candidateId) => {
+      const { doc: next } = opRemoveVisualCandidate(get().doc, cutId, candidateId)
       commitDoc(next)
     },
 

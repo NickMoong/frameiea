@@ -4,14 +4,14 @@
 
 # Frameiea
 
-**Open-source, local-first storyboard & webtoon canvas in your browser.**  
-Sketch cuts, place inline speech bubbles, preview vertical webtoon flow, and export — zero install, zero login.
+**Open-source, local-first multi-format storyboard & webtoon studio in your browser.**  
+Sketch cuts, split scripts into panels, compare AI image takes, preview animatics, and export to any format — zero install, zero login.
 
-[![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-6366f1.svg)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-10b981.svg)](CONTRIBUTING.md)
+[![Live Demo](https://img.shields.io/badge/Demo-Try_Live-6366f1?style=for-the-badge)](https://nickmoong.github.io/frameiea/)
+[![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg?style=for-the-badge)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](LICENSE)
 
-[Features](#-features) · [Tech Stack](#-tech-stack) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [Structure](#-project-structure) · [한국어](README.ko.md)
+[Features](#-features) · [Multi-Format Pipeline](#-multi-format-pipeline) · [Tech Stack](#-tech-stack) · [Shortcuts](#-keyboard-shortcuts) · [Quick Start](#-quick-start) · [한국어](README.ko.md)
 
 <br />
 
@@ -23,14 +23,14 @@ Sketch cuts, place inline speech bubbles, preview vertical webtoon flow, and exp
 
 ## ✨ Overview
 
-Frameiea brings **Excalidraw-like instant speed** to **storyboarding and webtoon conti workflows**.  
-Every edit is stored locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`) and saved in the open **AUF v2 (`.auf.json`)** format.
+Frameiea brings **Excalidraw-like instant speed** to **multi-format storyboarding, webtoon conti, and AI video pre-production**.  
+Every project auto-saves locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`) and uses the open **AUF v2 (`.auf.json`)** format.
 
 | Mode | Purpose | Core Interaction |
 | :--- | :--- | :--- |
 | **Canvas** | Spatial scene clustering | Free drag & persist cut positions, `Space`-hold pan, double-click to edit |
-| **Board** | Cut sequencing & scripting | Drag-handle reorder, duplicate cuts, action/dialogue/shot size, AI prompt copy |
-| **Scroll** | Webtoon vertical preview | `390px` mobile strip, per-cut gutter (`0–240px`), inline cut insert, white/dark bg |
+| **Board** | Cut sequencing & scripting | Drag-handle reorder, duplicate cuts, adaptive aspect frames, AI prompt copy |
+| **Scroll** | Webtoon & vertical strip | `390px` strip, per-cut gutter (`0–240px`), inline cut insert, white/dark bg |
 
 ### 📸 Mode Previews
 
@@ -40,12 +40,26 @@ Every edit is stored locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ct
 
 ---
 
-## 🚀 Features
+## 🧩 Multi-Format Pipeline
+
+Frameiea is built as a **format-agnostic foundation** — start from text, images, or rough sketches, and export to any production pipeline:
+
+1. **5 Format Presets & Multi-Project Workspace** — Spin up `Webtoon (3:4)`, `Film (16:9)`, `Shorts / Reels (9:16)`, `SNS / Carousel (1:1)`, or `Animation (4:3)` projects stored locally in IndexedDB.
+2. **Script-to-Cuts Local Parser** — Paste a script or story outline (`[CU]`, `[2.5s]`, `"dialogue"`, `나레이션:`, `효과음:`) and auto-split it into structured cuts + speech bubbles offline with zero API keys.
+3. **Right Cut Inspector & Take Switcher** — Edit shot size, camera angle, camera move, duration, aspect ratio, narration/SFX, and switch between multiple uploaded image **Takes** (`T1`, `T2`, ...) per cut.
+4. **Animatic Player** — Play back cuts sequentially using each cut's duration (`0.5x` / `1x` / `1.5x`, loop, keyboard navigation).
+5. **Multi-Format Export Hub**:
+   - **Visuals**: Individual Cut PNG ZIP (`1280px`), Webtoon Sliced ZIP (`800px` / `1600px`), Print / PDF
+   - **Production Docs**: Markdown Shotlist (`.md`), UTF-8 CSV Shotlist (`.csv`), `.auf.json`
+   - **AI Batch Export**: `Midjourney`, `Kling Video`, `Runway Gen-3/4`, `Google Veo`, and `ComfyUI JSON`
+
+---
+
+## 🚀 Core Features
 
 - **Rough Sketching** — Pressure-aware freehand pen, motion arrows, composition boxes, and stroke eraser (`4` colors, `3` widths).
-- **Inline Speech Bubbles** — Click to place, drag to move, double-click for inline text editing, toggle bubble ↔ narration box, `Lock` for continuous placement.
-- **Instant Assets** — `Ctrl/Cmd + V` clipboard image paste into the selected cut, plus window-wide drag-and-drop for images and `.auf.json` files.
-- **Flexible Export** — Portable `.auf.json`, `800px` sliced Webtoon PNG ZIP, and clean Print / PDF layout.
+- **Inline Speech Bubbles** — Click to place, drag to move, double-click for inline editing, toggle bubble ↔ narration box, `Lock` for continuous placement.
+- **Instant Assets & Smart Drop** — `Ctrl/Cmd + V` clipboard image paste, plus multi-image drag-and-drop with automatic filename-to-cut matching (`cut_01.png`, `02.png`, etc.).
 - **Light & Dark Mode** — System-aware theme toggle persisted locally.
 
 ---
@@ -65,11 +79,11 @@ Every edit is stored locally in IndexedDB with 40-step Undo/Redo (`Ctrl+Z` / `Ct
 
 | Layer | Libraries | Role |
 | :--- | :--- | :--- |
-| **UI & Styling** | `react`, `tailwindcss`, `lucide-react` | Responsive 3-mode studio & dark theme |
+| **UI & Styling** | `react`, `tailwindcss`, `lucide-react` | Responsive 3-mode studio, Cut Inspector & dark theme |
 | **Canvas & DnD** | `@xyflow/react`, `@dnd-kit/sortable` | Infinite node canvas & card reordering |
 | **Sketching** | `perfect-freehand` | Variable-width SVG strokes, arrows & boxes |
-| **State & Storage** | `zustand`, `idb-keyval` | 40-step Undo/Redo & IndexedDB auto-save |
-| **Schema & Export** | `zod`, `jszip` | AUF v2 validation & 800px PNG ZIP slicing |
+| **State & Storage** | `zustand`, `idb-keyval` | Multi-project IndexedDB workspace & 40-step Undo/Redo |
+| **Schema & Export** | `zod`, `jszip` | AUF v2 validation, PNG ZIP slicing & MD/CSV/AI exporters |
 
 ---
 
@@ -100,7 +114,7 @@ npm run dev
 npm run typecheck && npm run build
 ```
 
-Outputs a portable static bundle to `dist/` (`base: './'`) — ready for **GitHub Pages**, **Vercel**, **Netlify**, or **Cloudflare Pages**.
+Outputs a portable static bundle to `dist/` (`base: './'`) — auto-deployed to **GitHub Pages** via `.github/workflows/deploy.yml`, or deployable directly to **Vercel**, **Netlify**, or **Cloudflare Pages**.
 
 ---
 
@@ -110,17 +124,17 @@ Outputs a portable static bundle to `dist/` (`base: './'`) — ready for **GitHu
 frameiea/
 ├── public/favicon.svg          # App icon
 ├── src/
-│   ├── core/                   # AUF v2 Zod schema, immutable ops, SVG & prompt formatters
-│   ├── adapters/               # IndexedDB storage & JSON / PNG ZIP / Print exporters
-│   ├── store/                  # Zustand store (Undo/Redo, toast, tool & canvas state)
-│   └── components/             # CanvasMode, BoardMode, ScrollMode, Sketch & Overlay layers
-└── .github/workflows/ci.yml    # Automated typecheck & build CI
+│   ├── core/                   # AUF v2 schema (Zod), presets, script parser, ops, handoff formatters
+│   ├── adapters/               # Multi-project IndexedDB storage & PNG/MD/CSV/AI/JSON exporters
+│   ├── store/                  # Zustand store (projects, Undo/Redo, inspector, canvas state)
+│   └── components/             # Canvas/Board/Scroll modes, CutInspector, Animatic, Script & Export modals
+└── .github/workflows/          # CI (typecheck + build) & GitHub Pages deployment
 ```
 
 ---
 
 ## 🤝 Contributing & License
 
-- **AUF v2 Interop**: Compatible with [Aether AI](https://aetherai.kr) and external AI tools (Midjourney, Kling).
+- **AUF v2 Interop**: Compatible with [Aether AI](https://aetherai.kr) and external AI tools (Midjourney, Kling, Runway, Veo, ComfyUI).
 - **Contributing**: See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - **License**: [MIT](LICENSE)

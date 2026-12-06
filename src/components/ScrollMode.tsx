@@ -1,5 +1,6 @@
 import { Moon, Plus, Sun } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
+import { getAspectRatioClass } from '@/core/presets'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
@@ -70,6 +71,7 @@ export function ScrollMode() {
         {doc.cuts.map((cut, idx) => {
           const visual = getActiveCutVisual(cut)
           const gutter = cut.direction.gutterAfterPx ?? doc.defaultGutterPx ?? 64
+          const ratio = cut.direction.aspectRatio ?? doc.defaultAspectRatio
           const isSelected = cut.id === selectedCutId
           return (
             <div key={cut.id}>
@@ -87,7 +89,9 @@ export function ScrollMode() {
                   if (e.dataTransfer.types.includes('Files')) e.preventDefault()
                 }}
                 onDrop={(e) => void handleDropImage(cut.id, e)}
-                className={`relative aspect-[3/4] w-full overflow-hidden border-y transition ${
+                className={`relative w-full overflow-hidden border-y transition ${getAspectRatioClass(
+                  ratio,
+                )} ${
                   isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-zinc-200/30'
                 }`}
               >
@@ -101,7 +105,7 @@ export function ScrollMode() {
                 )}
                 <CutSketchCanvas
                   sketch={cut.visuals.sketch}
-                  aspectRatio="webtoon"
+                  aspectRatio={ratio}
                   editable={tool === 'sketch'}
                   onChange={(next) => updateSketch(cut.id, next)}
                 />

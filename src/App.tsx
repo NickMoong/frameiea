@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, RotateCcw, Sparkles, X } from 'lucide-react'
 import { importAufJsonFile } from '@/adapters/browserExport'
 import { fileToDataUrl } from '@/adapters/browserStorage'
+import { AnimaticModal } from '@/components/AnimaticModal'
 import { BoardMode } from '@/components/BoardMode'
 import { CanvasMode } from '@/components/CanvasMode'
+import { CutInspector } from '@/components/CutInspector'
+import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
+import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
+import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
 import { TopBar } from '@/components/TopBar'
+import { matchFilenameToCutIndex } from '@/core/handoff'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 export default function App() {
@@ -14,6 +20,7 @@ export default function App() {
     doc,
     mode,
     selectedCutId,
+    inspectorOpen,
     toast,
     hydrate,
     setTool,
@@ -26,7 +33,15 @@ export default function App() {
     resetSample,
     showToast,
   } = useFrameieaStore()
+
+  const [projectsOpen, setProjectsOpen] = useState(false)
+  const [scriptImportOpen, setScriptImportOpen] = useState(false)
+  const [animaticOpen, setAnimaticOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [aetherModalOpen, setAetherModalOpen] = useState(false)
+
+  const anyModalOpen =
+    projectsOpen || scriptImportOpen || animaticOpen || exportOpen || aetherModalOpen
 
   useEffect(() => {
     void hydrate()
@@ -39,6 +54,7 @@ export default function App() {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (anyModalOpen) return
       const mod = e.ctrlKey || e.metaKey
       if (mod && e.key.toLowerCase() === 'z') {
         if (isTypingTarget(e.target)) return
@@ -83,10 +99,11 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [addCut, redo, setTempPan, setTool, undo])
+  }, [addCut, anyModalOpen, redo, setTempPan, setTool, undo])
 
   useEffect(() => {
     const onPaste = async (e: ClipboardEvent) => {
+      if (anyModalOpen) return
       const items = e.clipboardData?.items
       if (!items) return
       const imageItem = Array.from(items).find((item) => item.type.startsWith('image/'))
@@ -103,7 +120,7 @@ export default function App() {
 
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [attachImage, doc.cuts, selectedCutId, showToast])
+  }, [anyModalOpen, attachImage, doc.cuts, selectedCutId, showToast])
 
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {
@@ -113,13 +130,14 @@ export default function App() {
     }
 
     const onDrop = async (e: DragEvent) => {
-      const file = e.dataTransfer?.files?.[0]
-      if (!file) return
+      const files = Array.from(e.dataTransfer?.files ?? [])
+      if (files.length === 0) return
       e.preventDefault()
 
-      if (file.name.endsWith('.json')) {
+      const jsonFile = files.find((f) => f.name.endsWith('.json'))
+      if (jsonFile) {
         try {
-          const imported = await importAufJsonFile(file)
+          const imported = await importAufJsonFile(jsonFile)
           replaceDocument(imported)
           showToast(`"${imported.title}" 문서를 불러왔습니다.`)
         } catch (err) {
@@ -128,12 +146,29 @@ export default function App() {
         return
       }
 
-      if (file.type.startsWith('image/')) {
-        const targetCutId = selectedCutId ?? doc.cuts[0]?.id
-        if (!targetCutId) return
+      const imageFiles = files.filter((f) => f.type.startsWith('image/'))
+      if (imageFiles.length === 0 || doc.cuts.length === 0) return
+
+      const baseIdx = Math.max(
+        0,
+        doc.cuts.findIndex((c) => c.id === selectedCutId),
+      )
+
+      let attachedCount = 0
+      for (let i = 0; i < imageFiles.length; i += 1) {
+        const file = imageFiles[i]
+        const matchedIdx = matchFilenameToCutIndex(file.name, doc.cuts.length)
+        const targetIdx =
+          matchedIdx !== null ? matchedIdx : Math.min(doc.cuts.length - 1, baseIdx + i)
+        const targetCut = doc.cuts[targetIdx]
+        if (!targetCut) continue
         const url = await fileToDataUrl(file)
-        attachImage(targetCutId, url)
-        showToast('이미지를 선택된 컷에 추가했습니다.')
+        attachImage(targetCut.id, url)
+        attachedCount += 1
+      }
+
+      if (attachedCount > 0) {
+        showToast(`${attachedCount}장의 이미지를 컷에 배치했습니다.`)
       }
     }
 
@@ -147,13 +182,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <TopBar onOpenAetherModal={() => setAetherModalOpen(true)} />
+      <TopBar
+        onOpenProjects={() => setProjectsOpen(true)}
+        onOpenScriptImport={() => setScriptImportOpen(true)}
+        onOpenAnimatic={() => setAnimaticOpen(true)}
+        onOpenExport={() => setExportOpen(true)}
+        onOpenAetherModal={() => setAetherModalOpen(true)}
+      />
 
-      <main>
-        {mode === 'canvas' && <CanvasMode />}
-        {mode === 'board' && <BoardMode />}
-        {mode === 'scroll' && <ScrollMode />}
-      </main>
+      <div className="flex min-h-[calc(100vh-3.5rem)]">
+        <main className="min-w-0 flex-1">
+          {mode === 'canvas' && <CanvasMode />}
+          {mode === 'board' && <BoardMode />}
+          {mode === 'scroll' && <ScrollMode />}
+        </main>
+        <CutInspector />
+      </div>
 
       <FloatingToolbar />
 
@@ -169,7 +213,11 @@ export default function App() {
         </div>
       )}
 
-      <div className="no-print fixed bottom-5 right-5 z-20 hidden items-center gap-2 text-[11px] text-zinc-400 md:flex">
+      <div
+        className={`no-print fixed bottom-5 z-10 hidden items-center gap-2 text-[11px] text-zinc-400 md:flex ${
+          inspectorOpen ? 'right-[21.5rem]' : 'right-5'
+        }`}
+      >
         <button
           type="button"
           onClick={resetSample}
@@ -182,6 +230,11 @@ export default function App() {
         <span>·</span>
         <span>AUF v2 (.auf.json)</span>
       </div>
+
+      <ProjectSwitcherModal open={projectsOpen} onClose={() => setProjectsOpen(false)} />
+      <ScriptImportModal open={scriptImportOpen} onClose={() => setScriptImportOpen(false)} />
+      <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
+      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
 
       {aetherModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">

@@ -12,6 +12,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Copy, CopyPlus, Eraser, GripVertical, ImagePlus, PlusSquare, Trash2 } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
 import { formatCutForExternalTool } from '@/core/handoff'
+import { getAspectRatioClass } from '@/core/presets'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
@@ -36,6 +37,7 @@ function SortableCutCard({
   onUpload,
 }: SortableCutCardProps) {
   const {
+    doc,
     tool,
     toolLock,
     selectCut,
@@ -59,6 +61,17 @@ function SortableCutCard({
   }
 
   const visual = getActiveCutVisual(cut)
+  const ratioClass = getAspectRatioClass(cut.direction.aspectRatio ?? doc.defaultAspectRatio)
+  const takeCount = cut.visuals.candidates.length
+  const activeTakeIdx =
+    takeCount > 0
+      ? Math.max(
+          0,
+          cut.visuals.candidates.findIndex(
+            (c) => c.id === (cut.visuals.activeCandidateId ?? cut.visuals.candidates[0]?.id),
+          ),
+        )
+      : 0
 
   return (
     <div
@@ -125,7 +138,7 @@ function SortableCutCard({
       </div>
 
       <div
-        className="relative aspect-[4/3] w-full bg-zinc-100 dark:bg-zinc-950"
+        className={`relative mx-auto max-h-72 w-full bg-zinc-100 dark:bg-zinc-950 ${ratioClass}`}
         onClick={(e) => {
           if (tool !== 'bubble') return
           e.stopPropagation()
@@ -148,6 +161,11 @@ function SortableCutCard({
       >
         {visual?.url && (
           <img src={visual.url} alt="" className="h-full w-full object-cover" />
+        )}
+        {takeCount > 1 && (
+          <span className="no-print absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            Take {activeTakeIdx + 1}/{takeCount}
+          </span>
         )}
         <CutSketchCanvas
           sketch={cut.visuals.sketch}

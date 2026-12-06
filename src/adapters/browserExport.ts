@@ -1,4 +1,5 @@
 import JSZip from 'jszip'
+import { formatAllCutsForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
 import { parseSketchViewBox, renderSketchStroke } from '@/core/sketchSvg'
 import { getActiveCutVisual, parseStoryboardDocument, serializeStoryboardDocument } from '@/core/schema'
 import type { StoryboardAspectRatio, StoryboardCut, StoryboardDocument } from '@/types/storyboard'
@@ -161,4 +162,113 @@ export async function exportWebtoonZip(doc: StoryboardDocument, sliceWidth: 800 
   const zipBlob = await zip.generateAsync({ type: 'blob' })
   const safeTitle = (doc.title || 'frameiea-webtoon').replace(/[^\w가-힣\-]+/g, '_')
   triggerDownload(zipBlob, `${safeTitle}_${sliceWidth}px.zip`)
+}
+
+export async function exportCutsPngZip(doc: StoryboardDocument, baseWidth = 1280): Promise<void> {
+  const zip = new JSZip()
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const cutWithRatio: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: cut.direction.aspectRatio ?? doc.defaultAspectRatio,
+      },
+    }
+    const canvas = await renderCutToCanvas(cutWithRatio, baseWidth, bg)
+    const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'))
+    zip.file(`CUT_${String(i + 1).padStart(3, '0')}.png`, blob)
+  }
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' })
+  const safeTitle = (doc.title || 'frameiea-cuts').replace(/[^\w가-힣\-]+/g, '_')
+  triggerDownload(zipBlob, `${safeTitle}_cuts.zip`)
+}
+
+function escapeMdCell(value: string): string {
+  return value.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br/>')
+}
+
+export function exportMarkdownShotlist(doc: StoryboardDocument): void {
+  const lines: string[] = [
+    `# ${doc.title || 'Untitled Storyboard'}`,
+    '',
+    `- **Preset**: \`${doc.preset}\` · **Aspect**: \`${doc.defaultAspectRatio}\` · **FPS**: \`${doc.fps}\` · **Cuts**: ${doc.cuts.length}`,
+    '',
+    '| Cut | Shot | Angle | Move | Ratio | Duration | Action | Dialogue | Narration | SFX |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+  ]
+
+  doc.cuts.forEach((cut, idx) => {
+    const code = `CUT ${String(idx + 1).padStart(2, '0')}`
+    const dur = `${((cut.direction.durationMs ?? 2500) / 1000).toFixed(1)}s`
+    lines.push(
+      `| ${code} | ${cut.direction.shotSize || 'MS'} | ${cut.direction.cameraAngle || '-'} | ${
+        cut.direction.cameraMove || '-'
+      } | ${cut.direction.aspectRatio ?? doc.defaultAspectRatio} | ${dur} | ${escapeMdCell(
+        cut.narrative.action || '-',
+      )} | ${escapeMdCell(cut.narrative.dialogue || '-')} | ${escapeMdCell(
+        cut.narrative.narration || '-',
+      )} | ${escapeMdCell(cut.narrative.sfx || '-')} |`,
+    )
+  })
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+  const safeTitle = (doc.title || 'frameiea-shotlist').replace(/[^\w가-힣\-]+/g, '_')
+  triggerDownload(blob, `${safeTitle}_shotlist.md`)
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = value.replace(/"/g, '""')
+  return `"${safe}"`
+}
+
+export function exportCsvShotlist(doc: StoryboardDocument): void {
+  const header = [
+    'Cut',
+    'Shot',
+    'Angle',
+    'Move',
+    'Aspect',
+    'Duration(s)',
+    'Action',
+    'Dialogue',
+    'Narration',
+    'SFX',
+    'ExternalBrief',
+  ]
+  const rows = doc.cuts.map((cut, idx) =>
+    [
+      `CUT_${String(idx + 1).padStart(3, '0')}`,
+      cut.direction.shotSize || 'MS',
+      cut.direction.cameraAngle || '',
+      cut.direction.cameraMove || '',
+      cut.direction.aspectRatio ?? doc.defaultAspectRatio,
+      ((cut.direction.durationMs ?? 2500) / 1000).toFixed(1),
+      cut.narrative.action || '',
+      cut.narrative.dialogue || '',
+      cut.narrative.narration || '',
+      cut.narrative.sfx || '',
+      cut.externalBrief || '',
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  )
+
+  const csv = `\uFEFF${[header.join(','), ...rows].join('\r\n')}`
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const safeTitle = (doc.title || 'frameiea-shotlist').replace(/[^\w가-힣\-]+/g, '_')
+  triggerDownload(blob, `${safeTitle}_shotlist.csv`)
+}
+
+export function exportBatchPrompts(doc: StoryboardDocument, target: ExternalHandoffTarget): void {
+  const content = formatAllCutsForExternalTool(doc, target)
+  const isJson = target === 'comfy_external'
+  const ext = isJson ? 'json' : 'txt'
+  const mime = isJson ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8'
+  const blob = new Blob([content], { type: mime })
+  const safeTitle = (doc.title || 'frameiea-prompts').replace(/[^\w가-힣\-]+/g, '_')
+  triggerDownload(blob, `${safeTitle}_${target}.${ext}`)
 }

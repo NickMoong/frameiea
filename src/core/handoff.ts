@@ -6,7 +6,13 @@ import type {
   StoryboardDocument,
 } from '@/types/storyboard'
 
-export type ExternalHandoffTarget = 'midjourney' | 'kling_video' | 'comfy_external' | 'generic'
+export type ExternalHandoffTarget =
+  | 'midjourney'
+  | 'kling_video'
+  | 'runway_video'
+  | 'veo_video'
+  | 'comfy_external'
+  | 'generic'
 
 export interface FormatExternalCutOptions {
   genre?: string
@@ -60,6 +66,26 @@ export function formatCutForExternalTool(
       visualSummary ? `Subject Refs: ${visualSummary}` : '',
       cleanDial ? `Dialogue Cue: "${cleanDial}"` : '',
       !cut.direction.cameraMove ? 'Motion Note: keep character appearance consistent with attached reference' : '',
+    ].filter(Boolean).join('\n')
+  }
+
+  if (target === 'runway_video') {
+    const motion = cut.direction.cameraMove || 'smooth cinematic camera motion'
+    return [
+      `[${cutCode}] (${durationSec}s · ${ratio})`,
+      `${cameraDesc ? `${cameraDesc}, ` : ''}${sceneCore}${visualSummary ? `, ${visualSummary}` : ''}`,
+      `Camera Movement: ${motion}`,
+    ].join('\n')
+  }
+
+  if (target === 'veo_video') {
+    const cleanDial = stripOuterDialogueQuotes(cut.narrative.dialogue)
+    return [
+      `[${cutCode}] (${durationSec}s · ${ratio})`,
+      `Shot: ${cameraDesc || 'Medium shot'} — ${sceneCore}`,
+      visualSummary ? `Subjects: ${visualSummary}` : '',
+      cleanDial ? `Spoken Line: "${cleanDial}"` : '',
+      cut.narrative.sfx ? `Audio/SFX: ${cut.narrative.sfx}` : '',
     ].filter(Boolean).join('\n')
   }
 
