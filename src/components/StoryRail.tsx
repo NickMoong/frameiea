@@ -8,7 +8,6 @@ import {
   Keyboard,
   Plus,
   RotateCcw,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -23,14 +22,12 @@ interface StoryRailProps {
   onOpenProjects: () => void
   onOpenScriptImport: () => void
   onOpenShortcuts: () => void
-  onOpenAetherModal: () => void
 }
 
 export function StoryRail({
   onOpenProjects,
   onOpenScriptImport,
   onOpenShortcuts,
-  onOpenAetherModal,
 }: StoryRailProps) {
   const {
     doc,
@@ -286,15 +283,6 @@ export function StoryRail({
             >
               <RotateCcw className="h-3 w-3" />
               {t('rail.reset')}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenAetherModal}
-              className="flex items-center gap-1 text-indigo-500 hover:text-indigo-400"
-              title={t('rail.aetherTitle')}
-            >
-              <Sparkles className="h-3 w-3" />
-              Aether
             </button>
           </div>
         </div>
