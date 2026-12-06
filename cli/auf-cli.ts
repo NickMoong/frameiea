@@ -10,10 +10,13 @@
  *   auf schema   [-o <out>]
  *   auf adapters
  */
+import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  AUF_ASSET_URI_PREFIX,
+  binaryToDataUrl,
   compileComfyWorkflowBatch,
   compileUniversalAiVideoManifest,
   conformStoryboardFromCsv,
@@ -31,6 +34,7 @@ import {
   exportStoryboardToOtioz,
   exportStoryboardToPsd,
   exportStoryboardToStoryboarder,
+  extensionToMime,
   formatAllCutsForExternalTool,
   generateAufV3JsonSchema,
   generateSrtFromDoc,
@@ -75,8 +79,65 @@ function getFlagValue(args: string[], flag: string, shortFlag?: string): string 
   return undefined
 }
 
+async function resolveLocalAufAssetToDataUrl(
+  uri: string,
+  baseDir: string,
+  cache: Map<string, string | null>,
+): Promise<string | null> {
+  if (!uri.startsWith(AUF_ASSET_URI_PREFIX)) return null
+  if (cache.has(uri)) return cache.get(uri) ?? null
+  const relPath = uri.slice(AUF_ASSET_URI_PREFIX.length).replace(/^\/+/, '')
+  const resolvedBase = path.resolve(baseDir)
+  const fullPath = path.resolve(resolvedBase, relPath)
+  const relative = path.relative(resolvedBase, fullPath)
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    cache.set(uri, null)
+    return null
+  }
+  try {
+    const bytes = new Uint8Array(await fs.readFile(fullPath))
+    const mime = extensionToMime(path.extname(fullPath))
+    const dataUrl = binaryToDataUrl(bytes, mime)
+    cache.set(uri, dataUrl)
+    return dataUrl
+  } catch {
+    cache.set(uri, null)
+    return null
+  }
+}
+
+async function hydrateLocalWorkspaceAssets(
+  doc: StoryboardDocument,
+  baseDir: string,
+): Promise<StoryboardDocument> {
+  const cache = new Map<string, string | null>()
+  let changed = false
+
+  const nextCuts = await Promise.all(
+    doc.cuts.map(async (cut) => {
+      let cutChanged = false
+      const nextCandidates = await Promise.all(
+        cut.visuals.candidates.map(async (cand) => {
+          const hydrated = await resolveLocalAufAssetToDataUrl(cand.url, baseDir, cache)
+          if (!hydrated) return cand
+          cutChanged = true
+          changed = true
+          return { ...cand, url: hydrated }
+        }),
+      )
+      return cutChanged
+        ? { ...cut, visuals: { ...cut.visuals, candidates: nextCandidates } }
+        : cut
+    }),
+  )
+
+  if (!changed) return doc
+  return { ...doc, cuts: nextCuts }
+}
+
 async function loadAnyStoryboardFromPath(
   filePath: string,
+  opts: { hydrateLocalAssets?: boolean } = {},
 ): Promise<{ doc: StoryboardDocument; sourceKind: string }> {
   const rawBytes = new Uint8Array(await fs.readFile(filePath))
   const lower = filePath.toLowerCase()
@@ -121,7 +182,13 @@ async function loadAnyStoryboardFromPath(
     }
     const res = parseStoryboardDocument(text)
     if (!res.ok) throw new Error(res.reason)
-    return { doc: res.doc, sourceKind: res.migratedFromVersion === 2 ? 'auf-v2' : 'auf-v3' }
+    const hydratedDoc = opts.hydrateLocalAssets
+      ? await hydrateLocalWorkspaceAssets(res.doc, path.dirname(path.resolve(filePath)))
+      : res.doc
+    return {
+      doc: hydratedDoc,
+      sourceKind: res.migratedFromVersion === 2 ? 'auf-v2' : 'auf-v3',
+    }
   }
 
   if (lower.endsWith('.fountain') || /^(?:INT|EXT)\./im.test(text) || /\/\*\s*auf:cut=/i.test(text)) {
@@ -279,7 +346,7 @@ export async function runAufCli(argv: string[], io: CliIo = DEFAULT_IO): Promise
         return 1
       }
 
-      const { doc } = await loadAnyStoryboardFromPath(inputPath)
+      const { doc } = await loadAnyStoryboardFromPath(inputPath, { hydrateLocalAssets: true })
       let outData: string | Uint8Array
       let report: unknown = null
 
@@ -493,13 +560,43 @@ export async function runAufCli(argv: string[], io: CliIo = DEFAULT_IO): Promise
   }
 }
 
-const isMain =
-  typeof process !== 'undefined' &&
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))
+function getDirectCliArgs(): string[] | null {
+  if (typeof process === 'undefined' || process.env.VITEST || !process.argv[1]) {
+    return null
+  }
+  const normalize = (p: string) => {
+    let resolved = path.resolve(p)
+    try {
+      resolved = fsSync.realpathSync(resolved)
+    } catch {
+      // keep resolved path
+    }
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+  }
+  const selfPath = normalize(fileURLToPath(import.meta.url))
+  const baseSelf = path.basename(selfPath)
 
-if (isMain) {
-  runAufCli(process.argv.slice(2)).then((code) => {
+  // Direct execution: `node dist-sdk/auf-cli.mjs ...` or `auf ...`
+  const arg1 = normalize(process.argv[1])
+  const base1 = path.basename(arg1)
+  if (arg1 === selfPath || base1 === baseSelf || base1 === 'auf' || base1 === 'auf.cmd') {
+    return process.argv.slice(2)
+  }
+
+  // Wrapper execution: `vite-node cli/auf-cli.ts ...` or `tsx cli/auf-cli.ts ...`
+  if (process.argv[2]) {
+    const arg2 = normalize(process.argv[2])
+    if (arg2 === selfPath || path.basename(arg2) === baseSelf) {
+      return process.argv.slice(3)
+    }
+  }
+
+  return null
+}
+
+const directCliArgs = getDirectCliArgs()
+if (directCliArgs !== null) {
+  runAufCli(directCliArgs).then((code) => {
     process.exitCode = code
   })
 }

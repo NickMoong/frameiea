@@ -40,6 +40,19 @@
     "auf": "./dist-sdk/auf-cli.mjs",
     "frameiea-mcp": "./mcp/server.mjs"
   },
+  "files": [
+    "dist-sdk/",
+    "docs/schemas/auf-v3.schema.json",
+    "mcp/",
+    "skills/",
+    ".claude-plugin/",
+    ".antigravity-plugin/",
+    "mcp_config.json",
+    "public/favicon.svg",
+    "public/icon-512.png",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -47,7 +60,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "schema:generate": "vite-node scripts/generate-auf-schema.ts",
-    "auf": "vite-node cli/auf-cli.ts",
+    "auf": "vite-node --script cli/auf-cli.ts",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "social:studio": "node social/cli.mjs studio",

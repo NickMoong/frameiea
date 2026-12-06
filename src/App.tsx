@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { trackEvent } from '@/adapters/analytics'
 import {
   extractComfyMetadataFromFile,
@@ -11,24 +11,59 @@ import {
   isSupportedMediaFile,
   isSupportedVideoFile,
 } from '@/adapters/browserStorage'
+import { E2EEShortLinkShareAdapter } from '@/adapters/e2eeShareAdapter'
 import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
-import { AnimaticModal } from '@/components/AnimaticModal'
 import { BoardMode } from '@/components/BoardMode'
-import { CanvasMode } from '@/components/CanvasMode'
-import { CommandPaletteModal } from '@/components/CommandPaletteModal'
 import { CutInspector } from '@/components/CutInspector'
-import { CutStageModal } from '@/components/CutStageModal'
-import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
 import { LandingPage, type LaunchOptions } from '@/components/LandingPage'
-import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
-import { ScriptImportModal } from '@/components/ScriptImportModal'
+import { SampleQuickStartBar } from '@/components/SampleQuickStartBar'
 import { ScrollMode } from '@/components/ScrollMode'
-import { SharedBoardViewer, type SharedPreviewPayload } from '@/components/SharedBoardViewer'
-import { ShortcutsModal } from '@/components/ShortcutsModal'
+import type { SharedPreviewPayload } from '@/components/SharedBoardViewer'
 import { StoryArcBar } from '@/components/StoryArcBar'
 import { StoryRail } from '@/components/StoryRail'
 import { TopBar } from '@/components/TopBar'
+
+const CanvasMode = lazy(() =>
+  import('@/components/CanvasMode').then((m) => ({ default: m.CanvasMode })),
+)
+const AiSettingsModal = lazy(() =>
+  import('@/components/AiSettingsModal').then((m) => ({ default: m.AiSettingsModal })),
+)
+const AnimaticModal = lazy(() =>
+  import('@/components/AnimaticModal').then((m) => ({ default: m.AnimaticModal })),
+)
+const CloudWorkspaceModal = lazy(() =>
+  import('@/components/CloudWorkspaceModal').then((m) => ({ default: m.CloudWorkspaceModal })),
+)
+const CommandPaletteModal = lazy(() =>
+  import('@/components/CommandPaletteModal').then((m) => ({ default: m.CommandPaletteModal })),
+)
+const CommunityHubModal = lazy(() =>
+  import('@/components/CommunityHubModal').then((m) => ({ default: m.CommunityHubModal })),
+)
+const CutStageModal = lazy(() =>
+  import('@/components/CutStageModal').then((m) => ({ default: m.CutStageModal })),
+)
+const ExportModal = lazy(() =>
+  import('@/components/ExportModal').then((m) => ({ default: m.ExportModal })),
+)
+const ProjectSwitcherModal = lazy(() =>
+  import('@/components/ProjectSwitcherModal').then((m) => ({ default: m.ProjectSwitcherModal })),
+)
+const ReviewAndHistoryModal = lazy(() =>
+  import('@/components/ReviewAndHistoryModal').then((m) => ({ default: m.ReviewAndHistoryModal })),
+)
+const ScriptImportModal = lazy(() =>
+  import('@/components/ScriptImportModal').then((m) => ({ default: m.ScriptImportModal })),
+)
+const SharedBoardViewer = lazy(() =>
+  import('@/components/SharedBoardViewer').then((m) => ({ default: m.SharedBoardViewer })),
+)
+const ShortcutsModal = lazy(() =>
+  import('@/components/ShortcutsModal').then((m) => ({ default: m.ShortcutsModal })),
+)
+import { parseE2eeShareLocation } from '@/core/e2ee'
 import {
   AI_VIDEO_ENGINE_SPECS,
   inferAiVideoEngineFromFilename,
@@ -44,9 +79,16 @@ import type { FrameieaFormatId } from '@/types/storyboard'
 function shouldOpenStudioFromUrl(): boolean {
   if (typeof window === 'undefined') return true
   const path = window.location.pathname.replace(/\/+$/, '')
-  if (path.endsWith('/app') || path.endsWith('/studio')) return true
+  if (path.endsWith('/app') || path.endsWith('/studio') || /\/s\/[^/?#]+$/.test(path)) return true
   const hash = window.location.hash
-  if (hash === '#app' || hash === '#studio' || hash.startsWith(SHARE_HASH_PREFIX)) return true
+  if (
+    hash === '#app' ||
+    hash === '#studio' ||
+    hash.startsWith(SHARE_HASH_PREFIX) ||
+    Boolean(parseE2eeShareLocation(path, hash))
+  ) {
+    return true
+  }
   const params = new URLSearchParams(window.location.search)
   if (params.has('template') || params.has('format') || params.has('app')) return true
   return false
@@ -107,6 +149,7 @@ export default function App() {
 function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
   const {
     doc,
+    past,
     mode,
     selectedCutId,
     focusCutId,
@@ -115,6 +158,8 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     toast,
     hydrated,
     lang,
+    reviewPinMode,
+    cloudConfig,
     hydrate,
     setLang,
     setMode,
@@ -124,6 +169,8 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     setLeftRailOpen,
     setInspectorOpen,
     setFocusCutId,
+    setReviewPinMode,
+    flushCloudQueue,
     selectCut,
     selectAdjacentCut,
     addCut,
@@ -141,8 +188,42 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
   const [scriptImportOpen, setScriptImportOpen] = useState(false)
   const [animaticOpen, setAnimaticOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
+  const [aiSettingsOpen, setAiSettingsOpen] = useState(false)
+  const [communityHubOpen, setCommunityHubOpen] = useState(false)
+  const [communityHubTab, setCommunityHubTab] = useState<'stamps' | 'templates' | 'import'>('stamps')
+  const [reviewHistoryOpen, setReviewHistoryOpen] = useState(false)
+  const [reviewHistoryTab, setReviewHistoryTab] = useState<'review' | 'snapshots'>('review')
+  const [cloudWorkspaceOpen, setCloudWorkspaceOpen] = useState(false)
   const [sharedDocPreview, setSharedDocPreview] = useState<SharedPreviewPayload | null>(null)
+  const [quickStartDismissed, setQuickStartDismissed] = useState(() => {
+    try {
+      return localStorage.getItem('frameiea:quickstart-dismissed:v1') === '1'
+    } catch {
+      return false
+    }
+  })
   const urlLaunchHandledRef = useRef(false)
+
+  useEffect(() => {
+    if (doc.projectId === 'local-demo' && past.length > 0 && !quickStartDismissed) {
+      setQuickStartDismissed(true)
+      try {
+        localStorage.setItem('frameiea:quickstart-dismissed:v1', '1')
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [doc.projectId, past.length, quickStartDismissed])
+
+  const openCommunityHub = (tab: 'stamps' | 'templates' | 'import' = 'stamps') => {
+    setCommunityHubTab(tab)
+    setCommunityHubOpen(true)
+  }
+
+  const openReviewHistory = (tab: 'review' | 'snapshots' = 'review') => {
+    setReviewHistoryTab(tab)
+    setReviewHistoryOpen(true)
+  }
 
   const anyModalOpen =
     commandPaletteOpen ||
@@ -151,6 +232,10 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     scriptImportOpen ||
     animaticOpen ||
     exportOpen ||
+    aiSettingsOpen ||
+    communityHubOpen ||
+    reviewHistoryOpen ||
+    cloudWorkspaceOpen ||
     Boolean(sharedDocPreview) ||
     Boolean(focusCutId)
 
@@ -193,26 +278,49 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     }
   }, [hydrated, lang, replaceDocument, setActiveFormat, setLang, showToast, t])
 
-  // Handle zero-backend #share=... links
+  // Handle zero-backend #share=... links and E2EE /s/<id>#key=... short links
   useEffect(() => {
     if (typeof window === 'undefined') return
     const checkShareHash = async () => {
-      if (!window.location.hash.startsWith(SHARE_HASH_PREFIX)) return
-      const resolved = await zeroServerShareAdapter.resolve(window.location.hash)
-      if (resolved) {
-        setSharedDocPreview({ doc: resolved.doc, source: 'link' })
-        trackEvent('share_viewer_opened', { source: 'link', cuts: resolved.doc.cuts.length })
-      } else {
-        showToast(t('share.invalidLink'), 'error')
+      if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
+        const resolved = await zeroServerShareAdapter.resolve(window.location.hash)
+        if (resolved) {
+          setSharedDocPreview({ doc: resolved.doc, source: 'link' })
+          trackEvent('share_viewer_opened', { source: 'link', cuts: resolved.doc.cuts.length })
+        } else {
+          showToast(t('share.invalidLink'), 'error')
+        }
+        return
+      }
+      const e2eeLink = parseE2eeShareLocation(window.location.pathname, window.location.hash)
+      if (e2eeLink && cloudConfig.shareApiUrl) {
+        try {
+          const adapter = new E2EEShortLinkShareAdapter({
+            endpointUrl: cloudConfig.shareApiUrl,
+          })
+          const resolved = await adapter.resolve(window.location.href)
+          if (resolved) {
+            setSharedDocPreview({ doc: resolved.doc, source: 'link' })
+          }
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : t('share.invalidLink'), 'error')
+        }
       }
     }
     void checkShareHash()
     const onHashChange = () => {
       void checkShareHash()
     }
+    const onOnline = () => {
+      void flushCloudQueue()
+    }
     window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
-  }, [showToast, t])
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.removeEventListener('hashchange', onHashChange)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [cloudConfig.shareApiUrl, flushCloudQueue, showToast, t])
 
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) => {
@@ -259,6 +367,31 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
         if (shortcutsOpen) {
           e.preventDefault()
           setShortcutsOpen(false)
+          return
+        }
+        if (aiSettingsOpen) {
+          e.preventDefault()
+          setAiSettingsOpen(false)
+          return
+        }
+        if (communityHubOpen) {
+          e.preventDefault()
+          setCommunityHubOpen(false)
+          return
+        }
+        if (reviewHistoryOpen) {
+          e.preventDefault()
+          setReviewHistoryOpen(false)
+          return
+        }
+        if (cloudWorkspaceOpen) {
+          e.preventDefault()
+          setCloudWorkspaceOpen(false)
+          return
+        }
+        if (reviewPinMode) {
+          e.preventDefault()
+          setReviewPinMode(false)
           return
         }
         if (focusCutId) {
@@ -361,15 +494,20 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     }
   }, [
     addCut,
+    aiSettingsOpen,
     animaticOpen,
     anyModalOpen,
+    cloudWorkspaceOpen,
     commandPaletteOpen,
+    communityHubOpen,
     exportOpen,
     focusCutId,
     inspectorOpen,
     leftRailOpen,
     projectsOpen,
     redo,
+    reviewHistoryOpen,
+    reviewPinMode,
     scriptImportOpen,
     selectAdjacentCut,
     selectCut,
@@ -378,6 +516,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     setInspectorOpen,
     setLeftRailOpen,
     setMode,
+    setReviewPinMode,
     setTempPan,
     setTool,
     shortcutsOpen,
@@ -590,8 +729,13 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       <TopBar
         onGoHome={onGoHome}
         onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        onOpenScriptImport={() => setScriptImportOpen(true)}
         onOpenAnimatic={() => setAnimaticOpen(true)}
         onOpenExport={() => setExportOpen(true)}
+        onOpenAiSettings={() => setAiSettingsOpen(true)}
+        onOpenCommunityHub={openCommunityHub}
+        onOpenReviewHistory={openReviewHistory}
+        onOpenCloudWorkspace={() => setCloudWorkspaceOpen(true)}
       />
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -603,6 +747,24 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StoryArcBar />
+          {doc.projectId === 'local-demo' &&
+            doc.cuts.length > 0 &&
+            past.length === 0 &&
+            !quickStartDismissed &&
+            !sharedDocPreview && (
+              <SampleQuickStartBar
+                onOpenScriptImport={() => setScriptImportOpen(true)}
+                onOpenAnimatic={() => setAnimaticOpen(true)}
+                onDismiss={() => {
+                  setQuickStartDismissed(true)
+                  try {
+                    localStorage.setItem('frameiea:quickstart-dismissed:v1', '1')
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+              />
+            )}
 
           <main
             className={`min-h-0 flex-1 ${
@@ -610,7 +772,9 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
             }`}
           >
             {mode === 'canvas' && (
-              <CanvasMode onOpenScriptImport={() => setScriptImportOpen(true)} />
+              <Suspense fallback={null}>
+                <CanvasMode onOpenScriptImport={() => setScriptImportOpen(true)} />
+              </Suspense>
             )}
             {mode === 'board' && (
               <BoardMode onOpenScriptImport={() => setScriptImportOpen(true)} />
@@ -620,10 +784,13 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
             )}
           </main>
 
-          <FloatingToolbar />
+          <FloatingToolbar onOpenCommunityHub={openCommunityHub} />
         </div>
 
-        <CutInspector />
+        <CutInspector
+          onOpenAiSettings={() => setAiSettingsOpen(true)}
+          onOpenCommunityHub={openCommunityHub}
+        />
       </div>
 
       {toast && (
@@ -640,57 +807,122 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
         </div>
       )}
 
-      <CutStageModal />
+      <Suspense fallback={null}>
+        {focusCutId && <CutStageModal />}
 
-      <CommandPaletteModal
-        open={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onOpenProjects={() => setProjectsOpen(true)}
-        onOpenScriptImport={() => setScriptImportOpen(true)}
-        onOpenAnimatic={() => setAnimaticOpen(true)}
-        onOpenExport={() => setExportOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-      />
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <ProjectSwitcherModal open={projectsOpen} onClose={() => setProjectsOpen(false)} />
-      <ScriptImportModal open={scriptImportOpen} onClose={() => setScriptImportOpen(false)} />
-      <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
-      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
+        {commandPaletteOpen && (
+          <CommandPaletteModal
+            open={commandPaletteOpen}
+            onClose={() => setCommandPaletteOpen(false)}
+            onOpenProjects={() => setProjectsOpen(true)}
+            onOpenScriptImport={() => setScriptImportOpen(true)}
+            onOpenAnimatic={() => setAnimaticOpen(true)}
+            onOpenExport={() => setExportOpen(true)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+            onOpenAiSettings={() => setAiSettingsOpen(true)}
+            onOpenCommunityHub={() => openCommunityHub('stamps')}
+            onOpenReviewHistory={() => openReviewHistory('review')}
+            onOpenCloudWorkspace={() => setCloudWorkspaceOpen(true)}
+          />
+        )}
+        {shortcutsOpen && (
+          <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        )}
+        {projectsOpen && (
+          <ProjectSwitcherModal
+            open={projectsOpen}
+            onClose={() => setProjectsOpen(false)}
+            onOpenCommunityHub={(tab) => {
+              setProjectsOpen(false)
+              openCommunityHub(tab ?? 'templates')
+            }}
+          />
+        )}
+        {scriptImportOpen && (
+          <ScriptImportModal open={scriptImportOpen} onClose={() => setScriptImportOpen(false)} />
+        )}
+        {animaticOpen && (
+          <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
+        )}
+        {exportOpen && (
+          <ExportModal
+            open={exportOpen}
+            onClose={() => setExportOpen(false)}
+            onOpenCloudWorkspace={() => {
+              setExportOpen(false)
+              setCloudWorkspaceOpen(true)
+            }}
+          />
+        )}
+        {aiSettingsOpen && (
+          <AiSettingsModal open={aiSettingsOpen} onClose={() => setAiSettingsOpen(false)} />
+        )}
+        {communityHubOpen && (
+          <CommunityHubModal
+            open={communityHubOpen}
+            initialTab={communityHubTab}
+            onClose={() => setCommunityHubOpen(false)}
+          />
+        )}
+        {reviewHistoryOpen && (
+          <ReviewAndHistoryModal
+            open={reviewHistoryOpen}
+            initialTab={reviewHistoryTab}
+            onClose={() => setReviewHistoryOpen(false)}
+          />
+        )}
+        {cloudWorkspaceOpen && (
+          <CloudWorkspaceModal
+            open={cloudWorkspaceOpen}
+            onClose={() => setCloudWorkspaceOpen(false)}
+          />
+        )}
 
-      <SharedBoardViewer
-        payload={sharedDocPreview}
-        onDismiss={() => {
-          setSharedDocPreview(null)
-          if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search)
-          }
-        }}
-        onRemix={(importedDoc, source) => {
-          replaceDocument(importedDoc)
-          if (source === 'png') {
-            trackEvent('png_remix_loaded', { cuts: importedDoc.cuts.length, source: 'drop' })
-          } else {
-            trackEvent('share_link_imported', { cuts: importedDoc.cuts.length })
-          }
-          showToast(t('share.importedToast', { title: importedDoc.title }))
-          setSharedDocPreview(null)
-          if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search)
-          }
-        }}
-        onAttachImageInstead={async (file) => {
-          setSharedDocPreview(null)
-          const targetCutId = selectedCutId ?? doc.cuts[0]?.id
-          if (!targetCutId) return
-          try {
-            await attachImageFile(targetCutId, file, { kind: 'image' })
-            showToast(t('app.imagesAttached', { count: 1 }))
-          } catch (err) {
-            showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
-          }
-        }}
-        onToast={showToast}
-      />
+        {sharedDocPreview && (
+          <SharedBoardViewer
+            payload={sharedDocPreview}
+            onDismiss={() => {
+              setSharedDocPreview(null)
+              if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
+                window.history.replaceState(
+                  null,
+                  '',
+                  window.location.pathname + window.location.search,
+                )
+              }
+            }}
+            onRemix={(importedDoc, source) => {
+              replaceDocument(importedDoc)
+              if (source === 'png') {
+                trackEvent('png_remix_loaded', { cuts: importedDoc.cuts.length, source: 'drop' })
+              } else {
+                trackEvent('share_link_imported', { cuts: importedDoc.cuts.length })
+              }
+              showToast(t('share.importedToast', { title: importedDoc.title }))
+              setSharedDocPreview(null)
+              if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
+                window.history.replaceState(
+                  null,
+                  '',
+                  window.location.pathname + window.location.search,
+                )
+              }
+            }}
+            onAttachImageInstead={async (file) => {
+              setSharedDocPreview(null)
+              const targetCutId = selectedCutId ?? doc.cuts[0]?.id
+              if (!targetCutId) return
+              try {
+                await attachImageFile(targetCutId, file, { kind: 'image' })
+                showToast(t('app.imagesAttached', { count: 1 }))
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+              }
+            }}
+            onToast={showToast}
+          />
+        )}
+      </Suspense>
     </div>
   )
 }

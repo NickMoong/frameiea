@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Cloud,
   CopyPlus,
   Download,
   FileText,
   FolderOpen,
   Frame,
   Grid3X3,
+  History,
   Keyboard,
   Layers,
   LayoutGrid,
   Maximize2,
   Merge,
   Network,
+  PackagePlus,
   Play,
   PlusSquare,
   Scissors,
@@ -34,6 +37,10 @@ interface CommandPaletteModalProps {
   onOpenAnimatic: () => void
   onOpenExport: () => void
   onOpenShortcuts: () => void
+  onOpenAiSettings?: () => void
+  onOpenCommunityHub?: () => void
+  onOpenReviewHistory?: () => void
+  onOpenCloudWorkspace?: () => void
 }
 
 interface CommandItem {
@@ -54,6 +61,10 @@ export function CommandPaletteModal({
   onOpenAnimatic,
   onOpenExport,
   onOpenShortcuts,
+  onOpenAiSettings,
+  onOpenCommunityHub,
+  onOpenReviewHistory,
+  onOpenCloudWorkspace,
 }: CommandPaletteModalProps) {
   const {
     doc,
@@ -307,6 +318,54 @@ export function CommandPaletteModal({
         icon: Download,
         run: onOpenExport,
       },
+      ...(onOpenAiSettings
+        ? [
+            {
+              id: 'modal-ai-settings',
+              group: t('cmd.group.workflow'),
+              title: t('ai.menuItem'),
+              keywords: kw('ai byok comfyui gemini openai fal key generate', 'AI 설정 키 컴피'),
+              icon: Sparkles,
+              run: onOpenAiSettings,
+            },
+          ]
+        : []),
+      ...(onOpenCommunityHub
+        ? [
+            {
+              id: 'modal-community-hub',
+              group: t('cmd.group.workflow'),
+              title: t('hub.menuItem'),
+              keywords: kw('community hub stamps templates packs github', '커뮤니티 스탬프 템플릿 팩'),
+              icon: PackagePlus,
+              run: onOpenCommunityHub,
+            },
+          ]
+        : []),
+      ...(onOpenReviewHistory
+        ? [
+            {
+              id: 'modal-review-history',
+              group: t('cmd.group.workflow'),
+              title: t('review.menuItem'),
+              keywords: kw('review pin comment snapshot version diff history', '리뷰 핀 댓글 스냅샷 버전 비교'),
+              icon: History,
+              run: onOpenReviewHistory,
+            },
+          ]
+        : []),
+      ...(onOpenCloudWorkspace
+        ? [
+            {
+              id: 'modal-cloud-workspace',
+              group: t('cmd.group.workflow'),
+              title: t('cloud.menuItem'),
+              keywords: kw('cloud sync e2ee auth login privacy vault', '클라우드 동기화 암호화 로그인'),
+              icon: Cloud,
+              run: onOpenCloudWorkspace,
+            },
+          ]
+        : []),
       {
         id: 'modal-shortcuts',
         group: t('cmd.group.help'),
@@ -338,9 +397,13 @@ export function CommandPaletteModal({
     insertStampToCut,
     lang,
     mergeWithNextCut,
+    onOpenAiSettings,
     onOpenAnimatic,
+    onOpenCloudWorkspace,
+    onOpenCommunityHub,
     onOpenExport,
     onOpenProjects,
+    onOpenReviewHistory,
     onOpenScriptImport,
     onOpenShortcuts,
     onionSkin,

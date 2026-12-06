@@ -10,8 +10,10 @@
  */
 import JSZip from 'jszip'
 import type { AdapterExportResult, AdapterFormatDescriptor } from '@/core/adapters/types'
+import { mimeToExtension, parseDataUrl } from '@/core/archive'
 import { aspectRatioHeightFactor, inferFormatFromDoc, projectStoryForFormat } from '@/core/formats'
-import type { FrameieaFormatId, StoryboardDocument } from '@/types/storyboard'
+import { getActiveCutVisual } from '@/core/schema'
+import type { FrameieaFormatId, StoryboardCut, StoryboardDocument } from '@/types/storyboard'
 
 export const DIVINA_ADAPTER_DESCRIPTOR: AdapterFormatDescriptor = {
   id: 'divina',
@@ -82,6 +84,29 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;')
 }
 
+function resolveCutDivinaMedia(
+  cut: StoryboardCut,
+  opts: ExportDivinaOptions,
+): { ext: string; mime: string; bytes: Uint8Array | null } {
+  const rendered = opts.renderedPanelPngByCutId?.[cut.id]
+  if (rendered && rendered.byteLength > 0) {
+    return { ext: 'png', mime: 'image/png', bytes: rendered }
+  }
+  const activeVisual = getActiveCutVisual(cut)
+  if (activeVisual?.url) {
+    const parsed = parseDataUrl(activeVisual.url)
+    if (parsed && parsed.bytes.byteLength > 0) {
+      const ext = mimeToExtension(parsed.mime)
+      return {
+        ext: ext === 'bin' ? 'png' : ext,
+        mime: parsed.mime || 'image/png',
+        bytes: parsed.bytes,
+      }
+    }
+  }
+  return { ext: 'png', mime: 'image/png', bytes: null }
+}
+
 export function buildDivinaManifest(
   doc: StoryboardDocument,
   opts: ExportDivinaOptions = {},
@@ -96,14 +121,15 @@ export function buildDivinaManifest(
     const ratio = view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio
     const height = Math.round(widthPx * aspectRatioHeightFactor(ratio))
     const code = `CUT_${String(idx + 1).padStart(3, '0')}`
+    const media = resolveCutDivinaMedia(cut, opts)
     const title =
       cut.narrative.caption.trim() ||
       cut.narrative.action.trim().slice(0, 60) ||
       `Cut ${idx + 1}`
 
     return {
-      href: `images/${code}.png`,
-      type: 'image/png',
+      href: `images/${code}.${media.ext}`,
+      type: media.mime,
       width: widthPx,
       height,
       title,
@@ -193,10 +219,10 @@ export async function exportStoryboardToDivinaPackage(
   zip.file('ComicInfo.xml', comicInfo, { compression: 'DEFLATE' })
 
   doc.cuts.forEach((cut, idx) => {
-    const png = opts.renderedPanelPngByCutId?.[cut.id]
-    if (png && png.byteLength > 0) {
+    const media = resolveCutDivinaMedia(cut, opts)
+    if (media.bytes && media.bytes.byteLength > 0) {
       const code = `CUT_${String(idx + 1).padStart(3, '0')}`
-      zip.file(`images/${code}.png`, png, { compression: 'STORE' })
+      zip.file(`images/${code}.${media.ext}`, media.bytes, { compression: 'STORE' })
     }
   })
 

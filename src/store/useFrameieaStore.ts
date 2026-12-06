@@ -1,5 +1,11 @@
 import { create } from 'zustand'
 import {
+  clearLocalAiKeys,
+  loadLocalAiSettings,
+  saveLocalAiSettings,
+  type LocalAiSettings,
+} from '@/adapters/aiSettingsStore'
+import {
   assetStore,
   getOptimizeRasterPreference,
   hydrateDocumentAssetUrls,
@@ -7,6 +13,21 @@ import {
   storeAudioFileToAsset,
   storeMediaFileToAsset,
 } from '@/adapters/assetStore'
+import {
+  generateWithFalByok,
+  generateWithGeminiByok,
+  generateWithOpenAiCompatibleByok,
+} from '@/adapters/byokAiAdapter'
+import {
+  defaultCloudSyncAdapter,
+  ensureVaultKey,
+  loadCloudConfig,
+  progressiveAuthAdapter,
+  saveCloudConfig,
+  type CloudEndpointConfig,
+} from '@/adapters/cloudSyncAdapter'
+import { generateCutViaComfyUI } from '@/adapters/comfyuiBridge'
+import { communityHubStore } from '@/adapters/communityHubStore'
 import {
   FileSystemWorkspaceAdapter,
   pickLocalWorkspaceDirectory,
@@ -16,13 +37,36 @@ import {
   isQuotaExceededError,
 } from '@/adapters/indexedDbWorkspace'
 import { projectLibraryStore, type ProjectLibraryItem } from '@/adapters/libraryStore'
+import type { AuthProvider } from '@/adapters/ports/authAdapter'
 import type { ProjectSummary, StorageBackendKind } from '@/adapters/ports/storageAdapter'
+import { snapshotStore } from '@/adapters/snapshotStore'
+import {
+  buildGenerationRequestForCut,
+  type AiProviderId,
+} from '@/core/aiGeneration'
 import {
   buildAutoLayoutPositions,
   extractCanvasPositions,
   syncCanvasPositionsToDocument,
   type CanvasPositionMap,
 } from '@/core/canvasView'
+import {
+  instantiateCommunityTemplate,
+  scaleStampStrokesToViewBox,
+  type CommunityPack,
+  type CommunityStampDefinition,
+  type CommunityTemplateDefinition,
+} from '@/core/communityHub'
+import { generateE2eeKey } from '@/core/e2ee'
+import {
+  opAddReviewComment,
+  opRemoveReviewComment,
+  opReplyReviewComment,
+  opSetBoardPrivacyMode,
+  opToggleResolveReviewComment,
+  type BoardPrivacyMode,
+} from '@/core/review'
+import type { StoryboardSnapshot } from '@/core/snapshots'
 import type { CellRef } from '@/core/cellRefs'
 import { getFormatMeta, inferFormatFromDoc } from '@/core/formats'
 import { EXTERNAL_HANDOFF_TARGETS, type ExternalHandoffTarget } from '@/core/handoff'
@@ -311,6 +355,18 @@ interface FrameieaState {
   doc: StoryboardDocument
   projects: ProjectSummary[]
   libraryItems: ProjectLibraryItem[]
+  installedCommunityPacks: CommunityPack[]
+  aiSettings: LocalAiSettings
+  aiGeneratingCutId: string | null
+  aiGenerationStatus: string | null
+  reviewPinsVisible: boolean
+  reviewPinMode: boolean
+  reviewerNickname: string
+  snapshots: StoryboardSnapshot[]
+  cloudConfig: CloudEndpointConfig
+  cloudSyncStatus: 'local' | 'syncing' | 'synced' | 'offline_queued' | 'error'
+  cloudProjects: ProjectSummary[]
+  pendingCloudOps: number
   past: StoryboardDocument[]
   future: StoryboardDocument[]
   mode: FrameieaMode
@@ -493,11 +549,69 @@ interface FrameieaState {
   setActiveCandidate: (cutId: string, candidateId: string) => void
   removeCandidate: (cutId: string, candidateId: string) => void
   toggleWebtoonBg: () => void
+  updateAiSettings: (patch: Partial<LocalAiSettings>) => void
+  clearAllAiKeys: () => void
+  generateCutTakeWithAi: (
+    cutId: string,
+    options?: {
+      provider?: AiProviderId
+      seed?: number
+      customPromptOverride?: string
+    },
+  ) => Promise<boolean>
+  installCommunityPack: (pack: CommunityPack) => Promise<void>
+  uninstallCommunityPack: (packId: string) => Promise<void>
+  installCommunityPackFromUrl: (url: string) => Promise<CommunityPack>
+  installCommunityPackFromJson: (rawJson: string) => Promise<CommunityPack>
+  insertCommunityStampToCut: (cutId: string, stamp: CommunityStampDefinition) => void
+  loadCommunityTemplate: (template: CommunityTemplateDefinition) => void
+  setReviewPinsVisible: (visible: boolean) => void
+  setReviewPinMode: (active: boolean) => void
+  setReviewerNickname: (name: string) => void
+  setBoardPrivacyMode: (mode: BoardPrivacyMode) => void
+  addReviewComment: (cutId: string, x: number, y: number, text: string, author?: string) => string
+  replyReviewComment: (commentId: string, text: string, author?: string) => void
+  toggleResolveReviewComment: (commentId: string) => void
+  removeReviewComment: (commentId: string) => void
+  refreshSnapshots: (docId?: string) => Promise<void>
+  createSnapshot: (label: string, note?: string) => Promise<StoryboardSnapshot>
+  restoreSnapshot: (snapshotId: string) => boolean
+  deleteSnapshot: (snapshotId: string) => Promise<void>
+  updateCloudConfig: (patch: Partial<CloudEndpointConfig>) => void
+  regenerateVaultKey: () => Promise<string>
+  signInCloud: (
+    provider: AuthProvider,
+    opts?: { email?: string; displayName?: string },
+  ) => Promise<void>
+  signOutCloud: () => Promise<void>
+  syncActiveBoardToCloud: () => Promise<'saved' | 'conflict_copied' | 'queued' | 'error'>
+  migrateLocalProjectsToCloud: (
+    projectIds?: string[],
+  ) => Promise<{ migrated: number; skipped: number }>
+  flushCloudQueue: () => Promise<void>
+  refreshCloudProjects: () => Promise<void>
 }
 
 const MAX_HISTORY = 40
 const AI_TARGET_STORAGE_KEY = 'frameiea:ai-target:v1'
+const REVIEWER_NICKNAME_KEY = 'frameiea:reviewer-name:v1'
 let saveTimer: ReturnType<typeof setTimeout> | null = null
+
+function loadReviewerNickname(): string {
+  try {
+    return localStorage.getItem(REVIEWER_NICKNAME_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+function saveReviewerNickname(name: string): void {
+  try {
+    localStorage.setItem(REVIEWER_NICKNAME_KEY, name)
+  } catch {
+    // ignore storage write error
+  }
+}
 let toastTimer: ReturnType<typeof setTimeout> | null = null
 let activeFolderAdapter: FileSystemWorkspaceAdapter | null = null
 let saveQueue: Promise<void> = Promise.resolve()
@@ -662,6 +776,18 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     doc: initialDoc,
     projects: [],
     libraryItems: [],
+    installedCommunityPacks: [],
+    aiSettings: loadLocalAiSettings(),
+    aiGeneratingCutId: null,
+    aiGenerationStatus: null,
+    reviewPinsVisible: true,
+    reviewPinMode: false,
+    reviewerNickname: loadReviewerNickname(),
+    snapshots: [],
+    cloudConfig: loadCloudConfig(),
+    cloudSyncStatus: 'local',
+    cloudProjects: [],
+    pendingCloudOps: 0,
     past: [],
     future: [],
     mode: 'board',
@@ -690,9 +816,16 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     hydrate: async () => {
       clearPendingSaveTimer()
-      const [{ activeDoc, activeRevision, projects }, libraryItems] = await Promise.all([
-        indexedDbWorkspace.loadInitialWorkspace(),
-        projectLibraryStore.listAll(),
+      const [{ activeDoc, activeRevision, projects }, libraryItems, installedCommunityPacks] =
+        await Promise.all([
+          indexedDbWorkspace.loadInitialWorkspace(),
+          projectLibraryStore.listAll(),
+          communityHubStore.listInstalledPacks(),
+        ])
+      const targetDocIdForSnaps = activeDoc?.id ?? get().doc.id
+      const [snapshots, offlineQueue] = await Promise.all([
+        snapshotStore.listForDoc(targetDocIdForSnaps),
+        defaultCloudSyncAdapter.getOfflineQueue().catch(() => []),
       ])
       void projectLibraryStore.hydrateItemAssetUrls(libraryItems)
       if (activeDoc) {
@@ -714,6 +847,9 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
           doc: hydratedDoc,
           projects: finalProjects,
           libraryItems,
+          installedCommunityPacks,
+          snapshots,
+          pendingCloudOps: offlineQueue.length,
           past: [],
           future: [],
           activeFormat: inferFormatFromDoc(hydratedDoc),
@@ -745,6 +881,9 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
           set({
             projects: savedProjects,
             libraryItems,
+            installedCommunityPacks,
+            snapshots,
+            pendingCloudOps: offlineQueue.length,
             hydrated: true,
             activeDocRev: finalRev,
           })
@@ -753,6 +892,9 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
             doc: hydratedSample,
             projects: savedProjects,
             libraryItems,
+            installedCommunityPacks,
+            snapshots,
+            pendingCloudOps: offlineQueue.length,
             activeFormat: inferFormatFromDoc(hydratedSample),
             focusCutId: null,
             hydrated: true,
@@ -1736,6 +1878,346 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       const nextBg = doc.webtoonBackground === 'dark' ? 'white' : 'dark'
       const next = { ...doc, webtoonBackground: nextBg as 'white' | 'dark', updatedAt: Date.now() }
       commitDoc(next)
+    },
+
+    updateAiSettings: (patch) => {
+      const prev = get().aiSettings
+      const merged: LocalAiSettings = {
+        activeProvider: patch.activeProvider ?? prev.activeProvider,
+        gemini: patch.gemini ? { ...prev.gemini, ...patch.gemini } : prev.gemini,
+        openai: patch.openai ? { ...prev.openai, ...patch.openai } : prev.openai,
+        fal: patch.fal ? { ...prev.fal, ...patch.fal } : prev.fal,
+        customOpenAi: patch.customOpenAi
+          ? { ...prev.customOpenAi, ...patch.customOpenAi }
+          : prev.customOpenAi,
+        comfyui: patch.comfyui ? { ...prev.comfyui, ...patch.comfyui } : prev.comfyui,
+      }
+      const saved = saveLocalAiSettings(merged)
+      set({ aiSettings: saved })
+    },
+
+    clearAllAiKeys: () => {
+      const cleared = clearLocalAiKeys(get().aiSettings)
+      set({ aiSettings: cleared })
+    },
+
+    generateCutTakeWithAi: async (cutId, options) => {
+      const { doc, activeFormat, aiSettings, optimizeRasterAssets, lang } = get()
+      const provider = options?.provider ?? aiSettings.activeProvider
+      const request = buildGenerationRequestForCut(doc, cutId, {
+        formatId: activeFormat,
+        seed: options?.seed,
+        customPromptOverride: options?.customPromptOverride,
+      })
+      if (!request) return false
+
+      set({
+        aiGeneratingCutId: cutId,
+        aiGenerationStatus: t(lang, 'ai.statusGenerating'),
+      })
+
+      try {
+        const onProgress = (p: { message: string }) => {
+          set({ aiGenerationStatus: p.message })
+        }
+
+        const result =
+          provider === 'gemini_image'
+            ? await generateWithGeminiByok(request, aiSettings.gemini, { onProgress })
+            : provider === 'openai_image'
+              ? await generateWithOpenAiCompatibleByok(
+                  request,
+                  aiSettings.openai,
+                  'openai_image',
+                  { onProgress },
+                )
+              : provider === 'custom_openai'
+                ? await generateWithOpenAiCompatibleByok(
+                    request,
+                    aiSettings.customOpenAi,
+                    'custom_openai',
+                    { onProgress },
+                  )
+                : provider === 'fal_media'
+                  ? await generateWithFalByok(request, aiSettings.fal, { onProgress })
+                  : await generateCutViaComfyUI(doc, request, aiSettings.comfyui, { onProgress })
+
+        const handle = await assetStore.putBlob(result.blob, {
+          optimizeRaster: result.kind === 'image' ? optimizeRasterAssets : false,
+          label: result.label,
+          origin: 'ai_generated',
+        })
+        const assetWithProvenance: AufAsset = {
+          ...handle.asset,
+          provenance: result.provenance,
+        }
+
+        get().attachImage(cutId, assetWithProvenance.uri, {
+          kind: result.kind,
+          assetId: assetWithProvenance.id,
+          asset: assetWithProvenance,
+          source: result.source,
+          promptUsed: result.promptUsed,
+          negativeUsed: result.negativeUsed,
+          seed: result.seed,
+          adapterId: result.adapterId,
+          label: result.label,
+          provenance: result.provenance,
+        })
+        get().showToast(t(lang, 'ai.generatedToast', { label: result.label }))
+        return true
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : t(lang, 'ai.generateFailed')
+        get().showToast(msg, 'error')
+        return false
+      } finally {
+        set({ aiGeneratingCutId: null, aiGenerationStatus: null })
+      }
+    },
+
+    installCommunityPack: async (pack) => {
+      const packs = await communityHubStore.installPack(pack)
+      set({ installedCommunityPacks: packs })
+    },
+
+    uninstallCommunityPack: async (packId) => {
+      const packs = await communityHubStore.uninstallPack(packId)
+      set({ installedCommunityPacks: packs })
+    },
+
+    installCommunityPackFromUrl: async (url) => {
+      const { pack, packs } = await communityHubStore.installFromUrl(url)
+      set({ installedCommunityPacks: packs })
+      return pack
+    },
+
+    installCommunityPackFromJson: async (rawJson) => {
+      const { pack, packs } = await communityHubStore.installFromJson(rawJson)
+      set({ installedCommunityPacks: packs })
+      return pack
+    },
+
+    insertCommunityStampToCut: (cutId, stamp) => {
+      const { doc, activeFormat, sketchTool } = get()
+      const cut = doc.cuts.find((c) => c.id === cutId)
+      if (!cut) return
+      const effectiveRatio =
+        cut.direction.aspectRatio ?? getFormatMeta(activeFormat).targetAspectRatio
+      const viewBox =
+        cut.visuals.sketch?.viewBox || getDefaultSketchViewBox(effectiveRatio)
+      const addedStrokes = scaleStampStrokesToViewBox(
+        stamp.strokes,
+        stamp.viewBox,
+        viewBox,
+        sketchTool.color,
+      )
+      const nextSketch: CutSketch = {
+        viewBox,
+        strokes: [...(cut.visuals.sketch?.strokes ?? []), ...addedStrokes],
+      }
+      const next = opUpdateCutSketch(doc, cutId, nextSketch)
+      commitDoc(next)
+    },
+
+    loadCommunityTemplate: (template) => {
+      const nextDoc = instantiateCommunityTemplate(template)
+      get().replaceDocument(nextDoc)
+    },
+
+    setReviewPinsVisible: (visible) => set({ reviewPinsVisible: visible }),
+
+    setReviewPinMode: (active) =>
+      set((state) => ({
+        reviewPinMode: active,
+        ...(active ? { reviewPinsVisible: true, tool: 'select' as const } : { tool: state.tool }),
+      })),
+
+    setReviewerNickname: (name) => {
+      saveReviewerNickname(name)
+      set({ reviewerNickname: name })
+    },
+
+    setBoardPrivacyMode: (mode) => {
+      const next = opSetBoardPrivacyMode(get().doc, mode)
+      commitDoc(next)
+    },
+
+    addReviewComment: (cutId, x, y, text, author) => {
+      const resolvedAuthor =
+        author?.trim() ||
+        get().reviewerNickname.trim() ||
+        get().cloudConfig.session?.displayName ||
+        'Guest Reviewer'
+      const { doc: next, commentId } = opAddReviewComment(get().doc, {
+        cutId,
+        x,
+        y,
+        author: resolvedAuthor,
+        text,
+      })
+      if (commentId) {
+        commitDoc(next)
+      }
+      return commentId
+    },
+
+    replyReviewComment: (commentId, text, author) => {
+      const resolvedAuthor =
+        author?.trim() ||
+        get().reviewerNickname.trim() ||
+        get().cloudConfig.session?.displayName ||
+        'Guest Reviewer'
+      const next = opReplyReviewComment(get().doc, commentId, resolvedAuthor, text)
+      commitDoc(next)
+    },
+
+    toggleResolveReviewComment: (commentId) => {
+      const next = opToggleResolveReviewComment(get().doc, commentId)
+      commitDoc(next)
+    },
+
+    removeReviewComment: (commentId) => {
+      const next = opRemoveReviewComment(get().doc, commentId)
+      commitDoc(next)
+    },
+
+    refreshSnapshots: async (docId) => {
+      const id = docId ?? get().doc.id
+      const snapshots = await snapshotStore.listForDoc(id)
+      set({ snapshots })
+    },
+
+    createSnapshot: async (label, note) => {
+      const { doc, reviewerNickname, cloudConfig } = get()
+      const author =
+        reviewerNickname.trim() || cloudConfig.session?.displayName || undefined
+      const { snapshot, docSnapshots } = await snapshotStore.saveSnapshot(doc, label, {
+        note,
+        author,
+      })
+      set({ snapshots: docSnapshots })
+      return snapshot
+    },
+
+    restoreSnapshot: (snapshotId) => {
+      const snap = get().snapshots.find((s) => s.id === snapshotId)
+      if (!snap) return false
+      const restored: StoryboardDocument = {
+        ...(JSON.parse(JSON.stringify(snap.doc)) as StoryboardDocument),
+        updatedAt: Date.now(),
+      }
+      commitDoc(restored, {
+        activeFormat: inferFormatFromDoc(restored),
+        selectedCutId: restored.cuts[0]?.id ?? null,
+        canvasPositions: extractCanvasPositions(restored),
+      })
+      return true
+    },
+
+    deleteSnapshot: async (snapshotId) => {
+      const docSnapshots = await snapshotStore.deleteSnapshot(get().doc.id, snapshotId)
+      set({ snapshots: docSnapshots })
+    },
+
+    updateCloudConfig: (patch) => {
+      const next = saveCloudConfig({
+        ...get().cloudConfig,
+        ...patch,
+      })
+      defaultCloudSyncAdapter.setConfig(next)
+      set({ cloudConfig: next })
+    },
+
+    regenerateVaultKey: async () => {
+      const { keyBase64Url } = await generateE2eeKey()
+      const next = saveCloudConfig({
+        ...get().cloudConfig,
+        vaultKeyBase64Url: keyBase64Url,
+      })
+      defaultCloudSyncAdapter.setConfig(next)
+      set({ cloudConfig: next })
+      return keyBase64Url
+    },
+
+    signInCloud: async (provider, opts) => {
+      const session = await progressiveAuthAdapter.signIn(provider, opts)
+      const latestConfig = defaultCloudSyncAdapter.getConfig()
+      const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
+      set({
+        cloudConfig: { ...latestConfig, session },
+        cloudProjects,
+        cloudSyncStatus: 'synced',
+      })
+    },
+
+    signOutCloud: async () => {
+      await progressiveAuthAdapter.signOut()
+      set({
+        cloudConfig: defaultCloudSyncAdapter.getConfig(),
+        cloudSyncStatus: 'local',
+      })
+    },
+
+    refreshCloudProjects: async () => {
+      const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
+      const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+      set({ cloudProjects, pendingCloudOps: queue.length })
+    },
+
+    syncActiveBoardToCloud: async () => {
+      const { doc } = get()
+      let cfg = get().cloudConfig
+      if (!cfg.vaultKeyBase64Url) {
+        cfg = await ensureVaultKey(cfg)
+        defaultCloudSyncAdapter.setConfig(cfg)
+        set({ cloudConfig: cfg })
+      }
+      set({ cloudSyncStatus: 'syncing' })
+      try {
+        const res = await defaultCloudSyncAdapter.saveProject(doc)
+        const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        set({
+          cloudProjects: res.projects,
+          pendingCloudOps: queue.length,
+          cloudSyncStatus: 'synced',
+        })
+        return res.status === 'conflict_copied' ? 'conflict_copied' : 'saved'
+      } catch (err) {
+        const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        if (queue.length > 0) {
+          set({ pendingCloudOps: queue.length, cloudSyncStatus: 'offline_queued' })
+          return 'queued'
+        }
+        set({ cloudSyncStatus: 'error' })
+        get().showToast(
+          err instanceof Error ? err.message : t(get().lang, 'cloud.syncError'),
+          'error',
+        )
+        return 'error'
+      }
+    },
+
+    migrateLocalProjectsToCloud: async (projectIds) => {
+      set({ cloudSyncStatus: 'syncing' })
+      try {
+        const summary = await progressiveAuthAdapter.migrateLocalProjects(projectIds ?? [])
+        const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
+        set({ cloudProjects, cloudSyncStatus: 'synced' })
+        return summary
+      } catch (err) {
+        set({ cloudSyncStatus: 'error' })
+        throw err
+      }
+    },
+
+    flushCloudQueue: async () => {
+      const result = await defaultCloudSyncAdapter.flushOfflineQueue()
+      const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
+      set({
+        cloudProjects,
+        pendingCloudOps: result.remaining,
+        cloudSyncStatus: result.remaining > 0 ? 'offline_queued' : 'synced',
+      })
     },
   }
 })

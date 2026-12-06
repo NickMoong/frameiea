@@ -13,6 +13,7 @@ import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { CutVisualMedia } from '@/components/CutVisualMedia'
+import { ReviewPinsLayer } from '@/components/ReviewPinsLayer'
 import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -250,6 +251,8 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                   cutId={cut.id}
                   overlays={getVisibleOverlaysForFormat(cut, activeFormat)}
                 />
+
+                <ReviewPinsLayer cutId={cut.id} />
 
                 {/* SNS 1/N Slide Badge */}
                 {activeFormat === 'sns' && projected?.slideBadge && (

@@ -148,12 +148,44 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'flow-vendor': ['@xyflow/react'],
-          'dnd-vendor': ['@dnd-kit/core', '@dnd-kit/sortable', '@dnd-kit/utilities'],
-          'export-vendor': ['jszip', 'zod'],
-          'psd-vendor': ['ag-psd'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('/node_modules/')) {
+            if (
+              normalized.includes('/node_modules/react/') ||
+              normalized.includes('/node_modules/react-dom/') ||
+              normalized.includes('/node_modules/scheduler/')
+            ) {
+              return 'react-vendor'
+            }
+            if (normalized.includes('/node_modules/@xyflow/') || normalized.includes('/node_modules/d3-')) {
+              return 'flow-vendor'
+            }
+            if (normalized.includes('/node_modules/@dnd-kit/')) {
+              return 'dnd-vendor'
+            }
+            if (normalized.includes('/node_modules/ag-psd/')) {
+              return 'psd-vendor'
+            }
+            if (normalized.includes('/node_modules/jszip/') || normalized.includes('/node_modules/zod/')) {
+              return 'export-vendor'
+            }
+            if (
+              normalized.includes('/node_modules/lucide-react/') ||
+              normalized.includes('/node_modules/zustand/') ||
+              normalized.includes('/node_modules/perfect-freehand/') ||
+              normalized.includes('/node_modules/idb-keyval/')
+            ) {
+              return 'ui-vendor'
+            }
+          }
+          if (normalized.includes('/src/i18n/locales/')) {
+            return 'i18n-locales'
+          }
+          if (normalized.includes('/src/core/adapters/')) {
+            return 'pro-adapters'
+          }
+          return undefined
         },
       },
     },

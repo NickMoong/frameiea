@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   PointerSensor,
@@ -17,6 +17,7 @@ import {
   GripVertical,
   ImagePlus,
   Maximize2,
+  MoreHorizontal,
   PlusSquare,
   Scissors,
   SlidersHorizontal,
@@ -40,6 +41,7 @@ import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { CutVisualMedia } from '@/components/CutVisualMedia'
+import { ReviewPinsLayer } from '@/components/ReviewPinsLayer'
 import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { CutSketch, StoryboardAct, StoryboardCut } from '@/types/storyboard'
@@ -97,6 +99,32 @@ function SortableCutCard({
     showToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
+  const [editingDuration, setEditingDuration] = useState(false)
+  const [durationDraft, setDurationDraft] = useState('')
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setMenuOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [menuOpen])
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: cut.id,
@@ -105,7 +133,7 @@ function SortableCutCard({
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    zIndex: isDragging ? 20 : undefined,
+    zIndex: isDragging || menuOpen ? 30 : undefined,
   }
 
   const visual = getActiveCutVisual(cut)
@@ -156,13 +184,22 @@ function SortableCutCard({
     }
   }
 
+  const commitDurationEdit = () => {
+    const parsed = Number.parseFloat(durationDraft)
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.max(0.3, Math.min(30, parsed))
+      updateDirection(cut.id, { durationMs: Math.round(clamped * 1000) })
+    }
+    setEditingDuration(false)
+  }
+
   return (
     <div
       ref={setNodeRef}
       data-cut-id={cut.id}
       style={style}
       onClick={() => selectCut(cut.id)}
-      className={`group flex flex-col overflow-hidden rounded-2xl border bg-white transition dark:bg-zinc-900 ${
+      className={`group relative flex flex-col rounded-2xl border bg-white transition dark:bg-zinc-900 ${
         isDragging ? 'opacity-80 shadow-2xl' : ''
       } ${
         isSelected
@@ -171,7 +208,7 @@ function SortableCutCard({
       }`}
     >
       {/* Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-t-2xl border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
         <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-zinc-500">
           <button
             type="button"
@@ -224,23 +261,49 @@ function SortableCutCard({
             <option value="ECU">ECU</option>
           </select>
 
-          <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-            {(effectiveDurationMs / 1000).toFixed(1)}s
-          </span>
-
-          <div className="flex items-center gap-0.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
+          {editingDuration ? (
+            <input
+              type="number"
+              min={0.3}
+              max={30}
+              step={0.5}
+              autoFocus
+              aria-label={t('inspector.durationSec')}
+              value={durationDraft}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => setDurationDraft(e.target.value)}
+              onBlur={commitDurationEdit}
+              onKeyDown={(e) => {
+                e.stopPropagation()
+                if (e.key === 'Enter') {
+                  commitDurationEdit()
+                } else if (e.key === 'Escape') {
+                  setEditingDuration(false)
+                }
+              }}
+              className="w-14 rounded border border-indigo-500 bg-white px-1 py-0.5 font-mono text-[10px] text-zinc-900 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
+            />
+          ) : (
             <button
               type="button"
+              data-testid="cut-duration-btn"
+              title={t('board.editDuration')}
               onClick={(e) => {
                 e.stopPropagation()
-                selectCut(cut.id)
-                setInspectorOpen(true)
+                setDurationDraft((effectiveDurationMs / 1000).toFixed(1))
+                setEditingDuration(true)
               }}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              title={t('board.details')}
+              className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-600 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {(effectiveDurationMs / 1000).toFixed(1)}s
             </button>
+          )}
+
+          <div
+            className={`flex items-center gap-0.5 transition ${
+              menuOpen ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
+            }`}
+          >
             <button
               type="button"
               onClick={(e) => {
@@ -253,54 +316,108 @@ function SortableCutCard({
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                splitCut(cut.id)
-                showToast(t('inspector.splitDone'))
-              }}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              title={t('board.splitBeat')}
-            >
-              <Scissors className="h-3.5 w-3.5" />
-            </button>
-            {!isLast && (
+
+            <div ref={menuRef} className="relative">
               <button
                 type="button"
+                data-testid="cut-card-more-btn"
+                aria-label={t('board.moreActions')}
+                aria-expanded={menuOpen}
+                title={t('board.moreActions')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  mergeWithNextCut(cut.id)
-                  showToast(t('inspector.mergeDone'))
+                  setMenuOpen((v) => !v)
                 }}
                 className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-                title={t('board.mergeNext')}
               >
-                <GitMerge className="h-3.5 w-3.5" />
+                <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                duplicateCut(cut.id)
-              }}
-              className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-              title={t('board.duplicateCut')}
-            >
-              <CopyPlus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                removeCut(cut.id)
-              }}
-              className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
-              title={t('board.deleteCut')}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-full z-40 mt-1 w-44 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title={t('board.details')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMenuOpen(false)
+                      selectCut(cut.id)
+                      setInspectorOpen(true)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>{t('board.details')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title={t('board.splitBeat')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMenuOpen(false)
+                      splitCut(cut.id)
+                      showToast(t('inspector.splitDone'))
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  >
+                    <Scissors className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>{t('board.splitBeat')}</span>
+                  </button>
+                  {!isLast && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      title={t('board.mergeNext')}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setMenuOpen(false)
+                        mergeWithNextCut(cut.id)
+                        showToast(t('inspector.mergeDone'))
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                    >
+                      <GitMerge className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>{t('board.mergeNext')}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title={t('board.duplicateCut')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMenuOpen(false)
+                      duplicateCut(cut.id)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  >
+                    <CopyPlus className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>{t('board.duplicateCut')}</span>
+                  </button>
+                  <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    title={t('board.deleteCut')}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setMenuOpen(false)
+                      removeCut(cut.id)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{t('board.deleteCut')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -381,6 +498,8 @@ function SortableCutCard({
               {projected.slideBadge}
             </span>
           )}
+
+          <ReviewPinsLayer cutId={cut.id} />
         </div>
 
         {/* Frame Floating Actions */}
@@ -419,13 +538,13 @@ function SortableCutCard({
       </div>
 
       {/* Inline Story Fields */}
-      <div className="flex flex-1 flex-col gap-1.5 p-2.5">
+      <div className="flex flex-1 flex-col gap-1.5 rounded-b-2xl p-2.5">
         <textarea
           value={cut.narrative.action}
           onChange={(e) => updateNarrative(cut.id, { action: e.target.value })}
           placeholder={t('board.actionPlaceholder')}
-          rows={2}
-          className="w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs transition hover:border-zinc-200 focus:border-indigo-500 focus:bg-zinc-50/50 focus:outline-none dark:hover:border-zinc-800 dark:focus:bg-zinc-950/50"
+          rows={3}
+          className="w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs leading-[1.45] transition hover:border-zinc-200 focus:border-indigo-500 focus:bg-zinc-50/50 focus:outline-none dark:hover:border-zinc-800 dark:focus:bg-zinc-950/50"
         />
         <input
           value={cut.narrative.dialogue}

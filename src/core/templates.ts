@@ -55,6 +55,13 @@ export interface StarterTemplateMeta {
   descriptionKo: string
 }
 
+export interface LocalizedStarterDisplay {
+  title: string
+  shortTitle: string
+  badge: string
+  description: string
+}
+
 export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
   {
     id: 'webtoon-ep1',
@@ -69,14 +76,14 @@ export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
   {
     id: 'youtube-ad',
     format: 'film',
-    title: '16:9 Sci-Fi AI Film — Dawn Signal (Veo 3.1 / Kling 3.0 / Sora)',
-    titleKo: '16:9 AI 단편 영화 — 새벽 신호 (Veo 3.1 · Kling 3.0 · Sora)',
+    title: '16:9 AI Short Film — Dawn Signal (4 Cuts)',
+    titleKo: '16:9 AI 단편 영화 — 새벽 신호 (4컷)',
     badge: '16:9 · AI Film',
-    badgeKo: '16:9 · AI 영상',
+    badgeKo: '16:9 · AI 영화',
     description:
-      'Consistent Style Bible, character anchors, and 4 widescreen keyframes ready for Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5 & Sora.',
+      'Consistent Style Bible, character anchors, and 4 widescreen beats ready for animatic pacing checks and multi-engine AI video takes.',
     descriptionKo:
-      'Style Bible·캐릭터 앵커·시네마틱 4컷 키프레임으로 Veo 3.1·Kling 3.0·Seedance 2.5·Hailuo·Runway Gen-4.5·Sora 프롬프트 즉시 출력.',
+      'Style Bible·캐릭터 앵커·와이드 4컷 구성으로 애니매틱 리듬 검증과 멀티 엔진 AI 영상 테이크 제작을 바로 시작합니다.',
   },
   {
     id: 'ai-shorts',
@@ -91,7 +98,7 @@ export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
   {
     id: 'sns-carousel',
     format: 'sns',
-    title: '5-Slide Instagram / LinkedIn Carousel',
+    title: '5-Slide Story Carousel',
     titleKo: '5장 인스타·링크드인 카드뉴스',
     badge: '1:1 · SNS',
     badgeKo: '1:1 · 카드',
@@ -99,6 +106,144 @@ export const STARTER_TEMPLATES: StarterTemplateMeta[] = [
     descriptionKo: '표지 훅 + 핵심 인사이트 3장 + 마무리 CTA 구성의 정사각형 카드뉴스.',
   },
 ]
+
+const STARTER_LOCALIZED: Record<StarterTemplateId, Record<Lang, LocalizedStarterDisplay>> = {
+  'webtoon-ep1': {
+    en: {
+      title: 'Webtoon Ep.1 — Rainy Alley Conti (6 Cuts)',
+      shortTitle: 'Webtoon Ep.1 Conti',
+      badge: '3:4 · Webtoon',
+      description: '6 rough conti beats with bubbles, narration, SFX, and seam-safe gutters.',
+    },
+    ko: {
+      title: '웹툰 1화 — 빗속 골목 콘티 (6컷)',
+      shortTitle: '웹툰 1화 콘티',
+      badge: '3:4 · 웹툰',
+      description: '말풍선·나레이션·효과음·컷 잘림 방지 여백까지 구성된 6컷 오프닝 콘티.',
+    },
+    ja: {
+      title: 'Webtoon 第1話 — 雨の路地裏ネーム (6カット)',
+      shortTitle: 'Webtoon 第1話ネーム',
+      badge: '3:4 · ネーム',
+      description: '吹き出し・ナレーション・効果音・分割ライン対策まで揃った6カット構成。',
+    },
+    zh: {
+      title: '条漫第1话 — 雨夜霓虹小巷分镜 (6格)',
+      shortTitle: '条漫第1话分镜',
+      badge: '3:4 · 条漫',
+      description: '包含对白气泡、旁白、音效与防裁切间距的 6 格开篇分镜。',
+    },
+    es: {
+      title: 'Webtoon Ep.1 — Callejón bajo la lluvia (6 viñetas)',
+      shortTitle: 'Webtoon Ep.1',
+      badge: '3:4 · Webtoon',
+      description: '6 viñetas de borrador con globos, narración, efectos y márgenes seguros.',
+    },
+  },
+  'youtube-ad': {
+    en: {
+      title: '16:9 AI Short Film — Dawn Signal (4 Cuts)',
+      shortTitle: '16:9 AI Short Film',
+      badge: '16:9 · AI Film',
+      description: 'Style Bible, character anchors, and 4 widescreen beats built for $0 animatic pacing before rendering.',
+    },
+    ko: {
+      title: '16:9 AI 단편 영화 — 새벽 신호 (4컷)',
+      shortTitle: '16:9 AI 단편 영화',
+      badge: '16:9 · AI 영화',
+      description: 'Style Bible·캐릭터 앵커·와이드 4컷으로 렌더링 전 0원 애니매틱 리듬을 바로 검증합니다.',
+    },
+    ja: {
+      title: '16:9 AI短編映画 — 夜明けの信号 (4カット)',
+      shortTitle: '16:9 AI短編映画',
+      badge: '16:9 · AI映画',
+      description: 'スタイル指針とキャラクター設定を備えた4カットで、生成前に0円アニマティック検証。',
+    },
+    zh: {
+      title: '16:9 AI 短片 — 黎明信号 (4镜)',
+      shortTitle: '16:9 AI 短片',
+      badge: '16:9 · AI 短片',
+      description: '内置视觉风格圣经与角色锚点，生成视频前先零成本验证动态分镜节奏。',
+    },
+    es: {
+      title: 'Corto IA 16:9 — Señal del Alba (4 planos)',
+      shortTitle: 'Corto IA 16:9',
+      badge: '16:9 · Cine IA',
+      description: 'Biblia visual, anclas de personaje y 4 planos panorámicos listos para animática a $0.',
+    },
+  },
+  'ai-shorts': {
+    en: {
+      title: '9:16 Shorts 3s Hook — Morning Espresso',
+      shortTitle: '9:16 Shorts 3s Hook',
+      badge: '9:16 · Shorts',
+      description: '2.2s opening hook, HUD safe-zone guide, reference frames, and SRT subtitles.',
+    },
+    ko: {
+      title: '9:16 쇼츠 3초 훅 — 아이스 라떼 브이로그',
+      shortTitle: '9:16 쇼츠 3초 훅',
+      badge: '9:16 · 쇼츠',
+      description: '2.2초 오프닝 훅, 모바일 HUD 안전영역, 레퍼런스 스틸과 SRT 자막 구성.',
+    },
+    ja: {
+      title: '9:16 ショート3秒フック — モーニングコーヒー',
+      shortTitle: '9:16 ショート3秒フック',
+      badge: '9:16 · ショート',
+      description: '2.2秒の冒頭フック、UI安全領域ガイド、SRT字幕付きの縦型テンプレート。',
+    },
+    zh: {
+      title: '9:16 短视频3秒钩子 — 晨间拿铁',
+      shortTitle: '9:16 短视频3秒钩子',
+      badge: '9:16 · 短视频',
+      description: '2.2秒黄金开场、手机按钮安全区与 SRT 字幕模板。',
+    },
+    es: {
+      title: 'Shorts 9:16 Gancho 3s — Café de mañana',
+      shortTitle: 'Shorts 9:16 Gancho 3s',
+      badge: '9:16 · Shorts',
+      description: 'Gancho inicial de 2.2s, zonas seguras móviles y subtítulos SRT.',
+    },
+  },
+  'sns-carousel': {
+    en: {
+      title: '5-Slide Story Carousel',
+      shortTitle: '5-Slide Carousel',
+      badge: '1:1 · SNS',
+      description: 'Hook cover, 3 crisp insights, and closing CTA slide optimized for square feeds.',
+    },
+    ko: {
+      title: '5장 인스타·링크드인 카드뉴스',
+      shortTitle: '5장 카드뉴스',
+      badge: '1:1 · 카드',
+      description: '표지 훅 + 핵심 인사이트 3장 + 마무리 CTA 구성의 정사각형 카드뉴스.',
+    },
+    ja: {
+      title: '5枚SNSカルーセル構成',
+      shortTitle: '5枚SNSスライド',
+      badge: '1:1 · SNS',
+      description: '表紙フック＋要点3枚＋締めのCTAで整理された正方形スライド構成。',
+    },
+    zh: {
+      title: '5页图文轮播卡片',
+      shortTitle: '5页图文卡片',
+      badge: '1:1 · 图文',
+      description: '封面钩子 + 3页核心观点 + 结尾行动号召的方形图文结构。',
+    },
+    es: {
+      title: 'Carrusel narrativo de 5 diapositivas',
+      shortTitle: 'Carrusel 5 slides',
+      badge: '1:1 · SNS',
+      description: 'Portada gancho, 3 ideas clave y cierre listo para redes cuadradas.',
+    },
+  },
+}
+
+export function getStarterTemplateDisplay(
+  tpl: StarterTemplateMeta,
+  lang: Lang,
+): LocalizedStarterDisplay {
+  return STARTER_LOCALIZED[tpl.id]?.[lang] ?? STARTER_LOCALIZED[tpl.id].en
+}
 
 export function isStarterTemplateId(value: string | null | undefined): value is StarterTemplateId {
   return STARTER_TEMPLATES.some((tpl) => tpl.id === value)

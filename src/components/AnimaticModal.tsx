@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertTriangle,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Film,
   Mic,
+  Minus,
   Music,
   Pause,
   Play,
+  Plus,
   Repeat,
   Trash2,
   Video,
@@ -21,9 +25,11 @@ import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import {
   aspectRatioHeightFactor,
+  computeAnimaticRhythmSummary,
   formatTimecode,
   getAspectRatioClass,
   getVisibleOverlaysForFormat,
+  nudgeCutDurationMs,
   projectStoryForFormat,
 } from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
@@ -56,6 +62,8 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     activeFormat,
     selectedCutId,
     setActiveCandidate,
+    updateDirection,
+    setCutFormatOverride,
     attachAudioFile,
     removeAudioClip,
     toggleAudioTrackMute,
@@ -77,10 +85,45 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   )
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null)
   const cutAudioRef = useRef<HTMLAudioElement | null>(null)
+  const wasOpenRef = useRef(false)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
 
   const projection = useMemo(
     () => projectStoryForFormat(doc, activeFormat),
     [activeFormat, doc],
+  )
+  const rhythmSummary = useMemo(
+    () => computeAnimaticRhythmSummary(projection),
+    [projection],
+  )
+
+  const handleNudgeCurrentCutDuration = useCallback(
+    (deltaMs: number) => {
+      const targetCut = doc.cuts[index]
+      const targetView = projection.cuts[index]
+      if (!targetCut) return
+      const currentMs =
+        targetView?.effectiveDurationMs ??
+        targetCut.direction.durationMs ??
+        projection.meta.defaultDurationMs
+      const nextMs = nudgeCutDurationMs(currentMs, deltaMs)
+      if (nextMs === currentMs) return
+      if (targetCut.formatOverrides?.[activeFormat]?.durationMs !== undefined) {
+        setCutFormatOverride(targetCut.id, activeFormat, { durationMs: nextMs })
+      } else {
+        updateDirection(targetCut.id, { durationMs: nextMs })
+      }
+    },
+    [
+      activeFormat,
+      doc.cuts,
+      index,
+      projection.cuts,
+      projection.meta.defaultDurationMs,
+      setCutFormatOverride,
+      updateDirection,
+    ],
   )
 
   const bgmTrack = useMemo(
@@ -103,10 +146,12 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   const cutAudioUrl = useAssetUrl(cutAudioInfo?.clip.uri)
 
   useEffect(() => {
-    if (!open) return
-    const startIdx = doc.cuts.findIndex((c) => c.id === selectedCutId)
-    setIndex(startIdx >= 0 ? startIdx : 0)
-    setPlaying(true)
+    if (open && !wasOpenRef.current) {
+      const startIdx = doc.cuts.findIndex((c) => c.id === selectedCutId)
+      setIndex(startIdx >= 0 ? startIdx : 0)
+      setPlaying(true)
+    }
+    wasOpenRef.current = open
   }, [doc.cuts, open, selectedCutId])
 
   useEffect(() => {
@@ -140,7 +185,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
         e.preventDefault()
         e.stopPropagation()
         e.stopImmediatePropagation()
-        onClose()
+        onCloseRef.current()
       } else if (e.code === 'Space') {
         e.preventDefault()
         setPlaying((p) => !p)
@@ -150,11 +195,17 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         setIndex((i) => (i - 1 >= 0 ? i - 1 : loop ? Math.max(0, doc.cuts.length - 1) : 0))
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault()
+        handleNudgeCurrentCutDuration(-500)
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault()
+        handleNudgeCurrentCutDuration(500)
       }
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [doc.cuts.length, loop, onClose, open])
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [doc.cuts.length, handleNudgeCurrentCutDuration, loop, open])
 
   // Synchronize Web Speech TTS guide voice with active cut playback
   useEffect(() => {
@@ -307,6 +358,41 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               })}
             </span>
           )}
+          {rhythmSummary.cutCount > 0 && (
+            <span
+              data-testid="animatic-rhythm-coach"
+              className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium md:inline-flex ${
+                rhythmSummary.hookStatus === 'warn' || !rhythmSummary.healthy
+                  ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                  : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-200'
+              }`}
+            >
+              {rhythmSummary.hookStatus === 'warn' || !rhythmSummary.healthy ? (
+                <AlertTriangle className="h-3 w-3 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
+              )}
+              {rhythmSummary.hookStatus !== 'none' ? (
+                <span>
+                  {rhythmSummary.hookStatus === 'ok'
+                    ? t('animatic.hookOk', { sec: (rhythmSummary.openingHookMs / 1000).toFixed(1) })
+                    : t('animatic.hookWarn', { sec: (rhythmSummary.openingHookMs / 1000).toFixed(1) })}
+                </span>
+              ) : (
+                <span>
+                  {rhythmSummary.healthy
+                    ? t('animatic.rhythmHealthy')
+                    : t('animatic.rhythmWarnings', { count: rhythmSummary.warningCount })}
+                </span>
+              )}
+              <span className="opacity-60">·</span>
+              <span>
+                {t('animatic.rhythmAvg', {
+                  sec: (rhythmSummary.averageCutDurationMs / 1000).toFixed(1),
+                })}
+              </span>
+            </span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {canRecordVideo && doc.cuts.length > 0 && (
@@ -339,12 +425,12 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
       {/* Stage */}
       <div className="flex flex-1 flex-col items-center justify-center overflow-hidden p-3 sm:p-6">
         {cut ? (
-          <div className="flex h-full w-full max-w-3xl flex-col items-center justify-center gap-3 sm:gap-4">
-            <div className="flex h-[44vh] w-full items-center justify-center sm:h-[52vh]">
+          <div className="flex h-full w-full max-w-5xl flex-col items-center justify-center gap-3 sm:gap-4">
+            <div className="flex h-[48vh] w-full items-center justify-center sm:h-[58vh]">
               <div
                 className={`relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl ${getAspectRatioClass(
                   effectiveRatio,
-                )} ${isPortrait ? 'h-full max-w-full' : 'max-h-full w-full max-w-xl'}`}
+                )} ${isPortrait ? 'h-full max-w-full' : 'max-h-full w-full max-w-3xl'}`}
               >
                 {visual?.url ? (
                   <CutVisualMedia
@@ -451,7 +537,34 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 <span>{cut.direction.shotSize || 'MS'}</span>
                 {cut.direction.cameraAngle && <span>· {cut.direction.cameraAngle}</span>}
                 {cut.direction.cameraMove && <span>· {cut.direction.cameraMove}</span>}
-                <span>· {(effectiveDurationMs / 1000).toFixed(1)}s</span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700/80 bg-zinc-950/80 px-1.5 py-0.5">
+                  <button
+                    type="button"
+                    data-testid="animatic-duration-minus"
+                    onClick={() => handleNudgeCurrentCutDuration(-500)}
+                    title={t('animatic.shorterCut')}
+                    aria-label={t('animatic.shorterCut')}
+                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </button>
+                  <span
+                    data-testid="animatic-cut-duration"
+                    className="min-w-[2.4rem] font-mono text-[11px] font-semibold text-indigo-300"
+                  >
+                    {(effectiveDurationMs / 1000).toFixed(1)}s
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="animatic-duration-plus"
+                    onClick={() => handleNudgeCurrentCutDuration(500)}
+                    title={t('animatic.longerCut')}
+                    aria-label={t('animatic.longerCut')}
+                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </button>
+                </span>
                 {projectedCut && (
                   <span className="font-mono text-zinc-500">
                     ({formatTimecode(projectedCut.timecodeStartMs)})

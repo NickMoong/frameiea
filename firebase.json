@@ -83,6 +83,10 @@
       {
         "source": "/studio/**",
         "destination": "/index.html"
+      },
+      {
+        "source": "/s/**",
+        "destination": "/index.html"
       }
     ]
   }

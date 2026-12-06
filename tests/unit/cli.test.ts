@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import JSZip from 'jszip'
 import { afterAll, describe, expect, it } from 'vitest'
 import { runAufCli } from '../../cli/auf-cli'
 import { createEmptyCut, createEmptyStoryboard, serializeStoryboardDocument } from '@/core/auf'
@@ -175,5 +176,70 @@ describe('`auf` Middleware CLI (cli/auf-cli.ts)', () => {
     const csvConformed = JSON.parse(await fs.readFile(csvConformedOut, 'utf-8'))
     expect(csvConformed.cuts[0].narrative.dialogue).toBe('Localized Korean Line')
     expect(csvConformed.cuts[0].direction.durationMs).toBe(3800)
+  })
+
+  it('auto-hydrates local workspace assets/ when converting board.auf.json to aufz, capcutzip, and divina', async () => {
+    const dir = await makeTempDir()
+    const assetsDir = path.join(dir, 'assets')
+    await fs.mkdir(assetsDir, { recursive: true })
+    const fakeJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46])
+    await fs.writeFile(path.join(assetsDir, 'sample_frame.jpg'), fakeJpg)
+
+    const doc = createEmptyStoryboard('ws_proj', {
+      title: 'Workspace Asset Hydration Demo',
+      preset: 'webtoon',
+      fps: 24,
+      defaultAspectRatio: 'webtoon',
+      activeFormat: 'webtoon',
+    })
+    doc.cuts = [
+      createEmptyCut(0, {
+        id: 'cut_ws_1',
+        direction: { shotSize: 'EWS', durationMs: 2500 },
+        narrative: { act: 'intro', action: 'Rainy overpass.', dialogue: 'Open?' },
+        visuals: {
+          candidates: [
+            {
+              id: 'vis_ws_1',
+              kind: 'image',
+              url: 'auf-asset://assets/sample_frame.jpg',
+              source: 'upload',
+              createdAt: 1000,
+            },
+          ],
+          activeCandidateId: 'vis_ws_1',
+          overlays: [],
+        },
+      }),
+    ]
+
+    const boardPath = path.join(dir, 'board.auf.json')
+    await fs.writeFile(boardPath, serializeStoryboardDocument(doc, { pretty: true }), 'utf-8')
+
+    // 1. aufz bundles the hydrated JPEG into assets/
+    const aufzOut = path.join(dir, 'out.aufz')
+    const aufzIo = makeIo()
+    expect(await runAufCli(['convert', boardPath, '--to', 'aufz', '-o', aufzOut], aufzIo.io)).toBe(0)
+    const aufzZip = await JSZip.loadAsync(await fs.readFile(aufzOut))
+    expect(Object.keys(aufzZip.files).some((k) => k.startsWith('assets/') && k.endsWith('.jpg'))).toBe(true)
+
+    // 2. capcutzip bundles Resources/local/CUT_001.jpg matching draft_content.json
+    const capcutOut = path.join(dir, 'out_capcut.zip')
+    const capcutIo = makeIo()
+    expect(await runAufCli(['convert', boardPath, '--to', 'capcutzip', '-o', capcutOut], capcutIo.io)).toBe(0)
+    const capcutZip = await JSZip.loadAsync(await fs.readFile(capcutOut))
+    expect(capcutZip.file('Resources/local/CUT_001.jpg')).not.toBeNull()
+    const capcutDraft = JSON.parse(await capcutZip.file('draft_content.json')!.async('string'))
+    expect(capcutDraft.materials.videos[0].path).toBe('Resources/local/CUT_001.jpg')
+
+    // 3. divina bundles images/CUT_001.jpg matching manifest.json
+    const divinaOut = path.join(dir, 'out.divina')
+    const divinaIo = makeIo()
+    expect(await runAufCli(['convert', boardPath, '--to', 'divina', '-o', divinaOut], divinaIo.io)).toBe(0)
+    const divinaZip = await JSZip.loadAsync(await fs.readFile(divinaOut))
+    expect(divinaZip.file('images/CUT_001.jpg')).not.toBeNull()
+    const divinaManifest = JSON.parse(await divinaZip.file('manifest.json')!.async('string'))
+    expect(divinaManifest.readingOrder[0].href).toBe('images/CUT_001.jpg')
+    expect(divinaManifest.readingOrder[0].type).toBe('image/jpeg')
   })
 })

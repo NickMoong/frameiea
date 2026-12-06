@@ -10,6 +10,7 @@ import {
   Maximize2,
   MessageSquare,
   MousePointer2,
+  PackagePlus,
   PenTool,
   Shield,
   Square,
@@ -26,6 +27,7 @@ import {
   SketchNibIcon,
   SpeechBubbleIcon,
 } from '@/components/icons/StudioIcons'
+import { collectInstalledStamps } from '@/adapters/communityHubStore'
 import { getFormatMeta } from '@/core/formats'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import type { StoryStampId } from '@/core/stamps'
@@ -100,7 +102,11 @@ const GUIDE_KEYS: Record<GuideMode, MessageKey> = {
   center_cross: 'guide.center_cross',
 }
 
-export function FloatingToolbar() {
+interface FloatingToolbarProps {
+  onOpenCommunityHub?: (tab?: 'stamps' | 'templates' | 'import') => void
+}
+
+export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {}) {
   const {
     doc,
     activeFormat,
@@ -112,6 +118,7 @@ export function FloatingToolbar() {
     guideMode,
     onionSkin,
     sketchTool,
+    installedCommunityPacks,
     setTool,
     setOverlayToolType,
     setToolLock,
@@ -120,11 +127,13 @@ export function FloatingToolbar() {
     setSketchTool,
     addCut,
     insertStampToCut,
+    insertCommunityStampToCut,
     updateDirection,
     updateSketch,
     showToast,
   } = useFrameieaStore()
-  const { t } = useT()
+  const { t, lang } = useT()
+  const communityStamps = collectInstalledStamps(installedCommunityPacks)
 
   const toolHint =
     tool === 'stamp'
@@ -210,6 +219,41 @@ export function FloatingToolbar() {
                 </button>
               )
             })}
+            {communityStamps.map((cs) => {
+              const label = lang === 'ko' && cs.nameKo ? cs.nameKo : cs.name
+              return (
+                <button
+                  key={`${cs.packId}:${cs.id}`}
+                  type="button"
+                  data-community-stamp-id={cs.id}
+                  onClick={() => {
+                    if (!targetCut) {
+                      showToast(t('toolbar.needCutFirst'), 'error')
+                      return
+                    }
+                    insertCommunityStampToCut(targetCut.id, cs)
+                    showToast(t('toolbar.stampAdded', { label }))
+                  }}
+                  title={`${label} (${cs.packTitle})`}
+                  aria-label={label}
+                  className="flex items-center gap-1 rounded-lg border border-indigo-200/80 bg-indigo-50/60 px-2 py-1 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                >
+                  <span className="max-w-[7rem] truncate">{label}</span>
+                </button>
+              )
+            })}
+            {onOpenCommunityHub && (
+              <button
+                type="button"
+                data-testid="toolbar-open-hub-btn"
+                onClick={() => onOpenCommunityHub('stamps')}
+                title={t('hub.title')}
+                className="flex items-center gap-1 rounded-lg border border-dashed border-zinc-300 px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300"
+              >
+                <PackagePlus className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">{t('hub.packsShort')}</span>
+              </button>
+            )}
           </div>
 
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />

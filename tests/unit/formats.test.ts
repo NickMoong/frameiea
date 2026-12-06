@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  computeAnimaticRhythmSummary,
   FRAMEIEA_FORMATS,
   generateSnsCarouselCopy,
   generateSrtFromDoc,
+  getRecommendedExportIds,
   inferFormatFromDoc,
+  nudgeCutDurationMs,
   projectStoryForFormat,
 } from '@/core/formats'
+import { getStarterTemplateDisplay, STARTER_TEMPLATES } from '@/core/templates'
+import { SUPPORTED_LANGS } from '@/i18n'
 import { createPresetDocument } from '@/core/presets'
 import { createEmptyCut, createEmptyStoryboard } from '@/core/schema'
 import { parseScriptToCuts } from '@/core/scriptImport'
@@ -148,5 +153,70 @@ describe('Multi-format engine & projection SSOT', () => {
     const srt = generateSrtFromDoc(doc, 'shorts')
     expect(srt).toContain('1\n00:00:00,000 --> 00:00:01,500\nWait right there!')
     expect(srt).toContain('2\n00:00:01,500 --> 00:00:04,000\nEverything changed.')
+  })
+
+  it('returns niche-aligned recommended exports for every supported format', () => {
+    for (const fmt of FRAMEIEA_FORMATS) {
+      const ids = getRecommendedExportIds(fmt.id)
+      expect(ids.length).toBeGreaterThanOrEqual(4)
+    }
+    expect(getRecommendedExportIds('webtoon')).toContain('webtoon_800')
+    expect(getRecommendedExportIds('webtoon')).toContain('remix_sheet')
+    expect(getRecommendedExportIds('film')).toEqual([
+      'animatic_video',
+      'otio',
+      'ai_tab_shortcut',
+      'remix_sheet',
+    ])
+    expect(getRecommendedExportIds('shorts')).toEqual([
+      'animatic_video',
+      'srt',
+      'capcut',
+      'ai_tab_shortcut',
+    ])
+  })
+
+  it('nudges cut durations cleanly within safe bounds and computes live animatic rhythm telemetry', () => {
+    expect(nudgeCutDurationMs(2500, 500)).toBe(3000)
+    expect(nudgeCutDurationMs(2500, -500)).toBe(2000)
+    expect(nudgeCutDurationMs(400, -500)).toBe(300)
+    expect(nudgeCutDurationMs(29800, 500)).toBe(30000)
+    expect(nudgeCutDurationMs(Number.NaN, 500)).toBe(3000)
+
+    const shortsDoc = createEmptyStoryboard('p_shorts', { preset: 'shorts' })
+    shortsDoc.cuts = [
+      createEmptyCut(0, { direction: { durationMs: 2000 }, narrative: { action: 'Hook' } }),
+      createEmptyCut(1, { direction: { durationMs: 3000 }, narrative: { action: 'Body' } }),
+    ]
+    const healthySummary = computeAnimaticRhythmSummary(projectStoryForFormat(shortsDoc, 'shorts'))
+    expect(healthySummary.hookStatus).toBe('ok')
+    expect(healthySummary.runtimeCapStatus).toBe('ok')
+    expect(healthySummary.averageCutDurationMs).toBe(2500)
+    expect(healthySummary.healthy).toBe(true)
+
+    shortsDoc.cuts[0].direction.durationMs = 4500
+    const warnSummary = computeAnimaticRhythmSummary(projectStoryForFormat(shortsDoc, 'shorts'))
+    expect(warnSummary.hookStatus).toBe('warn')
+    expect(warnSummary.healthy).toBe(false)
+    expect(warnSummary.warningCount).toBeGreaterThanOrEqual(1)
+
+    const emptySummary = computeAnimaticRhythmSummary(
+      projectStoryForFormat(createEmptyStoryboard('p_empty'), 'film'),
+    )
+    expect(emptySummary.cutCount).toBe(0)
+    expect(emptySummary.hookStatus).toBe('none')
+    expect(emptySummary.healthy).toBe(false)
+  })
+
+  it('localizes all 1-click starter template displays across all 5 languages', () => {
+    for (const tpl of STARTER_TEMPLATES) {
+      for (const lang of SUPPORTED_LANGS) {
+        const display = getStarterTemplateDisplay(tpl, lang.code)
+        expect(display.title.trim().length).toBeGreaterThan(0)
+        expect(display.shortTitle.trim().length).toBeGreaterThan(0)
+        expect(display.badge.trim().length).toBeGreaterThan(0)
+        expect(display.description.trim().length).toBeGreaterThan(0)
+      }
+    }
   })
 })

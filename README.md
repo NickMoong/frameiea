@@ -4,8 +4,8 @@
 
 # Frameiea
 
-### The local-first Director's Desk for storyboards, webtoons, and AI video pre-production.
-**Story First, Drawing Optional · No Login · Zero Cloud Lock-in · Pairs with Claude + Runway / Veo / Kling MCP**
+### Lock your story rhythm at `$0` before you draw or burn AI video credits.
+**Story First, Drawing Optional · Local-First · No Login · Open AUF v3 · Built for Solo AI Video & Webtoon Directors**
 
 <br />
 
@@ -33,9 +33,9 @@
 
 ---
 
-> **"Story First, Drawing Optional."** — [Read our philosophy](PHILOSOPHY.md)
+> **"Story First, Drawing Optional. Lock the Rhythm at `$0` — Own Your Files Forever."** — [Read our philosophy](PHILOSOPHY.md)
 
-Write your scenes and dialogue first, verify timing with a live **TTS + BGM animatic before spending AI video credits**, pull multi-engine video takes (`Runway Gen-4.5`, `Google Veo 3.1`, `Kling 3.0`, `Seedance 2.5`, `Hailuo`, `OpenAI Sora`, `ComfyUI`) into your local board, compare A/B takes side by side, and export to Webtoon slices or NLE editors (`DaVinci Resolve` / `Premiere Pro` via `.otio`). Works offline in **5 languages (`EN · KO · JA · ZH · ES`)**.
+Frameiea is a calm, local-first **Director's Desk** built for story-first solo creators—**AI video filmmakers** and **webtoon / shorts storytellers**. Paste a script, feel and tune your cut rhythm in a live **TTS + BGM animatic at `$0`**, then optionally capture local sketches or AI video takes (`Runway`, `Veo`, `Kling`, `ComfyUI`, or MCP), compare A/B takes, and ship open files (`.otio`, Webtoon PNGs, WebM, `.aufz`). Offline-ready in **5 languages (`EN · KO · JA · ZH · ES`)**, with zero login walls.
 
 ---
 

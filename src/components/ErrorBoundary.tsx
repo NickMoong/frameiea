@@ -1,4 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import {
+  clear as idbClear,
+  del as idbDel,
+  entries as idbEntries,
+  get as idbGet,
+  keys as idbKeys,
+} from 'idb-keyval'
 import { SITE_CONFIG } from '@/config/site'
 
 type FallbackLang = 'en' | 'ko'
@@ -117,20 +124,15 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       const localStorageData: Record<string, string> = {}
 
       try {
-        const idb = await import('idb-keyval')
-        if (typeof idb.entries === 'function') {
-          const allEntries = await idb.entries<IDBValidKey, unknown>()
-          for (const [key, value] of allEntries) {
-            indexedDb[String(key)] = value
-          }
+        const allEntries = await idbEntries<IDBValidKey, unknown>()
+        for (const [key, value] of allEntries) {
+          indexedDb[String(key)] = value
         }
-        if (typeof idb.get === 'function') {
-          for (const key of KNOWN_WORKSPACE_KEYS) {
-            if (!(key in indexedDb)) {
-              const val = await idb.get(key)
-              if (val !== undefined) {
-                indexedDb[key] = val
-              }
+        for (const key of KNOWN_WORKSPACE_KEYS) {
+          if (!(key in indexedDb)) {
+            const val = await idbGet(key)
+            if (val !== undefined) {
+              indexedDb[key] = val
             }
           }
         }
@@ -205,20 +207,17 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.setState({ isResetting: true, backupStatus: null })
 
     try {
-      const idb = await import('idb-keyval')
-      if (typeof idb.clear === 'function') {
-        await idb.clear()
-      } else if (typeof idb.keys === 'function' && typeof idb.del === 'function') {
-        const allKeys = await idb.keys()
+      try {
+        await idbClear()
+      } catch {
+        const allKeys = await idbKeys()
         for (const key of allKeys) {
-          await idb.del(key)
+          await idbDel(key)
         }
       }
 
-      if (typeof idb.del === 'function') {
-        for (const key of KNOWN_WORKSPACE_KEYS) {
-          await idb.del(key)
-        }
+      for (const key of KNOWN_WORKSPACE_KEYS) {
+        await idbDel(key)
       }
 
       try {

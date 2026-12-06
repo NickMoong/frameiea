@@ -1,8 +1,19 @@
 # Frameiea Architecture & Evolution Roadmap
 
-> **Open-Core, Local-First, Backend-Agnostic Storyboard OS**
+> **Open-Core, Local-First, Backend-Agnostic Director's Desk**
 >
-> 이 문서는 [`PHILOSOPHY.md`](../PHILOSOPHY.md) (*"Story First, Drawing Optional · No Login · No Lock-in"*)와 [`AUF_V3_SPEC.md`](AUF_V3_SPEC.md)를 기반으로, **Frameiea**가 오픈소스 로컬-퍼스트 스튜디오에서 출발해 점진적으로 로컬 파일시스템·애니매틱 파이프라인·에셋 라이브러리·AI 브리지·선택적 클라우드(Open-Core)로 진화하기 위한 공식 아키텍처 결정(ADR)과 단계별 로드맵을 정의합니다.
+> 이 문서는 [`PHILOSOPHY.md`](../PHILOSOPHY.md) (*"Story First, Drawing Optional · Rhythm Before Render (`$0`) · Local-First Zero Lock-In"*)와 [`AUF_V3_SPEC.md`](AUF_V3_SPEC.md)를 기반으로, **Frameiea**가 명확한 니치(**AI 영상 디렉터 & 1인 웹툰·쇼츠 스토리텔러의 `$0` 프리프로덕션 데스크**)를 지키면서 점진적으로 진화하기 위한 아키텍처 결정(ADR)과 제품 규율을 정의합니다.
+
+---
+
+## 0. 니치 집중 & 제품 규율 (North Star Filter)
+
+기능을 많이 추가하는 것보다 **핵심 가치와 철학을 선명하게 유지하는 것**이 Frameiea의 최우선 원칙입니다.
+
+1. **핵심 니치 (Who We Serve First):** 그림을 못 그려도 이야기를 먼저 짜고 싶은 1인 창작자 — 특히 **AI 영상 크레딧을 태우기 전에 `$0` 애니매틱으로 리듬을 확정하고 싶은 AI 영상 디렉터**와 **대본·호흡 중심으로 콘티를 짜는 1인 웹툰·쇼츠 창작자**.
+2. **60초 핵심 루프 (3-Beat Loop):** `1. 대본 붙여넣기/컷 작성 → 2. $0 애니매틱 재생 & 실시간 컷 길이 튜닝(TTS/BGM) → 3. 테이크(스케치/AI) 수집 & 오픈 파일(.otio·웹툰 PNG·.aufz) 소유`.
+3. **점진적 공개 (Progressive Disclosure):** 첫 화면과 기본 인스펙터·내보내기 모달은 **이야기·리듬·추천 포맷**에만 집중합니다. BYOK AI 키, ComfyUI, 로컬 폴더 동기화, 11종 프로 어댑터, E2EE, 선택적 클라우드는 모두 필요할 때만 여는 접이식 드로어/탭 뒤에 배치합니다.
+4. **의도적 배제 (Anti-Goals):** 강제 로그인 벽, 포토샵급 브러시 비대화, 단일 AI 벤더 종속, 클라우드 인질 구조는 어떤 단계에서도 도입하지 않습니다.
 
 ---
 
@@ -238,7 +249,7 @@ my-webtoon-ep01/
 
 ---
 
-### Phase 3: MCP-Native AI 영상 허브 & 감독용 A/B 테이크 리뷰 *(핵심 차별화 · 진행 중)*
+### Phase 3: MCP-Native AI 영상 허브 & 감독용 A/B 테이크 리뷰 *(핵심 차별화 · 완료)*
 
 **목표:** *"Claude + Runway/Veo/Kling MCP가 개별 클립을 생성하는 시대"*에 Frameiea를 **생성기 경쟁자가 아닌 앞단(0원 애니매틱 검증)과 뒷단(로컬 에셋 회수 · 나란히 A/B 비디오 테이크 비교 · NLE 출고)을 맡는 Director's Desk**로 확립
 
@@ -251,36 +262,36 @@ my-webtoon-ep01/
   - Runway MCP 등이 반환하는 24시간 만료 HTTPS URL을 로컬 `<workspace>/assets/<sha256>.<ext>`로 직접 다운로드·SHA-256 중복 제거·C2PA provenance 기록까지 원스텝 처리 (셸 없는 Claude Desktop에서도 폐루프 완성)
 - [x] **감독용 비디오 테이크 리뷰 & A/B 비교 UX (`CutStageModal`, `AnimaticModal`, `CutInspector`)**
   - 집중 스테이지 **나란히 A/B 테이크 비교 모드**(동기화 재생·정지·처음부터·원클릭 채택), **애니매틱 플레이어 내 실시간 테이크 전환 & 클립 오디오 토글**, 컷별 엔진·시드·사용 프롬프트 provenance 확인
-- [ ] **로컬 ComfyUI 원클릭 실행 브리지 (`localhost:8188`)**
-  - 현재 구현된 ComfyUI 워크플로 JSON 어댑터([`comfyui.ts`](../src/core/adapters/comfyui.ts))를 로컬 GPU 실행·진행률 폴링·결과물 자동 회수까지 연결
-- [ ] **애니매틱 WebM Export의 실비디오 프레임 합성**
-  - 현재 포스터 프레임 기반 WebM 내보내기를, 비디오 테이크가 붙은 컷에서는 실제 움직이는 영상 프레임 + 클립 오디오 믹싱까지 반영하도록 고도화
-- [ ] **오픈 커뮤니티 스탬프 & 스토리 템플릿 허브**
-  - GitHub PR 또는 URL 링크로 연출 스탬프 팩(액션 구도, 대화 구도, 웹툰 효과선)과 장르별 스토리 템플릿을 1-click 설치
-- [ ] *(선택/후순위)* **경량 BYOK 브라우저 생성 어댑터** — MCP/에이전트 없이 브라우저 단독으로 키프레임 생성을 원하는 사용자를 위한 Opt-in 어댑터 (CORS 허용 엔드포인트 한정)
+- [x] **로컬 ComfyUI 원클릭 실행 브리지 (`http://127.0.0.1:8188`)**
+  - [`comfyuiBridge.ts`](../src/adapters/comfyuiBridge.ts)와 [`AiSettingsModal.tsx`](../src/components/AiSettingsModal.tsx)로 연결 테스트·체크포인트 자동 탐지·[`comfyui.ts`](../src/core/adapters/comfyui.ts) 워크플로 직접 실행(`/prompt` → `/history` → `/view`) 및 생성 PNG의 C2PA `provenance`(프롬프트·시드·모델) 자동 회수 연결
+- [x] **애니매틱 WebM Export의 실비디오 프레임 합성**
+  - [`browserExport.ts`](../src/adapters/browserExport.ts)의 `exportAnimaticWebm`이 비디오 테이크 컷에서 실시간 `<video>` 프레임 + `formatOverrides`(초점·크롭 줌) + 투명 스케치/말풍선 오버레이 + 내장 클립 오디오 믹싱까지 합성해 내보내도록 고도화
+- [x] **오픈 커뮤니티 스탬프 & 스토리 템플릿 허브**
+  - [`communityHub.ts`](../src/core/communityHub.ts), [`communityHubStore.ts`](../src/adapters/communityHubStore.ts), [`CommunityHubModal.tsx`](../src/components/CommunityHubModal.tsx)로 `frameiea-pack/1.0` 스펙 기반 기본 큐레이션 팩(액션·웹툰 대화·영화 블로킹 스탬프 12종 + 장르 템플릿 3종) 1-click 설치, GitHub/URL·JSON 설치 및 현재 보드의 커뮤니티 팩 내보내기 구현
+- [x] *(Opt-in)* **경량 BYOK 브라우저 생성 어댑터 (`byokAiAdapter.ts`, `aiSettingsStore.ts`, `aiGeneration.ts`)**
+  - MCP/에이전트 없이 브라우저 단독으로 키프레임·영상 테이크를 생성하려는 사용자를 위해 브라우저 로컬 전용 키(Gemini/Imagen, OpenAI Images, Fal.ai 이미지/영상, Custom OpenAI 호환) 기반 Opt-in 생성기와 C2PA provenance 자동 기록 제공
 
 ---
 
-### Phase 4: 선택적 클라우드, Progressive Auth & 협업 리뷰 *(Open-Core 확장)*
+### Phase 4: 선택적 클라우드, Progressive Auth & 협업 리뷰 *(Open-Core 클라이언트 프로토콜 완료 · 운영 백엔드 연결 대기)*
 
 **목표:** P0~P3으로 검증된 사용자 기반 위에, 로컬 철학을 훼손하지 않는 **선택적 클라우드 편의성**과 지속 가능한 Open-Core 모델 구축
 
-> **백엔드 스택 선정 시점:** P4 착수 시점의 트래픽·기능 요구에 따라 **Firebase (Auth + Firestore + Storage/R2)** 또는 **Supabase (Auth + Postgres + Storage/R2)** 중 선택. P0의 어댑터 계약 덕분에 UI·코어 재작성 없이 구현체만 추가합니다.
+> **백엔드-독립 설계 완료:** 클라이언트의 E2EE 암호화(`AES-256-GCM`), 단축 링크 어댑터, Progressive Auth, 하이브리드 동기화(Safe LWW + 오프라인 큐), 핀 댓글 리뷰, 버전 스냅샷 & 컷 Diff 레이어가 모두 표준 HTTP 포트 + 로컬 E2EE 샌드박스로 구현 완료되었습니다. 추후 **Firebase**, **Supabase + R2**, 또는 **자체 호스팅 Open-Core 서버** 중 원하는 스택의 엔드포인트 URL만 연결하면 코어·UI 수정 없이 즉시 상용화됩니다.
 
-1. **클라우드 1호 기능 (무로그인): E2EE 이미지 포함 단축 공유 링크**
-   - `E2EEShortLinkShareAdapter` 구현: 클라이언트에서 `.aufz` 번들을 AES-GCM 암호화 → 오브젝트 스토리지 업로드 → `frameiea.com/s/<id>#key=<복호화키>` 발급
-   - 서버는 원고·이미지를 열람할 수 없으며(Zero-Knowledge), 비로그인 링크는 자동 만료(예: 30일)와 용량 가드로 비용 방어
-2. **Progressive Auth (비강제 선택 로그인)**
-   - Google / GitHub OAuth + Email Magic Link / Passkey
-   - 트리거: “클라우드 동기화 켜기”, “영구 공유 링크”, “팀 리뷰 초대” 클릭 시에만 노출
-   - 로그인 시 로컬 IndexedDB 프로젝트 감지 → 비파괴 1-click 클라우드 병합(로컬 사본 유지)
-3. **하이브리드 프라이버시 클라우드 워크스페이스 & 비동기 팀 리뷰**
-   - **개인 동기화 모드 (기본 E2EE):** 메타데이터와 `auf-asset://` Blob을 분리 동기화 + Safe LWW 충돌 사본 보호 + 오프라인 편집 큐
-   - **협업/리뷰 모드 (명시적 전환):** 공유 링크를 받은 PD·감독·클라이언트가 로그인 없이 닉네임만으로 특정 컷·좌표에 **핀 댓글**을 남기고 작성자가 Resolve 처리
-   - **버전 스냅샷:** “1차 콘티”, “클라이언트 피드백 반영” 등 명시적 스냅샷 저장 및 컷 단위 Diff 비교
-4. **장기 선택 과제 (수요 검증 후)**
-   - 실시간 멀티플레이어 동시 편집 & 발표자 추적(Follow Mode) (Yjs CRDT 레이어)
-   - **Open-Core 티어 분리:** Free(로컬 무제한·오픈 포맷·BYO·BYOK 영구 무료) / Pro·Team(대용량 클라우드 스토리지, 영구 공유 링크, 무제한 버전 히스토리, 팀 리뷰·승인 워크플로)
+- [x] **클라우드 1호 기능 (무로그인): 영지식 E2EE 이미지 포함 공유 (`e2ee.ts`, `e2eeShareAdapter.ts`, `ExportModal.tsx`, `firebase.json`)**
+  - Web Crypto `AES-256-GCM` (`FAUF_E2EE_V1`)로 이미지·영상·오디오가 포함된 `.aufz`를 브라우저에서 암호화 → `E2EEShortLinkShareAdapter`로 `frameiea.com/s/<id>#key=<복호화키>` 발급·복호화 (서버는 암호문만 수신, 30일 만료·25MB 가드) + 무서버 오프라인 암호화 번들(`.aufz.enc`) 내보내기·복호화 지원
+- [x] **Progressive Auth (비강제 선택 로그인 · `cloudSyncAdapter.ts`, `CloudWorkspaceModal.tsx`)**
+  - Google / GitHub / Magic Link / Passkey 선택 로그인을 앱 첫 진입에서 완전히 배제하고, 사용자가 “클라우드 동기화 & E2EE (선택)”를 열 때만 노출
+  - 로그인 시 기존 로컬 IndexedDB 보드 감지 → 비파괴 1-click 클라우드 병합(로컬 사본 영구 유지)
+- [x] **하이브리드 프라이버시 클라우드 워크스페이스 & 비동기 팀 리뷰 (`review.ts`, `snapshots.ts`, `ReviewPinsLayer.tsx`, `ReviewAndHistoryModal.tsx`)**
+  - **개인 동기화 모드 (기본 E2EE):** `e2ee_private` 모드에서 보드 JSON과 `auf-asset://` Blob을 클라이언트에서 암호화 분리 동기화 + Safe LWW 충돌 사본 보호 + 오프라인 편집 큐(`online` 이벤트 자동 전송)
+  - **협업/리뷰 모드 (`collab_review`):** 로그인 없이 닉네임만으로 특정 컷의 `(x%, y%)` 좌표에 **핀 댓글** 배치·스레드 답글·Resolve/Reopen 처리 (AUF v3 `extras.reviewComments`로 무손실 이동)
+  - **버전 스냅샷 & 컷 단위 Diff (`snapshotStore.ts`):** 마일스톤 스냅샷 저장, 컷별 추가/삭제/수정 필드 및 런타임 변화량(Δ) 실시간 비교, Ctrl+Z 가능한 1-click 복원
+- [ ] **상용 배포 및 장기 선택 과제 (실트래픽·수요 검증 후)**
+  - 운영 서버 배포: Cloudflare R2 / Firebase / Supabase 중 1곳에 `/shares` · `/projects` · `/assets` 경량 엔드포인트 배포 후 `VITE_FRAMEIEA_CLOUD_API` / `VITE_FRAMEIEA_SHARE_API` 연결
+  - 실시간 멀티플레이어 동시 편집 & 발표자 추적(Follow Mode) (Yjs CRDT 레이어)
+  - **Open-Core 티어 분리:** Free(로컬 무제한·오픈 포맷·BYO·BYOK 영구 무료) / Pro·Team(대용량 클라우드 스토리지, 영구 공유 링크, 무제한 버전 히스토리, 팀 리뷰·승인 워크플로)
 
 ---
 

@@ -13,9 +13,16 @@ import type {
   AdapterExportResult,
   AdapterFormatDescriptor,
 } from '@/core/adapters/types'
+import { mimeToExtension, parseDataUrl } from '@/core/archive'
 import { stripOuterDialogueQuotes } from '@/core/dialogue'
 import { inferFormatFromDoc, projectStoryForFormat } from '@/core/formats'
-import type { FrameieaFormatId, StoryboardAspectRatio, StoryboardDocument } from '@/types/storyboard'
+import { getActiveCutVisual } from '@/core/schema'
+import type {
+  FrameieaFormatId,
+  StoryboardAspectRatio,
+  StoryboardCut,
+  StoryboardDocument,
+} from '@/types/storyboard'
 
 export const CAPCUT_ADAPTER_DESCRIPTOR: AdapterFormatDescriptor = {
   id: 'capcut',
@@ -106,6 +113,25 @@ export function msToCapCutMicros(ms: number): number {
   return Math.max(0, Math.round(ms)) * 1000
 }
 
+function resolveCutCapCutMedia(
+  cut: StoryboardCut,
+  opts: ExportCapCutOptions,
+): { ext: string; bytes: Uint8Array | null } {
+  const rendered = opts.renderedPanelPngByCutId?.[cut.id]
+  if (rendered && rendered.byteLength > 0) {
+    return { ext: 'png', bytes: rendered }
+  }
+  const activeVisual = getActiveCutVisual(cut)
+  if (activeVisual?.url) {
+    const parsed = parseDataUrl(activeVisual.url)
+    if (parsed && parsed.bytes.byteLength > 0) {
+      const ext = mimeToExtension(parsed.mime)
+      return { ext: ext === 'bin' ? 'png' : ext, bytes: parsed.bytes }
+    }
+  }
+  return { ext: 'png', bytes: null }
+}
+
 export function exportStoryboardToCapCutDraft(
   doc: StoryboardDocument,
   opts: ExportCapCutOptions = {},
@@ -129,12 +155,14 @@ export function exportStoryboardToCapCutDraft(
     const durUs = Math.max(100_000, msToCapCutMicros(durMs))
     const code = `CUT_${String(idx + 1).padStart(3, '0')}`
     const matId = `mat_vid_${cut.id}`
+    const media = resolveCutCapCutMedia(cut, opts)
+    const fileName = `${code}.${media.ext}`
 
     videos.push({
       id: matId,
       type: 'photo',
-      material_name: `${code}.png`,
-      path: `${prefix}/${code}.png`,
+      material_name: fileName,
+      path: `${prefix}/${fileName}`,
       duration: durUs,
       width: canvas.width,
       height: canvas.height,
@@ -294,10 +322,10 @@ export async function exportStoryboardToCapCutDraftZip(
   )
 
   doc.cuts.forEach((cut, idx) => {
-    const png = opts.renderedPanelPngByCutId?.[cut.id]
-    if (png && png.byteLength > 0) {
+    const media = resolveCutCapCutMedia(cut, opts)
+    if (media.bytes && media.bytes.byteLength > 0) {
       const code = `CUT_${String(idx + 1).padStart(3, '0')}`
-      zip.file(`Resources/local/${code}.png`, png, { compression: 'STORE' })
+      zip.file(`Resources/local/${code}.${media.ext}`, media.bytes, { compression: 'STORE' })
     }
   })
 

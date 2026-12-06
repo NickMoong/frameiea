@@ -147,10 +147,18 @@ export function EmptyLaunchpad({ onOpenScriptImport }: EmptyLaunchpadProps) {
 
   return (
     <div className="flex h-full min-h-[320px] w-full items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-3xl border border-zinc-200 bg-white/95 p-6 text-center shadow-lg dark:border-zinc-800 dark:bg-zinc-900/95 sm:p-8">
-        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
-          {formatDisplay.label}
-        </span>
+      <div
+        data-testid="empty-launchpad"
+        className="w-full max-w-lg rounded-3xl border border-zinc-200 bg-white/95 p-6 text-center shadow-lg dark:border-zinc-800 dark:bg-zinc-900/95 sm:p-8"
+      >
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+            {formatDisplay.label}
+          </span>
+          <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-[10px] font-medium text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-400">
+            {t('launchpad.privacyBadge')}
+          </span>
+        </div>
         <h2 className="mt-3 text-base font-bold tracking-tight text-zinc-900 dark:text-zinc-100 sm:text-lg">
           {t('launchpad.title')}
         </h2>
@@ -190,6 +198,14 @@ export function EmptyLaunchpad({ onOpenScriptImport }: EmptyLaunchpadProps) {
               {t('launchpad.formatStarter', { format: formatDisplay.label })}
             </span>
           </button>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-zinc-100 pt-3.5 text-[10px] font-medium text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
+          <span>{t('launchpad.loopStep1')}</span>
+          <span aria-hidden="true">→</span>
+          <span>{t('launchpad.loopStep2')}</span>
+          <span aria-hidden="true">→</span>
+          <span>{t('launchpad.loopStep3')}</span>
         </div>
       </div>
     </div>

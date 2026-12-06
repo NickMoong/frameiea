@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
+  Cloud,
   Download,
+  FileText,
   FolderSync,
+  History,
   ImageDown,
   LayoutGrid,
   Moon,
   MoreHorizontal,
   Network,
+  PackagePlus,
   PanelLeft,
   PanelRight,
   Play,
@@ -28,6 +32,7 @@ import { isFileSystemAccessSupported } from '@/adapters/fileSystemWorkspace'
 import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
+import { getReviewComments } from '@/core/review'
 import { SUPPORTED_LANGS, type MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
@@ -50,15 +55,25 @@ const FORMAT_SHORT_KEYS: Record<FrameieaFormatId, MessageKey> = {
 interface TopBarProps {
   onGoHome?: () => void
   onOpenCommandPalette: () => void
+  onOpenScriptImport?: () => void
   onOpenAnimatic: () => void
   onOpenExport: () => void
+  onOpenAiSettings?: () => void
+  onOpenCommunityHub?: (tab?: 'stamps' | 'templates' | 'import') => void
+  onOpenReviewHistory?: (tab?: 'review' | 'snapshots') => void
+  onOpenCloudWorkspace?: () => void
 }
 
 export function TopBar({
   onGoHome,
   onOpenCommandPalette,
+  onOpenScriptImport,
   onOpenAnimatic,
   onOpenExport,
+  onOpenAiSettings,
+  onOpenCommunityHub,
+  onOpenReviewHistory,
+  onOpenCloudWorkspace,
 }: TopBarProps) {
   const {
     doc,
@@ -71,6 +86,8 @@ export function TopBar({
     optimizeRasterAssets,
     leftRailOpen,
     inspectorOpen,
+    reviewPinMode,
+    cloudConfig,
     lang,
     setLang,
     setMode,
@@ -79,6 +96,7 @@ export function TopBar({
     applyFormatToAllCuts,
     setLeftRailOpen,
     setInspectorOpen,
+    setReviewPinMode,
     setOptimizeRasterAssets,
     bindLocalFolder,
     disconnectLocalFolder,
@@ -88,12 +106,14 @@ export function TopBar({
   } = useFrameieaStore()
   const { t } = useT()
   const fsSupported = isFileSystemAccessSupported()
+  const openReviewCount = getReviewComments(doc).filter((c) => !c.resolved).length
 
   const [formatMenuOpen, setFormatMenuOpen] = useState(false)
   const formatMenuRef = useRef<HTMLDivElement | null>(null)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
   const langMenuRef = useRef<HTMLDivElement | null>(null)
   const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const [advancedMenuOpen, setAdvancedMenuOpen] = useState(false)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const activeLangMeta =
     SUPPORTED_LANGS.find((item) => item.code === lang) ?? SUPPORTED_LANGS[0]
@@ -129,6 +149,7 @@ export function TopBar({
       }
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setMoreMenuOpen(false)
+        setAdvancedMenuOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -139,6 +160,7 @@ export function TopBar({
         setFormatMenuOpen(false)
         setLangMenuOpen(false)
         setMoreMenuOpen(false)
+        setAdvancedMenuOpen(false)
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -253,6 +275,16 @@ export function TopBar({
             <FolderSync className="h-3 w-3 shrink-0" />
             <span className="truncate">{boundFolderName}</span>
           </span>
+        )}
+
+        {reviewPinMode && (
+          <button
+            type="button"
+            onClick={() => setReviewPinMode(false)}
+            className="hidden items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[10px] font-semibold text-white shadow hover:bg-indigo-500 sm:inline-flex"
+          >
+            <span>{t('review.exitPinModeBtn')}</span>
+          </button>
         )}
 
         <div className="ml-0.5 hidden items-center gap-0.5 lg:flex">
@@ -392,8 +424,22 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Right: Streamlined Studio Controls (Animatic, Export, Lang, More menu, Inspector) */}
+      {/* Right: Streamlined Studio Controls (Script Import, Animatic, Export, Lang, More menu, Inspector) */}
       <div className="flex shrink-0 items-center justify-end gap-1">
+        {onOpenScriptImport && (
+          <button
+            type="button"
+            data-testid="topbar-script-btn"
+            onClick={onOpenScriptImport}
+            title={t('topbar.scriptImport')}
+            aria-label={t('topbar.scriptImport')}
+            className="hidden items-center gap-1 rounded-lg border border-zinc-200/90 bg-white px-2 py-1 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-indigo-500 dark:hover:text-indigo-300 md:inline-flex"
+          >
+            <FileText className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+            <span className="hidden whitespace-nowrap lg:inline">{t('topbar.scriptImportShort')}</span>
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => {
@@ -402,9 +448,10 @@ export function TopBar({
           }}
           title={t('topbar.animatic')}
           aria-label={t('topbar.animatic')}
-          className="flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white"
+          className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white xl:px-2"
         >
-          <Play className="h-3.5 w-3.5" />
+          <Play className="h-3.5 w-3.5 shrink-0" />
+          <span className="hidden whitespace-nowrap xl:inline">{t('topbar.animaticShort')}</span>
         </button>
 
         <button
@@ -469,11 +516,19 @@ export function TopBar({
           )}
         </div>
 
-        {/* Overflow menu for secondary utilities (Command Palette, Share, Theme, GitHub) */}
+        {/* Overflow menu for secondary utilities (Primary + Collapsible Advanced Drawer) */}
         <div className="relative" ref={moreMenuRef}>
           <button
             type="button"
-            onClick={() => setMoreMenuOpen((v) => !v)}
+            onClick={() => {
+              const nextOpen = !moreMenuOpen
+              setMoreMenuOpen(nextOpen)
+              if (nextOpen) {
+                setAdvancedMenuOpen(Boolean(boundFolderName || cloudConfig.session))
+              } else {
+                setAdvancedMenuOpen(false)
+              }
+            }}
             title="More options"
             aria-label="More options"
             aria-expanded={moreMenuOpen}
@@ -485,13 +540,30 @@ export function TopBar({
           {moreMenuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+              className="absolute right-0 top-full z-50 mt-1.5 w-56 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
             >
+              {onOpenScriptImport && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenuOpen(false)
+                    setAdvancedMenuOpen(false)
+                    onOpenScriptImport()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900 md:hidden"
+                >
+                  <FileText className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>{t('topbar.scriptImportShort')}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setMoreMenuOpen(false)
+                  setAdvancedMenuOpen(false)
                   onOpenCommandPalette()
                 }}
                 className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
@@ -511,6 +583,7 @@ export function TopBar({
                 data-testid="share-link-button"
                 onClick={() => {
                   setMoreMenuOpen(false)
+                  setAdvancedMenuOpen(false)
                   void handleCopyShareLink()
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
@@ -525,6 +598,7 @@ export function TopBar({
                 onClick={() => {
                   setDarkMode((v) => !v)
                   setMoreMenuOpen(false)
+                  setAdvancedMenuOpen(false)
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >
@@ -536,69 +610,178 @@ export function TopBar({
                 <span>{darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}</span>
               </button>
 
-              <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
-
-              {fsSupported && (
-                boundFolderName ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      disconnectLocalFolder()
-                      setMoreMenuOpen(false)
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                  >
-                    <Unlink className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      {t('storage.disconnectFolder', { folder: boundFolderName })}
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMoreMenuOpen(false)
-                      void bindLocalFolder()
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    <FolderSync className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                    <span>{t('storage.linkFolder')}</span>
-                  </button>
-                )
+              {(onOpenCommunityHub || onOpenReviewHistory) && (
+                <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
               )}
+
+              {onOpenCommunityHub && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-community-hub-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false)
+                    setAdvancedMenuOpen(false)
+                    onOpenCommunityHub('stamps')
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <PackagePlus className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                  <span>{t('hub.menuItem')}</span>
+                </button>
+              )}
+
+              {onOpenReviewHistory && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-review-history-btn"
+                  onClick={() => {
+                    setMoreMenuOpen(false)
+                    setAdvancedMenuOpen(false)
+                    onOpenReviewHistory('review')
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <span className="flex items-center gap-2">
+                    <History className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                    <span>{t('review.menuItem')}</span>
+                  </span>
+                  {openReviewCount > 0 && (
+                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                      {openReviewCount}
+                    </span>
+                  )}
+                </button>
+              )}
+
+              <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
 
               <button
                 type="button"
-                role="menuitemcheckbox"
-                aria-checked={optimizeRasterAssets}
-                onClick={() => {
-                  const next = !optimizeRasterAssets
-                  setOptimizeRasterAssets(next)
-                  showToast(
-                    next
-                      ? t('storage.optimizeWebpOnToast')
-                      : t('storage.optimizeLosslessToast'),
-                  )
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                data-testid="menu-advanced-toggle"
+                aria-expanded={advancedMenuOpen}
+                onClick={() => setAdvancedMenuOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-zinc-200"
               >
-                <span className="flex items-center gap-2">
-                  <ImageDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                  <span>{t('storage.optimizeImagesLabel')}</span>
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                    optimizeRasterAssets
-                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                <span>{t('topbar.advancedMenu')}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    advancedMenuOpen ? 'rotate-180' : ''
                   }`}
-                >
-                  {optimizeRasterAssets ? 'WebP' : t('storage.losslessBadge')}
-                </span>
+                />
               </button>
+
+              {advancedMenuOpen && (
+                <div className="mt-1 space-y-0.5 rounded-lg bg-zinc-50/80 p-1 dark:bg-zinc-900/70">
+                  {fsSupported && (
+                    boundFolderName ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          disconnectLocalFolder()
+                          setMoreMenuOpen(false)
+                          setAdvancedMenuOpen(false)
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                      >
+                        <Unlink className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">
+                          {t('storage.disconnectFolder', { folder: boundFolderName })}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreMenuOpen(false)
+                          setAdvancedMenuOpen(false)
+                          void bindLocalFolder()
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                      >
+                        <FolderSync className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <span>{t('storage.linkFolder')}</span>
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={optimizeRasterAssets}
+                    onClick={() => {
+                      const next = !optimizeRasterAssets
+                      setOptimizeRasterAssets(next)
+                      showToast(
+                        next
+                          ? t('storage.optimizeWebpOnToast')
+                          : t('storage.optimizeLosslessToast'),
+                      )
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ImageDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                      <span>{t('storage.optimizeImagesLabel')}</span>
+                    </span>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                        optimizeRasterAssets
+                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                      }`}
+                    >
+                      {optimizeRasterAssets ? 'WebP' : t('storage.losslessBadge')}
+                    </span>
+                  </button>
+
+                  {onOpenAiSettings && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="menu-ai-settings-btn"
+                      onClick={() => {
+                        setMoreMenuOpen(false)
+                        setAdvancedMenuOpen(false)
+                        onOpenAiSettings()
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                      <span>{t('ai.menuItem')}</span>
+                    </button>
+                  )}
+
+                  {onOpenCloudWorkspace && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="menu-cloud-workspace-btn"
+                      onClick={() => {
+                        setMoreMenuOpen(false)
+                        setAdvancedMenuOpen(false)
+                        onOpenCloudWorkspace()
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                        <span className="truncate">{t('cloud.menuItem')}</span>
+                      </span>
+                      {cloudConfig.session ? (
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                      ) : !cloudConfig.apiBaseUrl ? (
+                        <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[9px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                          {t('topbar.cloudLocalBadge')}
+                        </span>
+                      ) : null}
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
 
@@ -610,6 +793,7 @@ export function TopBar({
                 onClick={() => {
                   trackEvent('github_star_click', { placement: 'topbar' })
                   setMoreMenuOpen(false)
+                  setAdvancedMenuOpen(false)
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >

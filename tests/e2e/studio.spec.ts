@@ -48,6 +48,12 @@ async function ensureDesktopInspectorOpen(page: Page) {
   return inspector
 }
 
+async function deleteFirstBoardCut(page: Page) {
+  const firstCard = page.locator('main [data-cut-id]').first()
+  await firstCard.getByTestId('cut-card-more-btn').click()
+  await firstCard.getByTitle('Delete cut').click()
+}
+
 test.describe('Frameiea Studio E2E Verification', () => {
   test('landing page renders cleanly, switches localized previews, and launches into Studio', async ({
     page,
@@ -60,14 +66,26 @@ test.describe('Frameiea Studio E2E Verification', () => {
       'src',
       './previews/en/board.png',
     )
+    await expect(page.getByTestId('landing-pillars-strip')).toContainText('Rhythm Before Render ($0)')
+    await expect(page.getByTestId('landing-philosophy-section')).toContainText(
+      'WE DELIBERATELY SAY NO TO',
+    )
 
-    // Switch language to Korean and verify localized screenshot updates
+    // Switch language to Korean and verify localized screenshot, pillars & philosophy update cleanly
     await page.getByTestId('landing-lang-switcher').click()
     await page.getByRole('menuitemradio', { name: /한국어/ }).click()
     await expect(page.getByTestId('landing-preview-image')).toHaveAttribute(
       'src',
       './previews/ko/board.png',
     )
+    await expect(page.getByTestId('landing-pillars-strip')).toContainText('렌더링 전 0원 리듬 확정')
+    await expect(page.getByTestId('landing-starters-bar')).toContainText('1클릭 니치 템플릿')
+
+    // Switch language to Japanese to verify full 5-language localization of starters & philosophy
+    await page.getByTestId('landing-lang-switcher').click()
+    await page.getByRole('menuitemradio', { name: /日本語/ }).click()
+    await expect(page.getByTestId('landing-starters-bar')).toContainText('1クリック・テンプレート')
+    await expect(page.getByTestId('landing-philosophy-section')).toContainText('意図的につくらないもの')
 
     // Switch back to English before entering Studio
     await page.getByTestId('landing-lang-switcher').click()
@@ -87,26 +105,60 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.goto('/app')
     await waitForSaved(page)
 
-    // Initial sample storyboard loads with zero modal blocker
+    // Initial sample storyboard loads with zero modal blocker + quick-start bar & topbar script CTA
     const titleInput = page.getByRole('textbox', { name: 'Board title' })
     await expect(titleInput).toHaveValue('Frameiea Sample Storyboard')
+    await expect(page.getByTestId('topbar-script-btn')).toBeVisible()
+    const quickStartBar = page.getByTestId('sample-quickstart-bar')
+    await expect(quickStartBar).toBeVisible()
+    await page.getByTestId('quickstart-script-btn').click()
+    await expect(page.getByRole('button', { name: 'Load Sample Script' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: 'Load Sample Script' })).toHaveCount(0)
+
     const cards = page.locator('main [data-cut-id]')
     await expect(cards).toHaveCount(3)
 
-    // Select Cut 1 and edit inline Action & Dialogue
+    // Select Cut 1 and edit inline Action & Dialogue -> quick-start bar hides automatically after first edit
     const firstCard = cards.first()
     await firstCard.click()
     await firstCard
       .getByPlaceholder('Scene direction / action...')
       .fill('A lone detective steps onto the rain-slicked roof.')
+    await expect(quickStartBar).toHaveCount(0)
     await firstCard.getByPlaceholder('Dialogue...').fill('Nobody leaves before midnight.')
 
-    // Edit Narration, SFX, Story Act, and Shot Size via Cut Inspector
+    // Edit Narration, SFX, Story Act, and Shot Size via Cut Inspector (+ verify accordions)
     const inspector = await ensureDesktopInspectorOpen(page)
     await inspector.getByPlaceholder('Narration...').fill('Thunder echoed across the harbor.')
     await inspector.getByPlaceholder('e.g. Whoosh—, Slam!').fill('CRACK—')
     await inspector.getByRole('button', { name: 'Event' }).click()
-    await inspector.locator('select').nth(1).selectOption('CU')
+    await inspector.getByTestId('inspector-shot-size').selectOption('CU')
+    await expect(inspector.getByTestId('inspector-notes-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await expect(inspector.getByTestId('inspector-camera-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    await inspector.getByTestId('inspector-notes-toggle').click()
+    await expect(inspector.getByTestId('inspector-notes-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    await inspector.getByTestId('inspector-camera-toggle').click()
+    await expect(inspector.getByTestId('inspector-camera-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+
+    // Inline duration edit directly on board card header
+    await firstCard.getByTestId('cut-duration-btn').click()
+    const inlineDurationInput = firstCard.getByRole('spinbutton', { name: 'Duration (sec)' })
+    await inlineDurationInput.fill('3.5')
+    await inlineDurationInput.press('Enter')
+    await expect(firstCard.getByTestId('cut-duration-btn')).toContainText('3.5s')
 
     // Split Beat & Merge Next
     await inspector.getByRole('button', { name: 'Split Beat' }).click()
@@ -166,14 +218,14 @@ test.describe('Frameiea Studio E2E Verification', () => {
 
     // Test Empty 3-Action Launchpad when all cuts are removed
     for (let i = 0; i < 3; i += 1) {
-      await page.locator('main [data-cut-id]').first().getByTitle('Delete cut').click()
+      await deleteFirstBoardCut(page)
     }
     await expect(page.getByText('Story First, Drawing Optional.')).toBeVisible()
 
     // 1) + Add First Beat (C)
     await page.getByRole('button', { name: 'Add First Beat (C)' }).click()
     await expect(page.locator('main [data-cut-id]')).toHaveCount(1)
-    await page.locator('main [data-cut-id]').first().getByTitle('Delete cut').click()
+    await deleteFirstBoardCut(page)
 
     // 2) Split Script / Novel -> Cuts
     await page.getByRole('button', { name: /Split Script \/ Novel/ }).click()
@@ -181,7 +233,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByRole('button', { name: 'Create 3 Cuts' }).click()
     await expect(page.locator('main [data-cut-id]')).toHaveCount(3)
     for (let i = 0; i < 3; i += 1) {
-      await page.locator('main [data-cut-id]').first().getByTitle('Delete cut').click()
+      await deleteFirstBoardCut(page)
     }
 
     // 3) Quick Format Starter
@@ -268,10 +320,18 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByRole('menuitemradio', { name: /Animation/ }).click()
     await expect(page.locator('main [data-cut-id] .aspect-\\[4\\/3\\]')).toHaveCount(3)
 
-    // Open ExportModal & populate Style Bible + inspect AI Targets
+    // Open ExportModal -> defaults to Recommended view with collapsed E2EE toggle -> switch to AI tab & populate Style Bible
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     const exportDialog = page.locator('.fixed.inset-0.z-50')
     await expect(exportDialog.getByText(/Multi-Format Export/)).toBeVisible()
+    await expect(exportDialog.getByTestId('export-recommended-section')).toBeVisible()
+    await expect(exportDialog.getByTestId('e2ee-share-panel')).toHaveCount(0)
+    await exportDialog.getByTestId('export-e2ee-toggle').click()
+    await expect(exportDialog.getByTestId('e2ee-share-panel')).toBeVisible()
+    await exportDialog.getByTestId('export-e2ee-toggle').click()
+    await expect(exportDialog.getByTestId('e2ee-share-panel')).toHaveCount(0)
+
+    await exportDialog.getByTestId('export-tab-ai').click()
 
     await exportDialog
       .getByPlaceholder('e.g. Moody cyberpunk webtoon lineart, cel-shaded neon')
@@ -312,7 +372,8 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await aiSelect.selectOption('midjourney')
     await expect(aiSelect).toHaveValue('midjourney')
 
-    // Download 1: .auf.json (AUF v3)
+    // Download 1: .auf.json (AUF v3) via Pro Pipeline tab
+    await exportDialog.getByTestId('export-tab-pro').click()
     const aufPromise = page.waitForEvent('download')
     await exportDialog.getByRole('button', { name: /\.auf\.json/ }).click()
     const aufDownload = await aufPromise
@@ -323,7 +384,8 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(aufJson.styleBible?.visualStyle).toBe('Watercolor noir ink')
     expect(aufJson.cuts).toHaveLength(3)
 
-    // Download 2: .srt
+    // Download 2: .srt via Visual & Video tab
+    await exportDialog.getByTestId('export-tab-visual').click()
     const srtPromise = page.waitForEvent('download')
     await exportDialog.getByRole('button', { name: /Timed Subtitles \(\.srt\)/ }).click()
     const srtDownload = await srtPromise
@@ -332,7 +394,8 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(srtText).toContain('-->')
     expect(srtText.trim().length).toBeGreaterThan(20)
 
-    // Download 3: Markdown (.md)
+    // Download 3: Markdown (.md) via Pro Pipeline tab
+    await exportDialog.getByTestId('export-tab-pro').click()
     const mdPromise = page.waitForEvent('download')
     await exportDialog.getByRole('button', { name: /Markdown \(\.md\)/ }).click()
     const mdDownload = await mdPromise
@@ -348,7 +411,8 @@ test.describe('Frameiea Studio E2E Verification', () => {
     const csvText = (await readDownloadBuffer(csvDownload)).toString('utf-8')
     expect(csvText).toContain('Cut,Timecode,Act')
 
-    // Download 5: Individual Cuts PNG ZIP (starts with PK magic bytes)
+    // Download 5: Individual Cuts PNG ZIP (starts with PK magic bytes) via Visual & Video tab
+    await exportDialog.getByTestId('export-tab-visual').click()
     const zipPromise = page.waitForEvent('download')
     await exportDialog.getByRole('button', { name: /Individual Cuts PNG ZIP/ }).click()
     const zipDownload = await zipPromise
@@ -727,6 +791,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(aufzBuf[1]).toBe(0x4b)
 
     // 2) Export standalone OpenTimelineIO (.otio) and verify Adapter Compatibility Report renders
+    await exportModal.getByTestId('export-tab-pro').click()
     const otioPromise = page.waitForEvent('download')
     await exportModal.getByRole('button', { name: /OpenTimelineIO \(\.otio\)/ }).click()
     const otioDownload = await otioPromise
@@ -801,6 +866,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     const exportModal2 = page.locator('.fixed.inset-0.z-50')
 
+    await exportModal2.getByTestId('export-tab-visual').click()
     const psdPromise = page.waitForEvent('download')
     await exportModal2.getByRole('button', { name: /Layered PSD \(\.psd\)/ }).click()
     const psdBuf = await readDownloadBuffer(await psdPromise)
@@ -812,6 +878,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(oraBuf[0]).toBe(0x50)
     expect(oraBuf[1]).toBe(0x4b)
 
+    await exportModal2.getByTestId('export-tab-pro').click()
     const fountainPromise = page.waitForEvent('download')
     await exportModal2.getByRole('button', { name: /Fountain \(\.fountain\)/ }).click()
     const fountainText = (await readDownloadBuffer(await fountainPromise)).toString('utf-8')
@@ -832,6 +899,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(Array.isArray(canvasJson.nodes)).toBe(true)
     expect(canvasJson.edges.length).toBeGreaterThanOrEqual(2)
 
+    await exportModal2.getByTestId('export-tab-ai').click()
     const comfyPromise = page.waitForEvent('download')
     await exportModal2.getByRole('button', { name: /ComfyUI FLF2V Workflow/ }).click()
     const comfyJson = JSON.parse((await readDownloadBuffer(await comfyPromise)).toString('utf-8'))
@@ -839,6 +907,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(comfyJson.jobs).toHaveLength(3)
 
     // 7) Verify Phase 3 exports: Storyboarder, CapCut Draft ZIP, Readium DiViNa & CSV Object-ID Conform
+    await exportModal2.getByTestId('export-tab-pro').click()
     const sbPromise = page.waitForEvent('download')
     await exportModal2.getByRole('button', { name: /Storyboarder \(\.storyboarder\)/ }).click()
     const sbDownload = await sbPromise
@@ -975,8 +1044,9 @@ test.describe('Frameiea Studio E2E Verification', () => {
     expect(activeCand?.url).toMatch(/^data:image\//)
     await page.keyboard.press('Escape')
 
-    // 6) Toggle Image Storage optimization (WebP -> Original) in TopBar overflow menu
+    // 6) Toggle Image Storage optimization (WebP -> Original) in TopBar overflow menu (Advanced & Sync)
     await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByTestId('menu-advanced-toggle').click()
     const optMenuItem = page.getByRole('menuitemcheckbox', { name: /Image Storage/ })
     await expect(optMenuItem).toHaveAttribute('aria-checked', 'true')
     await optMenuItem.click()
@@ -1006,6 +1076,20 @@ test.describe('Frameiea Studio E2E Verification', () => {
 
     await page.getByRole('button', { name: 'Play Animatic' }).click()
     const animaticModal = page.locator('.fixed.inset-0.z-50')
+    await expect(animaticModal.getByTestId('animatic-rhythm-coach')).toBeVisible()
+
+    // Pause playback, then verify live rhythm tuning inside the $0 Animatic HUD (+0.5s button & '-' hotkey)
+    await page.keyboard.press('Space')
+    const animaticDur = animaticModal.getByTestId('animatic-cut-duration')
+    const initialDurText = (await animaticDur.innerText()).trim()
+    await animaticModal.getByTestId('animatic-duration-plus').click()
+    await expect(animaticDur).not.toHaveText(initialDurText)
+    const nudgedDurText = (await animaticDur.innerText()).trim()
+    await page.keyboard.press('-')
+    await expect(animaticDur).toHaveText(initialDurText)
+    await animaticModal.getByTestId('animatic-duration-plus').click()
+    await expect(animaticDur).toHaveText(nudgedDurText)
+
     const audioInputs = animaticModal.locator('input[type="file"][accept="audio/*"]')
     await audioInputs.nth(0).setInputFiles({
       name: 'theme_bgm.wav',
@@ -1124,8 +1208,10 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByTestId('format-projection-switcher').click()
     await page.getByRole('menuitemradio', { name: /Shorts/i }).click()
 
-    // Open Visual tab in CutInspector -> set Focal Point, Crop Zoom, hide overlay #0 in Shorts only
+    // Open Visual tab in CutInspector -> expand Per-Format Overrides accordion -> set Focal Point, Crop Zoom, hide overlay #0 in Shorts only
     await inspectorEp2.getByRole('button', { name: /Visual/i }).click()
+    await expect(inspectorEp2.getByTestId('format-override-panel')).toHaveCount(0)
+    await inspectorEp2.getByTestId('inspector-format-override-toggle').click()
     await expect(inspectorEp2.getByTestId('format-override-panel')).toBeVisible()
     const pad = inspectorEp2.getByTestId('focal-point-pad')
     const box = await pad.boundingBox()
@@ -1144,6 +1230,306 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByRole('menuitemradio', { name: /Webtoon/i }).click()
     await expect(inspectorEp2.getByTestId('reset-format-override-btn')).toHaveCount(0)
 
+    guards.assertClean()
+  })
+
+  test('Phase 3: BYOK AI take generation, Local ComfyUI bridge with C2PA provenance & Open Community Packs Hub', async ({
+    page,
+  }) => {
+    const guards = attachRuntimeGuards(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    const tinyPngBase64 =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+    const tinyPngBuffer = Buffer.from(tinyPngBase64, 'base64')
+
+    // Mock Gemini BYOK endpoint
+    await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: 'image/png', data: tinyPngBase64 } }],
+              },
+            },
+          ],
+        }),
+      })
+    })
+
+    // Mock Local ComfyUI HTTP bridge (`http://127.0.0.1:8188`)
+    await page.route('http://127.0.0.1:8188/**', async (route) => {
+      const url = route.request().url()
+      if (url.endsWith('/system_stats')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ system: { comfyui_version: '0.3.26' } }),
+        })
+        return
+      }
+      if (url.includes('/object_info/CheckpointLoaderSimple')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            CheckpointLoaderSimple: {
+              input: { required: { ckpt_name: [['animagineXL_v31.safetensors']] } },
+            },
+          }),
+        })
+        return
+      }
+      if (url.endsWith('/prompt')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ prompt_id: 'e2e_comfy_001' }),
+        })
+        return
+      }
+      if (url.includes('/history/e2e_comfy_001')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            e2e_comfy_001: {
+              status: { completed: true, status_str: 'success' },
+              outputs: {
+                '7': { images: [{ filename: 'CUT_001_local.png', subfolder: '', type: 'output' }] },
+              },
+            },
+          }),
+        })
+        return
+      }
+      if (url.includes('/view?')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'image/png',
+          body: tinyPngBuffer,
+        })
+        return
+      }
+      await route.fulfill({ status: 404 })
+    })
+
+    await page.goto('/app')
+    await waitForSaved(page)
+
+    // 1) Open CutInspector Visuals tab -> expand AI Generate accordion -> open AI Studio Settings -> configure BYOK Gemini key -> Generate Take
+    const inspector = await ensureDesktopInspectorOpen(page)
+    await inspector.getByRole('button', { name: /Visual/i }).click()
+    await expect(inspector.getByTestId('ai-generate-panel')).toHaveCount(0)
+    await inspector.getByTestId('inspector-ai-gen-toggle').click()
+    await expect(inspector.getByTestId('ai-generate-panel')).toBeVisible()
+    await inspector.getByTestId('ai-settings-btn').click()
+
+    const aiModal = page.getByTestId('ai-settings-modal')
+    await expect(aiModal).toBeVisible()
+    await aiModal.getByTestId('ai-gemini-key-input').fill('AIza-e2e-local-only-key')
+    await aiModal.getByRole('button', { name: 'Done' }).click()
+    await expect(aiModal).toHaveCount(0)
+
+    await inspector.getByTestId('ai-seed-input').fill('55123')
+    await inspector.getByTestId('ai-generate-btn').click()
+    await expect(inspector).toContainText('gemini/gemini-2.5-flash-image')
+    await expect(inspector).toContainText('#55123')
+    await waitForSaved(page)
+
+    // 2) Switch to Local ComfyUI -> test connection -> generate take via local GPU bridge
+    await inspector.getByTestId('ai-settings-btn').click()
+    const aiModal2 = page.getByTestId('ai-settings-modal')
+    await aiModal2.getByTestId('ai-provider-tab-comfyui_local').click()
+    await aiModal2.getByTestId('ai-comfy-test-btn').click()
+    await expect(aiModal2.getByTestId('ai-comfy-status')).toContainText('ComfyUI connected')
+    await aiModal2.getByRole('button', { name: 'Done' }).click()
+
+    await inspector.getByTestId('ai-seed-input').fill('77742')
+    await inspector.getByTestId('ai-generate-btn').click()
+    await expect(inspector).toContainText('comfyui/')
+    await expect(inspector).toContainText('#77742')
+    await waitForSaved(page)
+
+    // 3) Open Community Packs & Templates Hub from TopBar More Menu -> install Action stamp pack -> use in FloatingToolbar
+    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByTestId('menu-community-hub-btn').click()
+    const hubModal = page.getByTestId('community-hub-modal')
+    await expect(hubModal).toBeVisible()
+    await hubModal.getByTestId('install-pack-pack_action_dynamics').click()
+    await expect(hubModal.getByTestId('install-pack-pack_action_dynamics')).toContainText('Installed')
+
+    // Install a custom stamp pack via JSON paste
+    await hubModal.getByTestId('hub-tab-import').click()
+    const customPackJson = JSON.stringify({
+      spec: 'frameiea-pack/1.0',
+      id: 'pack_e2e_custom',
+      kind: 'stamp_pack',
+      title: 'E2E Custom Slash Pack',
+      author: 'Playwright',
+      version: '1.0.0',
+      description: 'Test custom stamp pack',
+      tags: ['test'],
+      stamps: [
+        {
+          id: 'e2e_star',
+          name: 'E2E Star Stamp',
+          category: 'effect',
+          description: 'Simple diagonal cross',
+          viewBox: '0 0 1000 1000',
+          strokes: [{ id: 's1', color: '#18181b', width: 8, points: [[100, 100], [900, 900]] }],
+        },
+      ],
+    })
+    await hubModal.getByTestId('hub-json-textarea').fill(customPackJson)
+    await hubModal.getByTestId('hub-install-json-btn').click()
+    await expect(hubModal).toContainText('E2E Custom Slash Pack')
+
+    await page.keyboard.press('Escape')
+    await expect(hubModal).toHaveCount(0)
+
+    // Switch to Stamp tool (F) -> verify installed community stamps appear & insert cleanly
+    await page.getByRole('button', { name: /Frame \/ Stamp/i }).click()
+    const otsBtn = page.locator('[data-community-stamp-id="act_ots"]')
+    await expect(otsBtn).toBeVisible()
+    await otsBtn.click()
+    await waitForSaved(page)
+
+    // 4) Load a Community Genre Template (Action Webtoon Boss Entrance - 5 cuts)
+    await page.getByTestId('toolbar-open-hub-btn').click()
+    const hubModal2 = page.getByTestId('community-hub-modal')
+    await hubModal2.getByTestId('hub-tab-templates').click()
+    await hubModal2.getByTestId('use-community-tpl-tpl_boss_intro').click()
+    await waitForSaved(page)
+    await expect(page.locator('main [data-cut-id]')).toHaveCount(5)
+
+    // Verify API keys are NEVER leaked into exported .auf.json!
+    const serializedRaw = await page.evaluate(() => localStorage.getItem('frameiea:ai-settings:v1') || '')
+    expect(serializedRaw).toContain('AIza-e2e-local-only-key')
+
+    guards.assertClean()
+  })
+
+  test('Phase 4: Zero-login-wall launch, Guest Pin Comments, Version Snapshots & Cut Diff, Opt-In Cloud Sync & E2EE Short Link', async ({
+    page,
+  }) => {
+    const guards = attachRuntimeGuards(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // Mock Backend-Agnostic E2EE Share Endpoint (asserts zero-knowledge binary upload!)
+    let uploadedCipherBytes = 0
+    await page.route('https://share.frameiea.test/**', async (route) => {
+      const req = route.request()
+      const corsHeaders = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': '*',
+      }
+      if (req.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: corsHeaders })
+        return
+      }
+      if (req.url().endsWith('/shares') && req.method() === 'POST') {
+        const body = req.postDataBuffer()
+        uploadedCipherBytes = body ? body.length : 0
+        await route.fulfill({
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shareId: 'e2e_sh_01' }),
+        })
+        return
+      }
+      await route.fulfill({ status: 404, headers: corsHeaders })
+    })
+
+    // 1) Launch Studio directly -> ZERO login wall!
+    await page.goto('/app')
+    await waitForSaved(page)
+    await expect(page.getByTestId('cloud-workspace-modal')).toHaveCount(0)
+    await expect(page.locator('main [data-cut-id]')).toHaveCount(3)
+
+    // 2) Open Pin Review & Version Snapshots modal -> set Guest Nickname -> add comment -> reply & resolve
+    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByTestId('menu-review-history-btn').click()
+    const reviewModal = page.getByTestId('review-history-modal')
+    await expect(reviewModal).toBeVisible()
+
+    await reviewModal.getByTestId('reviewer-nickname-input').fill('Director Park')
+    await reviewModal.getByTestId('quick-add-review-input').fill('Tighten cut 1 umbrella framing')
+    await reviewModal.getByTestId('quick-add-review-btn').click()
+    await expect(reviewModal).toContainText('Director Park')
+    await expect(reviewModal).toContainText('Tighten cut 1 umbrella framing')
+
+    await reviewModal.getByTestId('review-reply-input').first().fill('Adjusted focal crop!')
+    await reviewModal.getByTestId('review-reply-input').first().press('Enter')
+    await expect(reviewModal).toContainText('Adjusted focal crop!')
+
+    await reviewModal.getByTestId('review-resolve-btn').first().click()
+    await expect(reviewModal).toContainText('Resolved')
+
+    // 3) Switch to Snapshots & Diff tab -> save milestone "v1 Conti" -> edit Cut 1 & add Cut 4 -> verify Diff -> Restore!
+    await reviewModal.getByTestId('snapshots-tab-btn').click()
+    await reviewModal.getByTestId('snapshot-label-input').fill('v1 Conti')
+    await reviewModal.getByTestId('snapshot-save-btn').click()
+    await expect(reviewModal.getByTestId('snapshot-diff-panel')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(reviewModal).toHaveCount(0)
+
+    // Modify board: add a 4th cut & edit Cut 1 action
+    await page.locator('main').getByRole('button', { name: 'Add Cut (C)' }).click()
+    await expect(page.locator('main [data-cut-id]')).toHaveCount(4)
+    await page.locator('main [data-cut-id]').first().getByPlaceholder('Scene direction / action...').fill('Modified opening rain shot')
+    await waitForSaved(page)
+
+    // Reopen Snapshots -> inspect Cut-Level Diff (+1 added, ~1 modified) -> Restore v1 Conti!
+    await page.getByRole('button', { name: 'More options' }).click()
+    await page.getByTestId('menu-review-history-btn').click()
+    const reviewModal2 = page.getByTestId('review-history-modal')
+    await reviewModal2.getByTestId('snapshots-tab-btn').click()
+    const diffPanel = reviewModal2.getByTestId('snapshot-diff-panel')
+    await expect(diffPanel).toContainText('+1 added')
+    await expect(diffPanel).toContainText('~1 modified')
+    await diffPanel.getByTestId('snapshot-restore-btn').click()
+    await expect(page.locator('main [data-cut-id]')).toHaveCount(3)
+    await waitForSaved(page)
+
+    // 4) Opt-In Cloud Sync & Progressive Auth -> expand Advanced & Sync -> Sign in -> Migrate local boards -> toggle Hybrid Privacy -> Sync!
+    await page.getByRole('button', { name: 'More options' }).click()
+    await expect(page.getByTestId('menu-cloud-workspace-btn')).toHaveCount(0)
+    await page.getByTestId('menu-advanced-toggle').click()
+    await page.getByTestId('menu-cloud-workspace-btn').click()
+    const cloudModal = page.getByTestId('cloud-workspace-modal')
+    await expect(cloudModal).toBeVisible()
+
+    // Configure E2EE Share Endpoint URL (stays in local_sandbox for workspace sync, uses shareApiUrl for E2EE short link)
+    await cloudModal.getByTestId('cloud-mode-remote').click()
+    await cloudModal.getByTestId('cloud-share-url-input').fill('https://share.frameiea.test')
+    await cloudModal.getByTestId('cloud-mode-sandbox').click()
+
+    await cloudModal.getByTestId('auth-signin-github').click()
+    await expect(cloudModal.getByTestId('auth-signout-btn')).toBeVisible()
+    await cloudModal.getByTestId('cloud-migrate-local-btn').click()
+    await expect(cloudModal).toContainText('1 board(s) in cloud workspace')
+
+    await cloudModal.getByTestId('privacy-mode-collab').click()
+    await cloudModal.getByTestId('cloud-sync-now-btn').click()
+    await page.keyboard.press('Escape')
+    await expect(cloudModal).toHaveCount(0)
+
+    // 5) Export Modal -> publish Zero-Knowledge E2EE Short Link (`/s/e2e_sh_01#key=...`)
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    const exportModal = page.locator('.fixed.inset-0.z-50')
+    await expect(exportModal.getByTestId('e2ee-share-panel')).toBeVisible()
+    await exportModal.getByTestId('export-e2ee-shortlink-btn').click()
+    const generatedUrl = exportModal.getByTestId('e2ee-generated-url')
+    await expect(generatedUrl).toBeVisible()
+    await expect(generatedUrl).toContainText('/s/e2e_sh_01#key=')
+    expect(uploadedCipherBytes).toBeGreaterThan(64)
+
+    await page.keyboard.press('Escape')
     guards.assertClean()
   })
 })

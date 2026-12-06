@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   BookmarkPlus,
+  ChevronDown,
   Columns2,
   Copy,
   CopyPlus,
@@ -10,23 +11,29 @@ import {
   EyeOff,
   ImagePlus,
   Library,
+  Loader2,
   Maximize2,
   Merge,
+  PackagePlus,
   Palette,
   PenTool,
   Plus,
   RotateCcw,
   Scissors,
+  Settings2,
   Sparkles,
   Tag,
   Trash2,
   UserPlus,
   X,
 } from 'lucide-react'
+import { isProviderConfigured } from '@/adapters/aiSettingsStore'
 import { exportCleanKeyframePng } from '@/adapters/browserExport'
 import { isSupportedVideoFile } from '@/adapters/browserStorage'
+import { collectInstalledStamps } from '@/adapters/communityHubStore'
 import { AssetImg } from '@/components/AssetImg'
 import { CutVisualMedia } from '@/components/CutVisualMedia'
+import type { AiProviderId } from '@/core/aiGeneration'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta, projectStoryForFormat } from '@/core/formats'
 import {
   AI_VIDEO_ENGINE_SPECS,
@@ -59,7 +66,12 @@ const AI_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
   { value: 'comfy_external', label: 'ComfyUI JSON' },
 ]
 
-export function CutInspector() {
+interface CutInspectorProps {
+  onOpenAiSettings?: () => void
+  onOpenCommunityHub?: (tab?: 'stamps' | 'templates' | 'import') => void
+}
+
+export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspectorProps = {}) {
   const {
     doc,
     activeFormat,
@@ -91,6 +103,13 @@ export function CutInspector() {
     clearCutFormatOverride,
     toggleCutFormatHiddenOverlay,
     libraryItems,
+    installedCommunityPacks,
+    aiSettings,
+    aiGeneratingCutId,
+    aiGenerationStatus,
+    updateAiSettings,
+    generateCutTakeWithAi,
+    insertCommunityStampToCut,
     saveTakeToLibrary,
     uploadVisualToLibrary,
     saveAnchorToLibrary,
@@ -103,11 +122,18 @@ export function CutInspector() {
 
   const { lang, t } = useT()
   const [tab, setTab] = useState<'story' | 'visual' | 'library' | 'doc'>('story')
+  const [notesSectionOpen, setNotesSectionOpen] = useState(false)
+  const [cameraAdvancedOpen, setCameraAdvancedOpen] = useState(false)
+  const [aiGenOpen, setAiGenOpen] = useState(false)
+  const [formatOverrideOpen, setFormatOverrideOpen] = useState(false)
+  const [handoffOpen, setHandoffOpen] = useState(false)
   const [libraryScope, setLibraryScope] = useState<'series' | 'all'>('series')
   const [promptMode, setPromptMode] = useState<PromptOutputMode>('paste_ready')
   const [anchorName, setAnchorName] = useState('')
   const [anchorSummary, setAnchorSummary] = useState('')
   const [cutRefTitle, setCutRefTitle] = useState('')
+  const [genSeedInput, setGenSeedInput] = useState('')
+  const installedCommunityStamps = collectInstalledStamps(installedCommunityPacks)
 
   const aiTarget = preferredAiTarget
   const setAiTarget = setPreferredAiTarget
@@ -716,68 +742,17 @@ export function CutInspector() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.captionLabel')}
-                    </label>
-                    <input
-                      value={cut.narrative.caption}
-                      onChange={(e) => updateNarrative(cut.id, { caption: e.target.value })}
-                      placeholder={t('inspector.captionPlaceholder')}
-                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.notesLabel')}
-                    </label>
-                    <input
-                      value={cut.narrative.notes ?? ''}
-                      onChange={(e) => updateNarrative(cut.id, { notes: e.target.value })}
-                      placeholder={t('inspector.notesPlaceholder')}
-                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                    />
-                  </div>
-                </div>
               </section>
 
-              {/* Direction */}
-              <section className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
-                  {t('inspector.directionTitle')}
-                </span>
+              {/* Core Direction (Shot Size & Duration) */}
+              <section className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                 <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.aspectRatio')}
-                    </label>
-                    <select
-                      value={ratioOverrideValue}
-                      onChange={(e) =>
-                        updateDirection(cut.id, {
-                          aspectRatio: e.target.value
-                            ? (e.target.value as StoryboardAspectRatio)
-                            : undefined,
-                        })
-                      }
-                      className={selectCls}
-                    >
-                      <option value="">
-                        {t('inspector.inheritFormat', { ratio: formatMeta.shortBadge })}
-                      </option>
-                      {aspectOptions.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
                   <div>
                     <label className="mb-1 block text-[11px] text-zinc-500">
                       {t('inspector.shotSize')}
                     </label>
                     <select
+                      data-testid="inspector-shot-size"
                       value={cut.direction.shotSize || 'MS'}
                       onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
                       className={selectCls}
@@ -789,45 +764,6 @@ export function CutInspector() {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.cameraAngle')}
-                    </label>
-                    <select
-                      value={cut.direction.cameraAngle || 'Eye'}
-                      onChange={(e) => updateDirection(cut.id, { cameraAngle: e.target.value })}
-                      className={selectCls}
-                    >
-                      {ANGLE_OPTIONS.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.cameraMove')}
-                    </label>
-                    <select
-                      value={cut.direction.cameraMove || 'Static'}
-                      onChange={(e) => updateDirection(cut.id, { cameraMove: e.target.value })}
-                      className={selectCls}
-                    >
-                      {cut.direction.cameraMove &&
-                        !MOVE_OPTIONS.includes(cut.direction.cameraMove) && (
-                          <option value={cut.direction.cameraMove}>{cut.direction.cameraMove}</option>
-                        )}
-                      {MOVE_OPTIONS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="mb-1 block text-[11px] text-zinc-500">
                       {t('inspector.durationSec')}
@@ -849,32 +785,173 @@ export function CutInspector() {
                       className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 dark:border-zinc-800"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('inspector.cutGutter', {
-                        px:
-                          projectedCut?.effectiveGutterPx ??
-                          cut.direction.gutterAfterPx ??
-                          formatMeta.defaultGutterPx,
-                      })}
-                    </label>
-                    <input
-                      type="range"
-                      min={0}
-                      max={240}
-                      step={8}
-                      value={
-                        projectedCut?.effectiveGutterPx ??
-                        cut.direction.gutterAfterPx ??
-                        formatMeta.defaultGutterPx
-                      }
-                      onChange={(e) =>
-                        updateDirection(cut.id, { gutterAfterPx: Number(e.target.value) })
-                      }
-                      className="mt-2 w-full accent-indigo-600"
-                    />
-                  </div>
                 </div>
+              </section>
+
+              {/* Collapsible Caption & Director Notes */}
+              <section className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-testid="inspector-notes-toggle"
+                  aria-expanded={notesSectionOpen}
+                  onClick={() => setNotesSectionOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left text-xs font-semibold text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <span>{t('inspector.notesSection')}</span>
+                    {(cut.narrative.caption.trim() || cut.narrative.notes?.trim()) && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                    )}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                      notesSectionOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {notesSectionOpen && (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] text-zinc-500">
+                        {t('inspector.captionLabel')}
+                      </label>
+                      <input
+                        value={cut.narrative.caption}
+                        onChange={(e) => updateNarrative(cut.id, { caption: e.target.value })}
+                        placeholder={t('inspector.captionPlaceholder')}
+                        className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] text-zinc-500">
+                        {t('inspector.notesLabel')}
+                      </label>
+                      <input
+                        value={cut.narrative.notes ?? ''}
+                        onChange={(e) => updateNarrative(cut.id, { notes: e.target.value })}
+                        placeholder={t('inspector.notesPlaceholder')}
+                        className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                      />
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Collapsible Camera, Ratio & Gutter */}
+              <section className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-testid="inspector-camera-toggle"
+                  aria-expanded={cameraAdvancedOpen}
+                  onClick={() => setCameraAdvancedOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left text-xs font-semibold text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                >
+                  <span>{t('inspector.cameraAdvanced')}</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="font-mono text-[10px] font-normal text-zinc-400">
+                      {cut.direction.cameraAngle || 'Eye'} · {cut.direction.cameraMove || 'Static'}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                        cameraAdvancedOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+                {cameraAdvancedOpen && (
+                  <div className="mt-2 space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] text-zinc-500">
+                          {t('inspector.aspectRatio')}
+                        </label>
+                        <select
+                          value={ratioOverrideValue}
+                          onChange={(e) =>
+                            updateDirection(cut.id, {
+                              aspectRatio: e.target.value
+                                ? (e.target.value as StoryboardAspectRatio)
+                                : undefined,
+                            })
+                          }
+                          className={selectCls}
+                        >
+                          <option value="">
+                            {t('inspector.inheritFormat', { ratio: formatMeta.shortBadge })}
+                          </option>
+                          {aspectOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-zinc-500">
+                          {t('inspector.cameraAngle')}
+                        </label>
+                        <select
+                          value={cut.direction.cameraAngle || 'Eye'}
+                          onChange={(e) => updateDirection(cut.id, { cameraAngle: e.target.value })}
+                          className={selectCls}
+                        >
+                          {ANGLE_OPTIONS.map((a) => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-zinc-500">
+                          {t('inspector.cameraMove')}
+                        </label>
+                        <select
+                          value={cut.direction.cameraMove || 'Static'}
+                          onChange={(e) => updateDirection(cut.id, { cameraMove: e.target.value })}
+                          className={selectCls}
+                        >
+                          {cut.direction.cameraMove &&
+                            !MOVE_OPTIONS.includes(cut.direction.cameraMove) && (
+                              <option value={cut.direction.cameraMove}>
+                                {cut.direction.cameraMove}
+                              </option>
+                            )}
+                          {MOVE_OPTIONS.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-zinc-500">
+                          {t('inspector.cutGutter', {
+                            px:
+                              projectedCut?.effectiveGutterPx ??
+                              cut.direction.gutterAfterPx ??
+                              formatMeta.defaultGutterPx,
+                          })}
+                        </label>
+                        <input
+                          type="range"
+                          min={0}
+                          max={240}
+                          step={8}
+                          value={
+                            projectedCut?.effectiveGutterPx ??
+                            cut.direction.gutterAfterPx ??
+                            formatMeta.defaultGutterPx
+                          }
+                          onChange={(e) =>
+                            updateDirection(cut.id, { gutterAfterPx: Number(e.target.value) })
+                          }
+                          className="mt-2 w-full accent-indigo-600"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </section>
             </div>
           ) : tab === 'library' ? (
@@ -1060,6 +1137,48 @@ export function CutInspector() {
                   ))}
                 </div>
               )}
+
+              {/* Community Stamp Packs Quick-Insert & Hub Entry */}
+              <div className="space-y-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                    {t('hub.installedStampsLabel', { count: installedCommunityStamps.length })}
+                  </span>
+                  {onOpenCommunityHub && (
+                    <button
+                      type="button"
+                      data-testid="library-open-hub-btn"
+                      onClick={() => onOpenCommunityHub('stamps')}
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2 py-1 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                    >
+                      <PackagePlus className="h-3 w-3" />
+                      <span>{t('hub.browseCommunityBtn')}</span>
+                    </button>
+                  )}
+                </div>
+                {installedCommunityStamps.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {installedCommunityStamps.map((cs) => {
+                      const label = lang === 'ko' && cs.nameKo ? cs.nameKo : cs.name
+                      return (
+                        <button
+                          key={`${cs.packId}:${cs.id}`}
+                          type="button"
+                          disabled={!cut}
+                          onClick={() => {
+                            if (!cut) return
+                            insertCommunityStampToCut(cut.id, cs)
+                            showToast(t('toolbar.stampAdded', { label }))
+                          }}
+                          className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-medium text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           ) : cut ? (
             <div className="space-y-5 pb-6">
@@ -1211,291 +1330,444 @@ export function CutInspector() {
                 )}
               </section>
 
-              {/* Non-Destructive Per-Format Overrides (AUF v3 OpenUSD LIVRPS) */}
-              <section
-                data-testid="format-override-panel"
-                className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-200">
-                    <Crosshair className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>{t('override.title', { format: formatDisplay.badge })}</span>
+              {/* Collapsible Accordion 1: In-App BYOK AI & Local ComfyUI Take Generator */}
+              <div className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-testid="inspector-ai-gen-toggle"
+                  aria-expanded={aiGenOpen || aiGeneratingCutId === cut.id}
+                  onClick={() => setAiGenOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left text-xs font-semibold text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>{t('ai.panelTitle')}</span>
                   </span>
-                  {projectedCut?.hasFormatOverride && (
-                    <button
-                      type="button"
-                      data-testid="reset-format-override-btn"
-                      onClick={() => {
-                        clearCutFormatOverride(cut.id, activeFormat)
-                        showToast(t('override.resetToast', { format: formatDisplay.badge }))
-                      }}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
-                    >
-                      <RotateCcw className="h-2.5 w-2.5" />
-                      {t('override.resetBtn')}
-                    </button>
-                  )}
-                </div>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                      aiGenOpen || aiGeneratingCutId === cut.id ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-                {/* Interactive Focal Point Pad */}
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
-                    <span>{t('override.focalPoint')}</span>
-                    <span className="font-mono text-[10px]">
-                      {Math.round(activeFocalX * 100)}%, {Math.round(activeFocalY * 100)}%
-                    </span>
-                  </div>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    data-testid="focal-point-pad"
-                    aria-label={t('override.focalPoint')}
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect()
-                      const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-                      const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
-                      setCutFormatOverride(cut.id, activeFormat, {
-                        focalPoint: {
-                          x: Math.round(x * 100) / 100,
-                          y: Math.round(y * 100) / 100,
-                        },
-                      })
-                    }}
-                    className="relative h-20 w-full cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
-                  >
-                    <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
-                    <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
-                    <span
-                      style={{
-                        left: `${activeFocalX * 100}%`,
-                        top: `${activeFocalY * 100}%`,
-                      }}
-                      className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-indigo-600 shadow"
-                    />
-                  </div>
-                </div>
-
-                {/* Crop Zoom & Per-Format Timing */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
-                      <span>{t('override.cropZoom')}</span>
-                      <span className="font-mono text-[10px]">{activeCropZoom.toFixed(2)}x</span>
-                    </label>
-                    <input
-                      type="range"
-                      data-testid="format-crop-zoom-slider"
-                      min={1}
-                      max={2.5}
-                      step={0.05}
-                      value={activeCropZoom}
-                      onChange={(e) =>
-                        setCutFormatOverride(cut.id, activeFormat, {
-                          cropZoom: Number(e.target.value),
-                        })
-                      }
-                      className="mt-1.5 w-full accent-indigo-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
-                      {t('override.durationSec')}
-                    </label>
-                    <input
-                      type="number"
-                      min={0.3}
-                      max={30}
-                      step={0.1}
-                      value={((activeFmtOverride?.durationMs ?? effectiveDurationMs) / 1000).toFixed(1)}
-                      onChange={(e) => {
-                        const sec = Number(e.target.value)
-                        if (Number.isFinite(sec) && sec >= 0.3) {
-                          setCutFormatOverride(cut.id, activeFormat, {
-                            durationMs: Math.round(sec * 1000),
-                          })
-                        }
-                      }}
-                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                    />
-                  </div>
-                </div>
-
-                {/* Per-Format Overlay Visibility Toggles */}
-                {cut.visuals.overlays.length > 0 && (
-                  <div className="space-y-1">
-                    <span className="block text-[11px] text-zinc-500">
-                      {t('override.overlayVisibility')}
-                    </span>
-                    <div className="space-y-1">
-                      {cut.visuals.overlays.map((ov, ovIdx) => {
-                        const isHidden = activeHiddenSet.has(ov.id)
-                        return (
-                          <button
-                            key={ov.id}
-                            type="button"
-                            data-testid={`toggle-format-overlay-${ovIdx}`}
-                            onClick={() =>
-                              toggleCutFormatHiddenOverlay(cut.id, activeFormat, ov.id)
-                            }
-                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11px] transition ${
-                              isHidden
-                                ? 'border-zinc-200 bg-zinc-100/70 text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900/70'
-                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200'
-                            }`}
-                          >
-                            <span className="truncate">
-                              {ov.text?.trim() || `${ov.type} #${ovIdx + 1}`}
-                            </span>
-                            {isHidden ? (
-                              <EyeOff className="h-3 w-3 shrink-0 text-zinc-400" />
-                            ) : (
-                              <Eye className="h-3 w-3 shrink-0 text-indigo-500" />
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              {/* Per-Cut Refs */}
-              <section className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
-                  {t('inspector.cutRefsTitle', { count: cut.refs.length })}
-                </span>
-
-                {cut.refs.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {cut.refs.map((ref) => (
-                      <span
-                        key={ref.id}
-                        className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                      >
-                        <Tag className="h-2.5 w-2.5 text-indigo-500" />
-                        <span>{ref.title}</span>
+                {(aiGenOpen || aiGeneratingCutId === cut.id) && (
+                  <section data-testid="ai-generate-panel" className="mt-2 space-y-2">
+                    <div className="flex items-center justify-end gap-2">
+                      {onOpenAiSettings && (
                         <button
                           type="button"
-                          onClick={() => removeCutRef(cut.id, ref.id)}
-                          aria-label={ref.title}
-                          className="rounded-full p-0.5 text-zinc-400 hover:text-red-500"
+                          data-testid="ai-settings-btn"
+                          onClick={onOpenAiSettings}
+                          aria-label={t('ai.settingsTitle')}
+                          title={t('ai.settingsTitle')}
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300"
                         >
-                          <X className="h-2.5 w-2.5" />
+                          <Settings2 className="h-3 w-3" />
+                          <span>{t('ai.keysBtn')}</span>
                         </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-1.5">
-                  <input
-                    value={cutRefTitle}
-                    onChange={(e) => setCutRefTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        handleAddCutRef()
-                      }
-                    }}
-                    placeholder={t('inspector.anchorNamePlaceholder')}
-                    className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddCutRef}
-                    disabled={!cutRefTitle.trim()}
-                    className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    <Plus className="h-3 w-3" />
-                    {t('inspector.addCutRef')}
-                  </button>
-                </div>
-              </section>
-
-              {/* AI Handoff */}
-              <section className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
-                    {t('inspector.aiHandoffTitle')}
-                  </span>
-                  {engineSpec && durationSnap && (
-                    <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
-                      {durationSnap.requestedSec.toFixed(1)}s → {engineSpec.shortName}{' '}
-                      {durationSnap.snappedSec}s
-                    </span>
-                  )}
-                </div>
-                <textarea
-                  rows={3}
-                  value={cut.externalBrief ?? ''}
-                  onChange={(e) => updateExternalBrief(cut.id, e.target.value)}
-                  placeholder={t('inspector.aiBriefPlaceholder')}
-                  className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-brand focus:outline-none dark:border-zinc-800"
-                />
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={aiTarget}
-                    onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
-                    className={selectCls}
-                  >
-                    {AI_TARGETS.map((tgt) => (
-                      <option key={tgt.value} value={tgt.value}>
-                        {tgt.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyBrief()}
-                    className="flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
-                  >
-                    <Copy className="h-3 w-3" />
-                    {t('inspector.copy')}
-                  </button>
-                </div>
-
-                {isAiVideoEngine(aiTarget) && (
-                  <div className="flex items-center justify-between gap-1.5">
-                    <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-                      <button
-                        type="button"
-                        onClick={() => setPromptMode('paste_ready')}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
-                          promptMode === 'paste_ready'
-                            ? 'bg-brand text-white'
-                            : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
-                        }`}
-                      >
-                        {t('export.modePasteReady')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPromptMode('structured')}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
-                          promptMode === 'structured'
-                            ? 'bg-brand text-white'
-                            : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
-                        }`}
-                      >
-                        {t('export.modeStructured')}
-                      </button>
+                      )}
                     </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <select
+                        data-testid="ai-provider-select"
+                        aria-label={t('ai.providerLabel')}
+                        value={aiSettings.activeProvider}
+                        onChange={(e) =>
+                          updateAiSettings({ activeProvider: e.target.value as AiProviderId })
+                        }
+                        className={selectCls}
+                      >
+                        <option value="gemini_image">Gemini / Imagen (BYOK)</option>
+                        <option value="openai_image">OpenAI Images (BYOK)</option>
+                        <option value="fal_media">Fal.ai Img/Video (BYOK)</option>
+                        <option value="comfyui_local">Local ComfyUI (8188)</option>
+                        <option value="custom_openai">Custom OpenAI API</option>
+                      </select>
+                      <input
+                        type="number"
+                        data-testid="ai-seed-input"
+                        value={genSeedInput}
+                        onChange={(e) => setGenSeedInput(e.target.value)}
+                        placeholder={t('ai.seedPlaceholder')}
+                        aria-label={t('ai.seedPlaceholder')}
+                        className="w-20 shrink-0 rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs font-mono focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                      />
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => void handleDownloadKeyframe()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                      title={t('inspector.saveKeyframeDesc')}
+                      data-testid="ai-generate-btn"
+                      disabled={aiGeneratingCutId !== null}
+                      onClick={() => {
+                        if (!isProviderConfigured(aiSettings, aiSettings.activeProvider)) {
+                          showToast(t('ai.configureFirst'), 'error')
+                          onOpenAiSettings?.()
+                          return
+                        }
+                        const parsedSeed =
+                          genSeedInput.trim() !== '' && Number.isFinite(Number(genSeedInput))
+                            ? Number(genSeedInput)
+                            : undefined
+                        void generateCutTakeWithAi(cut.id, {
+                          provider: aiSettings.activeProvider,
+                          seed: parsedSeed,
+                        })
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
                     >
-                      <Download className="h-3 w-3 text-brand" />
-                      {t('inspector.saveKeyframe')}
+                      {aiGeneratingCutId === cut.id ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span className="truncate">
+                            {aiGenerationStatus || t('ai.statusGenerating')}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          <span>{t('ai.generateTakeBtn')}</span>
+                        </>
+                      )}
                     </button>
+                    <p className="text-[10px] leading-snug text-zinc-400">
+                      {t('ai.autoInjectHint')}
+                    </p>
+                  </section>
+                )}
+              </div>
+
+              {/* Collapsible Accordion 2: Non-Destructive Per-Format Overrides */}
+              <div className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-testid="inspector-format-override-toggle"
+                  aria-expanded={formatOverrideOpen}
+                  onClick={() => setFormatOverrideOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left text-xs font-semibold text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <Crosshair className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>{t('override.title', { format: formatDisplay.badge })}</span>
+                    {projectedCut?.hasFormatOverride && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                    )}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                      formatOverrideOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {formatOverrideOpen && (
+                  <section data-testid="format-override-panel" className="mt-2 space-y-2.5">
+                    {projectedCut?.hasFormatOverride && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          data-testid="reset-format-override-btn"
+                          onClick={() => {
+                            clearCutFormatOverride(cut.id, activeFormat)
+                            showToast(t('override.resetToast', { format: formatDisplay.badge }))
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          {t('override.resetBtn')}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Interactive Focal Point Pad */}
+                    <div>
+                      <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                        <span>{t('override.focalPoint')}</span>
+                        <span className="font-mono text-[10px]">
+                          {Math.round(activeFocalX * 100)}%, {Math.round(activeFocalY * 100)}%
+                        </span>
+                      </div>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        data-testid="focal-point-pad"
+                        aria-label={t('override.focalPoint')}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect()
+                          const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+                          const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+                          setCutFormatOverride(cut.id, activeFormat, {
+                            focalPoint: {
+                              x: Math.round(x * 100) / 100,
+                              y: Math.round(y * 100) / 100,
+                            },
+                          })
+                        }}
+                        className="relative h-20 w-full cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                      >
+                        <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
+                        <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
+                        <span
+                          style={{
+                            left: `${activeFocalX * 100}%`,
+                            top: `${activeFocalY * 100}%`,
+                          }}
+                          className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-indigo-600 shadow"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Crop Zoom & Per-Format Timing */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                          <span>{t('override.cropZoom')}</span>
+                          <span className="font-mono text-[10px]">{activeCropZoom.toFixed(2)}x</span>
+                        </label>
+                        <input
+                          type="range"
+                          data-testid="format-crop-zoom-slider"
+                          min={1}
+                          max={2.5}
+                          step={0.05}
+                          value={activeCropZoom}
+                          onChange={(e) =>
+                            setCutFormatOverride(cut.id, activeFormat, {
+                              cropZoom: Number(e.target.value),
+                            })
+                          }
+                          className="mt-1.5 w-full accent-indigo-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-zinc-500">
+                          {t('override.durationSec')}
+                        </label>
+                        <input
+                          type="number"
+                          min={0.3}
+                          max={30}
+                          step={0.1}
+                          value={((activeFmtOverride?.durationMs ?? effectiveDurationMs) / 1000).toFixed(1)}
+                          onChange={(e) => {
+                            const sec = Number(e.target.value)
+                            if (Number.isFinite(sec) && sec >= 0.3) {
+                              setCutFormatOverride(cut.id, activeFormat, {
+                                durationMs: Math.round(sec * 1000),
+                              })
+                            }
+                          }}
+                          className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Per-Format Overlay Visibility Toggles */}
+                    {cut.visuals.overlays.length > 0 && (
+                      <div className="space-y-1">
+                        <span className="block text-[11px] text-zinc-500">
+                          {t('override.overlayVisibility')}
+                        </span>
+                        <div className="space-y-1">
+                          {cut.visuals.overlays.map((ov, ovIdx) => {
+                            const isHidden = activeHiddenSet.has(ov.id)
+                            return (
+                              <button
+                                key={ov.id}
+                                type="button"
+                                data-testid={`toggle-format-overlay-${ovIdx}`}
+                                onClick={() =>
+                                  toggleCutFormatHiddenOverlay(cut.id, activeFormat, ov.id)
+                                }
+                                className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11px] transition ${
+                                  isHidden
+                                    ? 'border-zinc-200 bg-zinc-100/70 text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900/70'
+                                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200'
+                                }`}
+                              >
+                                <span className="truncate">
+                                  {ov.text?.trim() || `${ov.type} #${ovIdx + 1}`}
+                                </span>
+                                {isHidden ? (
+                                  <EyeOff className="h-3 w-3 shrink-0 text-zinc-400" />
+                                ) : (
+                                  <Eye className="h-3 w-3 shrink-0 text-indigo-500" />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </div>
+
+              {/* Collapsible Accordion 3: AI Prompt & Cut References */}
+              <div className="border-t border-zinc-100 pt-2.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  data-testid="inspector-handoff-toggle"
+                  aria-expanded={handoffOpen}
+                  onClick={() => setHandoffOpen((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg py-1.5 text-left text-xs font-semibold text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-200 dark:hover:text-white"
+                >
+                  <span>{t('inspector.handoffSection')}</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-normal text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                      {engineSpec ? engineSpec.shortName : AI_TARGETS.find((tgt) => tgt.value === aiTarget)?.label}
+                      {cut.refs.length > 0 ? ` · ${cut.refs.length}` : ''}
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                        handoffOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                {handoffOpen && (
+                  <div className="mt-2 space-y-4">
+                    {/* Per-Cut Refs */}
+                    <section className="space-y-2">
+                      <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
+                        {t('inspector.cutRefsTitle', { count: cut.refs.length })}
+                      </span>
+
+                      {cut.refs.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {cut.refs.map((ref) => (
+                            <span
+                              key={ref.id}
+                              className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                            >
+                              <Tag className="h-2.5 w-2.5 text-indigo-500" />
+                              <span>{ref.title}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeCutRef(cut.id, ref.id)}
+                                aria-label={ref.title}
+                                className="rounded-full p-0.5 text-zinc-400 hover:text-red-500"
+                              >
+                                <X className="h-2.5 w-2.5" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={cutRefTitle}
+                          onChange={(e) => setCutRefTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              handleAddCutRef()
+                            }
+                          }}
+                          placeholder={t('inspector.anchorNamePlaceholder')}
+                          className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddCutRef}
+                          disabled={!cutRefTitle.trim()}
+                          className="flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                        >
+                          <Plus className="h-3 w-3" />
+                          {t('inspector.addCutRef')}
+                        </button>
+                      </div>
+                    </section>
+
+                    {/* AI Handoff */}
+                    <section className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
+                          {t('inspector.aiHandoffTitle')}
+                        </span>
+                        {engineSpec && durationSnap && (
+                          <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
+                            {durationSnap.requestedSec.toFixed(1)}s → {engineSpec.shortName}{' '}
+                            {durationSnap.snappedSec}s
+                          </span>
+                        )}
+                      </div>
+                      <textarea
+                        rows={3}
+                        value={cut.externalBrief ?? ''}
+                        onChange={(e) => updateExternalBrief(cut.id, e.target.value)}
+                        placeholder={t('inspector.aiBriefPlaceholder')}
+                        className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-brand focus:outline-none dark:border-zinc-800"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          value={aiTarget}
+                          onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
+                          className={selectCls}
+                        >
+                          {AI_TARGETS.map((tgt) => (
+                            <option key={tgt.value} value={tgt.value}>
+                              {tgt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyBrief()}
+                          className="flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+                        >
+                          <Copy className="h-3 w-3" />
+                          {t('inspector.copy')}
+                        </button>
+                      </div>
+
+                      {isAiVideoEngine(aiTarget) && (
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                            <button
+                              type="button"
+                              onClick={() => setPromptMode('paste_ready')}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                                promptMode === 'paste_ready'
+                                  ? 'bg-brand text-white'
+                                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                              }`}
+                            >
+                              {t('export.modePasteReady')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPromptMode('structured')}
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                                promptMode === 'structured'
+                                  ? 'bg-brand text-white'
+                                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                              }`}
+                            >
+                              {t('export.modeStructured')}
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void handleDownloadKeyframe()}
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                            title={t('inspector.saveKeyframeDesc')}
+                          >
+                            <Download className="h-3 w-3 text-brand" />
+                            {t('inspector.saveKeyframe')}
+                          </button>
+                        </div>
+                      )}
+
+                      <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                        {compiledCutPrompt}
+                      </pre>
+                    </section>
                   </div>
                 )}
-
-                <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                  {compiledCutPrompt}
-                </pre>
-              </section>
+              </div>
             </div>
           ) : null}
         </div>

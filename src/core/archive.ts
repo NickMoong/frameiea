@@ -154,12 +154,18 @@ export function mimeToExtension(mime: string): string {
       return 'gif'
     case 'image/svg+xml':
       return 'svg'
+    case 'image/bmp':
+      return 'bmp'
     case 'image/avif':
       return 'avif'
     case 'video/mp4':
       return 'mp4'
     case 'video/webm':
       return 'webm'
+    case 'video/quicktime':
+      return 'mov'
+    case 'video/ogg':
+      return 'ogv'
     case 'audio/mpeg':
       return 'mp3'
     case 'audio/wav':
@@ -185,12 +191,19 @@ export function extensionToMime(ext: string): string {
       return 'image/gif'
     case 'svg':
       return 'image/svg+xml'
+    case 'bmp':
+      return 'image/bmp'
     case 'avif':
       return 'image/avif'
     case 'mp4':
+    case 'm4v':
       return 'video/mp4'
     case 'webm':
       return 'video/webm'
+    case 'mov':
+      return 'video/quicktime'
+    case 'ogv':
+      return 'video/ogg'
     case 'mp3':
       return 'audio/mpeg'
     case 'wav':
@@ -212,6 +225,8 @@ function isPreCompressedMime(mime: string): boolean {
     lower === 'image/avif' ||
     lower === 'video/mp4' ||
     lower === 'video/webm' ||
+    lower === 'video/quicktime' ||
+    lower === 'video/ogg' ||
     lower === 'audio/mpeg' ||
     lower === 'audio/ogg'
   )

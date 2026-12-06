@@ -8,6 +8,7 @@ import { fileURLToPath, URL } from 'node:url'
  *   - `dist-sdk/auf-cli.mjs`
  */
 export default defineConfig({
+  publicDir: false,
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

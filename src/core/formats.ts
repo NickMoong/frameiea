@@ -513,6 +513,82 @@ export function generateSrtFromDoc(
   return blocks.join('\n\n') + (blocks.length > 0 ? '\n' : '')
 }
 
+export type RecommendedExportId =
+  | 'remix_sheet'
+  | 'animatic_video'
+  | 'cuts_png'
+  | 'webtoon_800'
+  | 'webtoon_1600'
+  | 'pdf'
+  | 'srt'
+  | 'sns_pack'
+  | 'otio'
+  | 'capcut'
+  | 'ai_tab_shortcut'
+
+/** Niche-focused primary deliverables recommended first for each format projection. */
+export const RECOMMENDED_EXPORTS_BY_FORMAT: Record<FrameieaFormatId, readonly RecommendedExportId[]> = {
+  webtoon: ['webtoon_800', 'remix_sheet', 'pdf', 'cuts_png'],
+  shorts: ['animatic_video', 'srt', 'capcut', 'ai_tab_shortcut'],
+  film: ['animatic_video', 'otio', 'ai_tab_shortcut', 'remix_sheet'],
+  sns: ['cuts_png', 'sns_pack', 'remix_sheet', 'pdf'],
+  animation: ['animatic_video', 'remix_sheet', 'cuts_png', 'pdf'],
+}
+
+export function getRecommendedExportIds(formatId: FrameieaFormatId): readonly RecommendedExportId[] {
+  return RECOMMENDED_EXPORTS_BY_FORMAT[formatId] ?? RECOMMENDED_EXPORTS_BY_FORMAT.webtoon
+}
+
+export const MIN_CUT_DURATION_MS = 300
+export const MAX_CUT_DURATION_MS = 30_000
+
+/** Nudges cut timing safely during live animatic pacing review without float drift. */
+export function nudgeCutDurationMs(currentMs: number, deltaMs: number): number {
+  const safeBase = Number.isFinite(currentMs) ? currentMs : 2500
+  const safeDelta = Number.isFinite(deltaMs) ? deltaMs : 0
+  const next = Math.round((safeBase + safeDelta) / 100) * 100
+  return Math.max(MIN_CUT_DURATION_MS, Math.min(MAX_CUT_DURATION_MS, next))
+}
+
+export interface AnimaticRhythmSummary {
+  cutCount: number
+  totalDurationMs: number
+  averageCutDurationMs: number
+  openingHookMs: number
+  hookStatus: 'ok' | 'warn' | 'none'
+  runtimeCapStatus: 'ok' | 'warn' | 'none'
+  warningCount: number
+  healthy: boolean
+}
+
+/** Computes live director pacing telemetry for the $0 Animatic HUD. */
+export function computeAnimaticRhythmSummary(
+  projection: StoryFormatProjection,
+): AnimaticRhythmSummary {
+  const cutCount = projection.cuts.length
+  const totalDurationMs = projection.totalDurationMs
+  const averageCutDurationMs = cutCount > 0 ? Math.round(totalDurationMs / cutCount) : 0
+  const openingHookMs = projection.cuts[0]?.effectiveDurationMs ?? 0
+  const warningCount = projection.diagnostics.filter((d) => d.severity === 'warn').length
+
+  const isShorts = projection.formatId === 'shorts'
+  const hookStatus: AnimaticRhythmSummary['hookStatus'] =
+    isShorts && cutCount > 0 ? (openingHookMs <= 3000 ? 'ok' : 'warn') : 'none'
+  const runtimeCapStatus: AnimaticRhythmSummary['runtimeCapStatus'] =
+    isShorts && cutCount > 0 ? (totalDurationMs <= 60_000 ? 'ok' : 'warn') : 'none'
+
+  return {
+    cutCount,
+    totalDurationMs,
+    averageCutDurationMs,
+    openingHookMs,
+    hookStatus,
+    runtimeCapStatus,
+    warningCount,
+    healthy: cutCount > 0 && warningCount === 0,
+  }
+}
+
 export function generateSnsCarouselCopy(
   doc: StoryboardDocument,
   lang: Lang = 'en',

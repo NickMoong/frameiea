@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FolderOpen, FolderSync, Layers, Plus, Sparkles, Trash2, Unlink, Upload, X } from 'lucide-react'
+import { FolderOpen, FolderSync, Layers, PackagePlus, Plus, Sparkles, Trash2, Unlink, Upload, X } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
 import { importUnifiedStoryboardFile } from '@/adapters/browserExport'
+import { collectInstalledTemplates } from '@/adapters/communityHubStore'
 import { isFileSystemAccessSupported } from '@/adapters/fileSystemWorkspace'
 import { getDocumentSeriesTitle } from '@/adapters/indexedDbWorkspace'
 import type { ProjectSummary } from '@/adapters/ports/storageAdapter'
@@ -9,6 +10,7 @@ import { inferFormatFromDoc } from '@/core/formats'
 import { FRAMEIEA_PRESETS, getPresetDisplay, type FrameieaPresetKey } from '@/core/presets'
 import {
   createTemplateDocument,
+  getStarterTemplateDisplay,
   STARTER_TEMPLATES,
   type StarterTemplateId,
 } from '@/core/templates'
@@ -19,12 +21,18 @@ import { useFrameieaStore } from '@/store/useFrameieaStore'
 interface ProjectSwitcherModalProps {
   open: boolean
   onClose: () => void
+  onOpenCommunityHub?: (tab?: 'stamps' | 'templates' | 'import') => void
 }
 
-export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProps) {
+export function ProjectSwitcherModal({
+  open,
+  onClose,
+  onOpenCommunityHub,
+}: ProjectSwitcherModalProps) {
   const {
     doc,
     projects,
+    installedCommunityPacks,
     boundFolderName,
     bindLocalFolder,
     disconnectLocalFolder,
@@ -34,6 +42,7 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
     switchProject,
     deleteProject,
     replaceDocument,
+    loadCommunityTemplate,
     showToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
@@ -41,6 +50,10 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
   const [newSeriesTitle, setNewSeriesTitle] = useState('')
   const fsSupported = isFileSystemAccessSupported()
   const activeSeriesTitle = getDocumentSeriesTitle(doc)
+  const installedTemplates = useMemo(
+    () => collectInstalledTemplates(installedCommunityPacks),
+    [installedCommunityPacks],
+  )
 
   const seriesGroups = useMemo(() => {
     const groups = new Map<
@@ -256,15 +269,26 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
 
         {/* 1-Click Starter Templates */}
         <div className="mb-6">
-          <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            <Sparkles className="h-3.5 w-3.5" />
-            {t('project.templatesSection')}
-          </h3>
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <Sparkles className="h-3.5 w-3.5" />
+              {t('project.templatesSection')}
+            </h3>
+            {onOpenCommunityHub && (
+              <button
+                type="button"
+                data-testid="switcher-open-hub-btn"
+                onClick={() => onOpenCommunityHub('templates')}
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+              >
+                <PackagePlus className="h-3 w-3" />
+                <span>{t('hub.browseCommunityBtn')}</span>
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {STARTER_TEMPLATES.map((tpl) => {
-              const title = lang === 'ko' ? tpl.titleKo : tpl.title
-              const badge = lang === 'ko' ? tpl.badgeKo : tpl.badge
-              const desc = lang === 'ko' ? tpl.descriptionKo : tpl.description
+              const display = getStarterTemplateDisplay(tpl, lang)
               return (
                 <button
                   key={tpl.id}
@@ -274,17 +298,51 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
                 >
                   <div className="mb-1 flex w-full items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                      {title}
+                      {display.title}
                     </span>
                     <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-200">
+                      {display.badge}
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
+                    {display.description}
+                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                    <Sparkles className="h-3 w-3" />
+                    {t('project.useTemplateBtn')}
+                  </span>
+                </button>
+              )
+            })}
+            {installedTemplates.map((tpl) => {
+              const title = lang === 'ko' && tpl.titleKo ? tpl.titleKo : tpl.title
+              const badge = lang === 'ko' && tpl.badgeKo ? tpl.badgeKo : tpl.badge
+              const desc = lang === 'ko' && tpl.descriptionKo ? tpl.descriptionKo : tpl.description
+              return (
+                <button
+                  key={`${tpl.packId}:${tpl.id}`}
+                  type="button"
+                  data-community-template-id={tpl.id}
+                  onClick={() => {
+                    loadCommunityTemplate(tpl)
+                    showToast(t('project.templateLoaded', { title }))
+                    onClose()
+                  }}
+                  className="flex flex-col items-start rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-3 text-left transition hover:border-emerald-500 hover:bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:hover:border-emerald-500"
+                >
+                  <div className="mb-1 flex w-full items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                      {title}
+                    </span>
+                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-200">
                       {badge}
                     </span>
                   </div>
                   <p className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
                     {desc}
                   </p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                    <Sparkles className="h-3 w-3" />
+                  <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <PackagePlus className="h-3 w-3" />
                     {t('project.useTemplateBtn')}
                   </span>
                 </button>

@@ -54,6 +54,7 @@ import {
   unpackAufArchive,
   type PackAufArchiveResult,
 } from '@/core/archive'
+import { stripOuterDialogueQuotes } from '@/core/dialogue'
 import {
   formatTimecode,
   generateSnsCarouselCopy,
@@ -86,7 +87,7 @@ import type {
   StoryboardDocument,
 } from '@/types/storyboard'
 
-function triggerDownload(blob: Blob, filename: string): void {
+export function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -819,6 +820,37 @@ function wrapCanvasText(
   return lines
 }
 
+function truncateCanvasLine(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string {
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  if (!normalized || ctx.measureText(normalized).width <= maxWidth) {
+    return normalized
+  }
+  const ellipsis = '…'
+  const ellipsisWidth = ctx.measureText(ellipsis).width
+  const budget = Math.max(0, maxWidth - ellipsisWidth)
+  let lo = 0
+  let hi = normalized.length
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (ctx.measureText(normalized.slice(0, mid)).width <= budget) {
+      lo = mid
+    } else {
+      hi = mid - 1
+    }
+  }
+  let cut = normalized.slice(0, lo).trimEnd()
+  const lastSpace = cut.lastIndexOf(' ')
+  if (lastSpace > Math.floor(cut.length * 0.65)) {
+    cut = cut.slice(0, lastSpace).trimEnd()
+  }
+  cut = cut.replace(/[,;:\-–—]+$/, '').trimEnd()
+  return `${cut}${ellipsis}`
+}
+
 const ACT_CANVAS_COLORS: Record<StoryboardAct, { bg: string; fg: string }> = {
   intro: { bg: 'rgba(16, 185, 129, 0.18)', fg: '#059669' },
   event: { bg: 'rgba(14, 165, 233, 0.18)', fg: '#0284c7' },
@@ -1070,7 +1102,48 @@ function drawOverlayToCanvas(
   const padY = Math.round(fontPx * 0.55)
 
   ctx.save()
-  ctx.font = `600 ${fontPx}px sans-serif`
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+
+  if (ov.type === 'subtitle') {
+    const subFontPx = Math.max(15, Math.round(minDim * 0.036))
+    const subLineH = Math.round(subFontPx * 1.38)
+    const subPadX = Math.round(subFontPx * 0.9)
+    const subPadY = Math.round(subFontPx * 0.42)
+    ctx.font = `600 ${subFontPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
+    const subLines = wrapCanvasText(ctx, rawText, width * 0.8, 3)
+    if (subLines.length === 0) {
+      ctx.restore()
+      return
+    }
+    const subMaxW = Math.max(...subLines.map((l) => ctx.measureText(l).width))
+    const subBoxW = Math.min(width * 0.88, subMaxW + subPadX * 2)
+    const subBoxH = subLines.length * subLineH + subPadY * 2
+    const subMargin = Math.round(minDim * 0.035)
+    const subCx = Math.max(subMargin + subBoxW / 2, Math.min(width - subMargin - subBoxW / 2, (ov.x / 100) * width))
+    const subCy = Math.max(subMargin + subBoxH / 2, Math.min(height - subMargin - subBoxH / 2, (ov.y / 100) * height))
+    const subLeft = subCx - subBoxW / 2
+    const subTop = subCy - subBoxH / 2
+
+    // Soft cinema scrim pill (no harsh white border)
+    drawRoundRect(ctx, subLeft, subTop, subBoxW, subBoxH, Math.round(subFontPx * 0.38))
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.62)'
+    ctx.fill()
+
+    ctx.fillStyle = '#fafafa'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)'
+    ctx.shadowBlur = Math.max(4, Math.round(subFontPx * 0.28))
+    ctx.shadowOffsetY = 1
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, subCx, subTop + subPadY + subLineH * (idx + 0.5), subBoxW - subPadX)
+    })
+    ctx.restore()
+    return
+  }
+
+  ctx.font = `600 ${fontPx}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`
 
   const maxBoxTextW = width * 0.74
   const lines = wrapCanvasText(ctx, rawText, maxBoxTextW, 5)
@@ -1094,20 +1167,15 @@ function drawOverlayToCanvas(
   let fillStyle = '#ffffff'
   let strokeStyle = '#18181b'
   let textColor = '#18181b'
-  let radius = 22
-  let lineWidth = Math.max(2, Math.round(minDim * 0.004))
+  let radius = Math.min(Math.round(boxH * 0.48), 28)
+  let lineWidth = Math.max(1.8, Math.round(minDim * 0.0032))
 
   if (ov.type === 'narration_box') {
-    fillStyle = '#18181b'
-    strokeStyle = '#52525b'
-    textColor = '#ffffff'
-    radius = 6
-  } else if (ov.type === 'subtitle') {
-    fillStyle = 'rgba(9, 9, 11, 0.86)'
-    strokeStyle = 'rgba(255, 255, 255, 0.25)'
+    fillStyle = 'rgba(15, 15, 19, 0.88)'
+    strokeStyle = 'rgba(255, 255, 255, 0.22)'
     textColor = '#fafafa'
-    radius = 8
-    lineWidth = 1.5
+    radius = 6
+    lineWidth = 1.25
   } else if (ov.type === 'note') {
     fillStyle = '#fef3c7'
     strokeStyle = '#d97706'
@@ -1122,9 +1190,38 @@ function drawOverlayToCanvas(
     lineWidth = 2
   }
 
-  drawRoundRect(ctx, left, top, boxW, boxH, radius)
+  ctx.save()
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.28)'
+  ctx.shadowBlur = Math.max(6, Math.round(minDim * 0.016))
+  ctx.shadowOffsetY = Math.max(2, Math.round(minDim * 0.004))
+
+  if (ov.type === 'speech_bubble') {
+    // Classic manga/webtoon speech bubble with crisp subtle pointer tail
+    const tailH = Math.max(9, Math.round(fontPx * 0.55))
+    const tailBaseW = Math.max(10, Math.round(fontPx * 0.65))
+    const tailOnRight = centerX > width * 0.55
+    const tailBaseX = tailOnRight ? left + boxW * 0.35 : left + boxW * 0.65
+    const tailTipX = tailOnRight ? tailBaseX - tailBaseW * 0.55 : tailBaseX + tailBaseW * 0.55
+    const r = Math.min(radius, boxW / 2, boxH / 2)
+
+    ctx.beginPath()
+    ctx.moveTo(left + r, top)
+    ctx.arcTo(left + boxW, top, left + boxW, top + boxH, r)
+    ctx.arcTo(left + boxW, top + boxH, left, top + boxH, r)
+    ctx.lineTo(Math.min(left + boxW - r, tailBaseX + tailBaseW / 2), top + boxH)
+    ctx.lineTo(tailTipX, top + boxH + tailH)
+    ctx.lineTo(Math.max(left + r, tailBaseX - tailBaseW / 2), top + boxH)
+    ctx.arcTo(left, top + boxH, left, top, r)
+    ctx.arcTo(left, top, left + boxW, top, r)
+    ctx.closePath()
+  } else {
+    drawRoundRect(ctx, left, top, boxW, boxH, radius)
+  }
+
   ctx.fillStyle = fillStyle
   ctx.fill()
+  ctx.restore()
+
   ctx.strokeStyle = strokeStyle
   ctx.lineWidth = lineWidth
   ctx.stroke()
@@ -1157,6 +1254,8 @@ export async function renderCutToCanvas(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
   ctx.fillStyle = bgColor
   ctx.fillRect(0, 0, width, height)
@@ -1600,25 +1699,32 @@ export async function exportStoryboardSheetPng(
   const mutedCol = dark ? '#a1a1aa' : '#64748b'
 
   const cols = doc.cuts.length === 1 ? 1 : 2
-  const padding = 44
-  const gap = 28
-  const cardWidth = cols === 1 ? 820 : 580
+  const padding = 56
+  const gap = 36
+  const cardWidth = cols === 1 ? 1120 : 840
   const sheetWidth = padding * 2 + cardWidth * cols + gap * (cols - 1)
-  const headerHeight = doc.styleBible?.visualStyle ? 132 : 104
-  const footerHeight = 62
-  const captionHeight = 86
+  const headerHeight = doc.styleBible?.visualStyle ? 156 : 122
+  const footerHeight = 70
+  const captionHeight = 112
 
-  const renderedPanels: { canvas: HTMLCanvasElement; cut: StoryboardCut; idx: number }[] = []
-  const panelRenderWidth = cardWidth - 24
+  const renderedPanels: {
+    canvas: HTMLCanvasElement
+    cut: StoryboardCut
+    idx: number
+    startMs: number
+    durationMs: number
+  }[] = []
+  const panelRenderWidth = cardWidth - 32
   for (let i = 0; i < doc.cuts.length; i += 1) {
     const cut = doc.cuts[i]
     const view = projection.cuts[i]
+    const effectiveDurationMs = view?.effectiveDurationMs ?? projection.meta.defaultDurationMs
     const cutForRender: StoryboardCut = {
       ...cut,
       direction: {
         ...cut.direction,
         aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
-        durationMs: view?.effectiveDurationMs ?? projection.meta.defaultDurationMs,
+        durationMs: effectiveDurationMs,
       },
     }
     const panelCanvas = await renderCutToCanvas(
@@ -1630,7 +1736,13 @@ export async function exportStoryboardSheetPng(
       effectiveFormat,
       lang,
     )
-    renderedPanels.push({ canvas: panelCanvas, cut: cutForRender, idx: i })
+    renderedPanels.push({
+      canvas: panelCanvas,
+      cut: cutForRender,
+      idx: i,
+      startMs: view?.timecodeStartMs ?? 0,
+      durationMs: effectiveDurationMs,
+    })
   }
 
   const rowHeights: number[] = []
@@ -1639,8 +1751,8 @@ export async function exportStoryboardSheetPng(
     for (let c = 0; c < cols; c += 1) {
       const item = renderedPanels[r * cols + c]
       if (!item) continue
-      const cappedPanelH = Math.min(item.canvas.height, 640)
-      maxH = Math.max(maxH, cappedPanelH + captionHeight + 24)
+      const cappedPanelH = Math.min(item.canvas.height, 920)
+      maxH = Math.max(maxH, cappedPanelH + captionHeight + 32)
     }
     rowHeights.push(maxH)
   }
@@ -1653,33 +1765,39 @@ export async function exportStoryboardSheetPng(
   sheet.width = sheetWidth
   sheet.height = sheetHeight
   const ctx = sheet.getContext('2d')!
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
 
   ctx.fillStyle = sheetBg
   ctx.fillRect(0, 0, sheetWidth, sheetHeight)
 
   // Header
   ctx.fillStyle = titleCol
-  ctx.font = '700 30px system-ui, -apple-system, sans-serif'
-  ctx.fillText(doc.title || 'Untitled Storyboard', padding, padding + 32, sheetWidth - padding * 2)
+  ctx.font = '700 38px system-ui, -apple-system, sans-serif'
+  ctx.fillText(doc.title || 'Untitled Storyboard', padding, padding + 40, sheetWidth - padding * 2)
 
   ctx.fillStyle = '#4f46e5'
-  ctx.font = '600 14px system-ui, -apple-system, sans-serif'
+  ctx.font = '600 17px ui-monospace, SFMono-Regular, Menlo, monospace'
   const metaLine = `${effectiveFormat.toUpperCase()} · ${projection.meta.targetAspectRatio} · ${doc.cuts.length} CUTS · ${formatTimecode(projection.totalDurationMs)}`
-  ctx.fillText(metaLine, padding, padding + 64)
+  ctx.fillText(metaLine, padding, padding + 78)
 
   if (doc.styleBible?.visualStyle) {
     ctx.fillStyle = mutedCol
-    ctx.font = '400 13px system-ui, -apple-system, sans-serif'
-    const styleText = `Style Bible: ${doc.styleBible.visualStyle}`
-    ctx.fillText(styleText.slice(0, 140), padding, padding + 92, sheetWidth - padding * 2)
+    ctx.font = '400 16px system-ui, -apple-system, sans-serif'
+    const styleText = truncateCanvasLine(
+      ctx,
+      `Style Bible: ${doc.styleBible.visualStyle}`,
+      sheetWidth - padding * 2,
+    )
+    ctx.fillText(styleText, padding, padding + 112)
   }
 
   // Divider
   ctx.strokeStyle = borderCol
-  ctx.lineWidth = 1
+  ctx.lineWidth = 1.5
   ctx.beginPath()
-  ctx.moveTo(padding, padding + headerHeight - 16)
-  ctx.lineTo(sheetWidth - padding, padding + headerHeight - 16)
+  ctx.moveTo(padding, padding + headerHeight - 18)
+  ctx.lineTo(sheetWidth - padding, padding + headerHeight - 18)
   ctx.stroke()
 
   // Cards grid
@@ -1692,28 +1810,28 @@ export async function exportStoryboardSheetPng(
       const x = padding + c * (cardWidth + gap)
       const y = cursorY
 
-      drawRoundRect(ctx, x, y, cardWidth, rowH, 16)
+      drawRoundRect(ctx, x, y, cardWidth, rowH, 18)
       ctx.fillStyle = cardBg
       ctx.fill()
       ctx.strokeStyle = borderCol
       ctx.lineWidth = 1.5
       ctx.stroke()
 
-      const panelMaxH = rowH - captionHeight - 24
+      const panelMaxH = rowH - captionHeight - 32
       const scale = Math.min(1, panelMaxH / item.canvas.height)
       const drawW = Math.round(item.canvas.width * scale)
       const drawH = Math.round(item.canvas.height * scale)
       const imgX = x + Math.round((cardWidth - drawW) / 2)
-      const imgY = y + 12
+      const imgY = y + 16
 
       ctx.save()
-      drawRoundRect(ctx, imgX, imgY, drawW, drawH, 10)
+      drawRoundRect(ctx, imgX, imgY, drawW, drawH, 12)
       ctx.clip()
       ctx.drawImage(item.canvas, imgX, imgY, drawW, drawH)
       ctx.restore()
 
       // Cut metadata & beat caption
-      const textY = y + rowH - captionHeight + 14
+      const textY = y + rowH - captionHeight + 22
       const shotLabel = [
         `CUT ${String(item.idx + 1).padStart(2, '0')}`,
         item.cut.direction.shotSize,
@@ -1723,8 +1841,16 @@ export async function exportStoryboardSheetPng(
         .join(' · ')
 
       ctx.fillStyle = '#4f46e5'
-      ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace'
-      ctx.fillText(shotLabel, x + 16, textY)
+      ctx.font = '700 16px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.fillText(shotLabel, x + 22, textY)
+
+      const timeLabel = `${formatTimecode(item.startMs)} · ${(item.durationMs / 1000).toFixed(1)}s`
+      ctx.save()
+      ctx.fillStyle = mutedCol
+      ctx.font = '600 14px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.textAlign = 'right'
+      ctx.fillText(timeLabel, x + cardWidth - 22, textY)
+      ctx.restore()
 
       const beatSummary =
         item.cut.narrative.action.trim() ||
@@ -1732,26 +1858,31 @@ export async function exportStoryboardSheetPng(
         item.cut.narrative.narration.trim() ||
         '—'
       ctx.fillStyle = titleCol
-      ctx.font = '500 13px system-ui, -apple-system, sans-serif'
-      const lines = wrapCanvasText(ctx, beatSummary, cardWidth - 32, 2)
+      ctx.font = '500 16px system-ui, -apple-system, sans-serif'
+      const wrappedAll = wrapCanvasText(ctx, beatSummary, cardWidth - 44, 3)
+      const lines = wrappedAll.slice(0, 2)
+      if (wrappedAll.length > 2 && lines[1]) {
+        lines[1] = truncateCanvasLine(ctx, `${lines[1]} …`, cardWidth - 44)
+      }
       lines.forEach((line, lineIdx) => {
-        ctx.fillText(line, x + 16, textY + 22 + lineIdx * 18)
+        ctx.fillText(line, x + 22, textY + 28 + lineIdx * 23)
       })
 
       if (item.cut.narrative.dialogue.trim()) {
         ctx.fillStyle = mutedCol
-        ctx.font = 'italic 12px system-ui, -apple-system, sans-serif'
-        const dialLine = `"${item.cut.narrative.dialogue.trim()}"`.slice(0, 72)
-        ctx.fillText(dialLine, x + 16, textY + 60, cardWidth - 32)
+        ctx.font = 'italic 15px system-ui, -apple-system, sans-serif'
+        const cleanDialogue = stripOuterDialogueQuotes(item.cut.narrative.dialogue)
+        const dialLine = truncateCanvasLine(ctx, `"${cleanDialogue}"`, cardWidth - 44)
+        ctx.fillText(dialLine, x + 22, textY + 76)
       }
     }
     cursorY += rowH + gap
   }
 
   // Viral Remix Footer
-  const footerY = sheetHeight - padding - 12
+  const footerY = sheetHeight - padding - 14
   ctx.fillStyle = mutedCol
-  ctx.font = '600 13px system-ui, -apple-system, sans-serif'
+  ctx.font = '600 16px system-ui, -apple-system, sans-serif'
   ctx.fillText(
     'Made with Frameiea (frameiea.com) · Drop this PNG into Frameiea to edit & remix',
     padding,
@@ -2050,13 +2181,98 @@ export async function exportAnimaticWebm(
   const projection = projectStoryForFormat(doc, effectiveFormat)
   const { width, height } = getAnimaticVideoSize(projection.meta.targetAspectRatio)
 
-  // Pre-render every cut onto offscreen canvases so recording stays silky-smooth
+  // Pre-render every cut onto offscreen canvases (plus live <video> elements + separated overlay layers for crisp Ken Burns motion)
   const renderedFrames: Array<{
     canvas: HTMLCanvasElement
+    cleanCanvas: HTMLCanvasElement | null
+    overlayCanvas: HTMLCanvasElement | null
+    videoEl: HTMLVideoElement | null
+    videoUri: string | null
+    cameraMove: string
+    transition: string
+    focalX: number
+    focalY: number
+    cropZoom: number
     durationMs: number
     startMs: number
     cutIndex: number
   }> = []
+
+  const loadLiveVideoElement = async (rawUrl: string): Promise<HTMLVideoElement | null> => {
+    try {
+      const resolvedUrl = await resolveRenderableMediaUrl(rawUrl, assetStore)
+      return await new Promise<HTMLVideoElement | null>((resolve) => {
+        const video = document.createElement('video')
+        video.crossOrigin = 'anonymous'
+        video.muted = true
+        video.playsInline = true
+        video.loop = true
+        video.preload = 'auto'
+        const timer = setTimeout(() => resolve(null), 6000)
+        video.onloadeddata = () => {
+          clearTimeout(timer)
+          resolve(video.videoWidth > 0 && video.videoHeight > 0 ? video : null)
+        }
+        video.onerror = () => {
+          clearTimeout(timer)
+          resolve(null)
+        }
+        video.src = resolvedUrl
+        video.load()
+      })
+    } catch {
+      return null
+    }
+  }
+
+  const renderTransparentOverlaysCanvas = (
+    cut: StoryboardCut,
+    frameW: number,
+    frameH: number,
+  ): HTMLCanvasElement | null => {
+    const hasSketch = Boolean(cut.visuals.sketch?.strokes.length)
+    const visibleOverlays = getVisibleOverlaysForFormat(cut, effectiveFormat)
+    if (!hasSketch && visibleOverlays.length === 0) return null
+
+    const ovCanvas = document.createElement('canvas')
+    ovCanvas.width = frameW
+    ovCanvas.height = frameH
+    const ovCtx = ovCanvas.getContext('2d')
+    if (!ovCtx) return null
+
+    if (hasSketch && cut.visuals.sketch) {
+      const [, , vbW, vbH] = parseSketchViewBox(cut.visuals.sketch.viewBox)
+      ovCtx.save()
+      ovCtx.scale(frameW / vbW, frameH / vbH)
+      for (const s of cut.visuals.sketch.strokes) {
+        const rendered = renderSketchStroke(s)
+        if (!rendered?.d) continue
+        const rawColor = rendered.color || '#18181b'
+        const isDarkInk =
+          rawColor.toLowerCase() === '#18181b' ||
+          rawColor.toLowerCase() === '#09090b' ||
+          rawColor.toLowerCase() === '#000000'
+        const strokeColor = isDarkInk ? '#e4e4e7' : rawColor
+        const path = new Path2D(rendered.d)
+        if (rendered.isFilledPolygon) {
+          ovCtx.fillStyle = strokeColor
+          ovCtx.fill(path)
+        } else {
+          ovCtx.strokeStyle = strokeColor
+          ovCtx.lineWidth = rendered.strokeWidth || 3
+          ovCtx.lineCap = 'round'
+          ovCtx.lineJoin = 'round'
+          ovCtx.stroke(path)
+        }
+      }
+      ovCtx.restore()
+    }
+
+    for (const ov of visibleOverlays) {
+      drawOverlayToCanvas(ovCtx, ov, frameW, frameH)
+    }
+    return ovCanvas
+  }
 
   for (let i = 0; i < doc.cuts.length; i += 1) {
     const cut = doc.cuts[i]
@@ -2080,8 +2296,60 @@ export async function exportAnimaticWebm(
       effectiveFormat,
       lang,
     )
+    const activeVisual = getActiveCutVisual(cutForRender)
+    const fmtOverride = cutForRender.formatOverrides?.[effectiveFormat]
+    const focalX = fmtOverride?.focalPoint
+      ? Math.max(0, Math.min(1, fmtOverride.focalPoint.x))
+      : 0.5
+    const focalY = fmtOverride?.focalPoint
+      ? Math.max(0, Math.min(1, fmtOverride.focalPoint.y))
+      : 0.5
+    const cropZoom =
+      typeof fmtOverride?.cropZoom === 'number' && Number.isFinite(fmtOverride.cropZoom)
+        ? Math.max(1, fmtOverride.cropZoom)
+        : 1
+
+    let videoEl: HTMLVideoElement | null = null
+    let cleanCanvas: HTMLCanvasElement | null = null
+    let overlayCanvas: HTMLCanvasElement | null = null
+    if (activeVisual?.kind === 'video' && activeVisual.url) {
+      videoEl = await loadLiveVideoElement(activeVisual.url)
+      if (videoEl) {
+        overlayCanvas = renderTransparentOverlaysCanvas(
+          cutForRender,
+          frameCanvas.width,
+          frameCanvas.height,
+        )
+      }
+    } else if (activeVisual?.kind === 'image' && activeVisual.url) {
+      cleanCanvas = await renderCutToCanvas(
+        cutForRender,
+        i,
+        doc.cuts.length,
+        width,
+        '#09090b',
+        effectiveFormat,
+        lang,
+        { cleanKeyframe: true },
+      )
+      overlayCanvas = renderTransparentOverlaysCanvas(
+        cutForRender,
+        frameCanvas.width,
+        frameCanvas.height,
+      )
+    }
+
     renderedFrames.push({
       canvas: frameCanvas,
+      cleanCanvas,
+      overlayCanvas,
+      videoEl,
+      videoUri: activeVisual?.kind === 'video' && activeVisual.url ? activeVisual.url : null,
+      cameraMove: (cut.direction.cameraMove ?? '').toLowerCase(),
+      transition: (cut.direction.transition ?? '').toLowerCase(),
+      focalX,
+      focalY,
+      cropZoom,
       durationMs,
       startMs: view?.timecodeStartMs ?? 0,
       cutIndex: i,
@@ -2100,11 +2368,12 @@ export async function exportAnimaticWebm(
   const ctx = stage.getContext('2d')
   if (!ctx) throw new Error('Canvas 2D context unavailable')
 
-  // Optionally decode & schedule non-muted AUF v3 audioTracks via Web Audio API
+  // Optionally decode & schedule non-muted AUF v3 audioTracks + embedded video clip audio via Web Audio API
   let audioCtx: AudioContext | null = null
   const activeAudioClips: Array<{
     buffer: AudioBuffer
     offsetSec: number
+    maxDurationSec?: number
     gainLinear: number
     loop: boolean
   }> = []
@@ -2112,13 +2381,14 @@ export async function exportAnimaticWebm(
   const nonMutedTracks = (doc.audioTracks ?? []).filter(
     (tr) => !tr.muted && tr.clips.length > 0,
   )
+  const hasVideoTakes = renderedFrames.some((f) => Boolean(f.videoUri))
   const AudioCtxCtor =
     typeof window !== 'undefined'
       ? (window.AudioContext ||
           (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
       : undefined
 
-  if (nonMutedTracks.length > 0 && AudioCtxCtor) {
+  if ((nonMutedTracks.length > 0 || hasVideoTakes) && AudioCtxCtor) {
     try {
       audioCtx = new AudioCtxCtor()
       const cutStartSecById = new Map<string, number>()
@@ -2126,39 +2396,59 @@ export async function exportAnimaticWebm(
         cutStartSecById.set(doc.cuts[i].id, (renderedFrames[i]?.startMs ?? 0) / 1000)
       }
 
+      const decodeAudioUri = async (uri: string): Promise<AudioBuffer | null> => {
+        if (!audioCtx) return null
+        try {
+          let arrBuf: ArrayBuffer | null = null
+          const assetBytes = await resolveAssetBytesForPack(uri, assetStore)
+          if (assetBytes) {
+            const copy = new Uint8Array(assetBytes.bytes.byteLength)
+            copy.set(assetBytes.bytes)
+            arrBuf = copy.buffer
+          } else {
+            const resolvedUrl = await resolveRenderableMediaUrl(uri, assetStore)
+            const resp = await fetch(resolvedUrl)
+            if (resp.ok) arrBuf = await resp.arrayBuffer()
+          }
+          if (!arrBuf) return null
+          return await audioCtx.decodeAudioData(arrBuf.slice(0))
+        } catch {
+          return null
+        }
+      }
+
       for (const track of nonMutedTracks) {
         for (const clip of track.clips) {
           if (!clip.uri) continue
-          try {
-            let arrBuf: ArrayBuffer | null = null
-            const assetBytes = await resolveAssetBytesForPack(clip.uri, assetStore)
-            if (assetBytes) {
-              const copy = new Uint8Array(assetBytes.bytes.byteLength)
-              copy.set(assetBytes.bytes)
-              arrBuf = copy.buffer
-            } else {
-              const resolvedUrl = await resolveRenderableMediaUrl(clip.uri, assetStore)
-              const resp = await fetch(resolvedUrl)
-              if (resp.ok) arrBuf = await resp.arrayBuffer()
-            }
-            if (!arrBuf) continue
-            const decoded = await audioCtx.decodeAudioData(arrBuf.slice(0))
-            const offsetSec =
-              clip.cutId && cutStartSecById.has(clip.cutId)
-                ? cutStartSecById.get(clip.cutId)!
-                : Math.max(0, clip.startMs / 1000)
-            const gainDb = typeof clip.gainDb === 'number' ? clip.gainDb : 0
-            const gainLinear = Math.pow(10, gainDb / 20)
-            activeAudioClips.push({
-              buffer: decoded,
-              offsetSec,
-              gainLinear,
-              loop: track.role === 'music',
-            })
-          } catch {
-            // Skip unreadable or unsupported audio clips gracefully
-          }
+          const decoded = await decodeAudioUri(clip.uri)
+          if (!decoded) continue
+          const offsetSec =
+            clip.cutId && cutStartSecById.has(clip.cutId)
+              ? cutStartSecById.get(clip.cutId)!
+              : Math.max(0, clip.startMs / 1000)
+          const gainDb = typeof clip.gainDb === 'number' ? clip.gainDb : 0
+          const gainLinear = Math.pow(10, gainDb / 20)
+          activeAudioClips.push({
+            buffer: decoded,
+            offsetSec,
+            gainLinear,
+            loop: track.role === 'music',
+          })
         }
+      }
+
+      // Also mix embedded native audio from AI video takes (e.g. Veo 3.1 / Kling 3.0) trimmed to cut duration
+      for (const frame of renderedFrames) {
+        if (!frame.videoUri) continue
+        const decoded = await decodeAudioUri(frame.videoUri)
+        if (!decoded) continue
+        activeAudioClips.push({
+          buffer: decoded,
+          offsetSec: Math.max(0, frame.startMs / 1000),
+          maxDurationSec: frame.durationMs / 1000,
+          gainLinear: 1,
+          loop: false,
+        })
       }
     } catch {
       audioCtx?.close().catch(() => {})
@@ -2203,8 +2493,12 @@ export async function exportAnimaticWebm(
       gainNode.gain.value = item.gainLinear
       srcNode.connect(gainNode)
       gainNode.connect(dest)
+      const clipEndSec =
+        item.maxDurationSec !== undefined
+          ? Math.min(totalSec + 0.1, item.offsetSec + item.maxDurationSec)
+          : totalSec + 0.1
       srcNode.start(baseTime + item.offsetSec)
-      srcNode.stop(baseTime + totalSec + 0.1)
+      srcNode.stop(baseTime + clipEndSec)
       audioSources.push(srcNode)
     }
     stream = new MediaStream([
@@ -2215,21 +2509,111 @@ export async function exportAnimaticWebm(
 
   const recorder = new MediaRecorder(stream, {
     mimeType,
-    videoBitsPerSecond: 4_500_000,
+    videoBitsPerSecond: 7_500_000,
   })
   const chunks: BlobPart[] = []
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data)
   }
 
-  const drawAt = (frame: (typeof renderedFrames)[number], elapsedMs: number) => {
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(0, 0, width, height)
+  const computeKenBurnsTransform = (move: string, progress01: number) => {
+    // Smooth sine-eased progress for organic cinema camera drift
+    const tEase = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, progress01)))
+    if (move.includes('pull') || move.includes('zoom out')) {
+      return { zoom: 1.07 - 0.065 * tEase, panX: 0, panY: 0 }
+    }
+    if (move.includes('tilt up') || move.includes('vertical')) {
+      return { zoom: 1.06, panX: 0, panY: 0.028 * (1 - 2 * tEase) }
+    }
+    if (move.includes('tilt down')) {
+      return { zoom: 1.06, panX: 0, panY: -0.028 * (1 - 2 * tEase) }
+    }
+    if (move.includes('pan left') || move.includes('orbit')) {
+      return { zoom: 1.06, panX: 0.026 * (1 - 2 * tEase), panY: 0 }
+    }
+    if (move.includes('pan right') || move.includes('track')) {
+      return { zoom: 1.06, panX: -0.026 * (1 - 2 * tEase), panY: 0 }
+    }
+    if (move.includes('whip') || move.includes('push') || move.includes('zoom')) {
+      return { zoom: 1.0 + 0.065 * tEase, panX: 0, panY: 0 }
+    }
+    return { zoom: 1.0 + 0.035 * tEase, panX: 0, panY: 0 }
+  }
 
+  const drawFrameLayer = (
+    frame: (typeof renderedFrames)[number],
+    localProgress01: number,
+    alpha: number,
+  ) => {
     const scale = Math.min(width / frame.canvas.width, height / frame.canvas.height)
     const dw = frame.canvas.width * scale
     const dh = frame.canvas.height * scale
-    ctx.drawImage(frame.canvas, (width - dw) / 2, (height - dh) / 2, dw, dh)
+    const destX = (width - dw) / 2
+    const destY = (height - dh) / 2
+
+    ctx.save()
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.beginPath()
+    ctx.rect(destX, destY, dw, dh)
+    ctx.clip()
+
+    if (
+      frame.videoEl &&
+      frame.videoEl.readyState >= 2 &&
+      frame.videoEl.videoWidth > 0 &&
+      frame.videoEl.videoHeight > 0
+    ) {
+      const vw = frame.videoEl.videoWidth
+      const vh = frame.videoEl.videoHeight
+      const coverScale = Math.max(dw / vw, dh / vh) * frame.cropZoom
+      const drawW = vw * coverScale
+      const drawH = vh * coverScale
+      const offsetX = Math.min(0, Math.max(dw - drawW, dw * frame.focalX - drawW * frame.focalX))
+      const offsetY = Math.min(0, Math.max(dh - drawH, dh * frame.focalY - drawH * frame.focalY))
+      ctx.drawImage(frame.videoEl, destX + offsetX, destY + offsetY, drawW, drawH)
+      if (frame.overlayCanvas) {
+        ctx.drawImage(frame.overlayCanvas, destX, destY, dw, dh)
+      }
+    } else if (frame.cleanCanvas) {
+      const kb = computeKenBurnsTransform(frame.cameraMove, localProgress01)
+      const drawW = dw * kb.zoom
+      const drawH = dh * kb.zoom
+      const baseOffX = (dw - drawW) / 2
+      const baseOffY = (dh - drawH) / 2
+      const panOffsetX = kb.panX * dw
+      const panOffsetY = kb.panY * dh
+      const clampedX = Math.min(0, Math.max(dw - drawW, baseOffX + panOffsetX))
+      const clampedY = Math.min(0, Math.max(dh - drawH, baseOffY + panOffsetY))
+      ctx.drawImage(frame.cleanCanvas, destX + clampedX, destY + clampedY, drawW, drawH)
+      if (frame.overlayCanvas) {
+        ctx.drawImage(frame.overlayCanvas, destX, destY, dw, dh)
+      }
+    } else {
+      ctx.drawImage(frame.canvas, destX, destY, dw, dh)
+    }
+    ctx.restore()
+  }
+
+  const drawAt = (
+    frame: (typeof renderedFrames)[number],
+    elapsedMs: number,
+    localElapsedMs = 0,
+    prevFrame: (typeof renderedFrames)[number] | null = null,
+  ) => {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(0, 0, width, height)
+
+    const localProgress01 = frame.durationMs > 0 ? Math.min(1, localElapsedMs / frame.durationMs) : 1
+    const dissolveMs = prevFrame && prevFrame.transition !== 'cut' ? Math.min(260, frame.durationMs * 0.25) : 0
+    if (prevFrame && dissolveMs > 0 && localElapsedMs < dissolveMs) {
+      const mix = localElapsedMs / dissolveMs
+      drawFrameLayer(prevFrame, 1, 1)
+      drawFrameLayer(frame, localProgress01, mix)
+    } else {
+      drawFrameLayer(frame, localProgress01, 1)
+    }
 
     // Subtle top-right timecode pill
     const tcText = `CUT ${String(frame.cutIndex + 1).padStart(2, '0')}/${String(renderedFrames.length).padStart(2, '0')} · ${formatTimecode(elapsedMs)}`
@@ -2272,18 +2656,28 @@ export async function exportAnimaticWebm(
   })
 
   // Draw initial frame before starting so frame 0 is crisp
-  drawAt(renderedFrames[0], 0)
+  drawAt(renderedFrames[0], 0, 0, null)
   recorder.start(250)
 
   let elapsed = 0
   const tickMs = 1000 / 30
 
-  for (const frame of renderedFrames) {
+  for (let fi = 0; fi < renderedFrames.length; fi += 1) {
+    const frame = renderedFrames[fi]
+    const prevFrame = fi > 0 ? renderedFrames[fi - 1] : null
+    if (frame.videoEl) {
+      try {
+        frame.videoEl.currentTime = 0
+        await frame.videoEl.play().catch(() => {})
+      } catch {
+        // ignore video autoplay errors and use poster fallback
+      }
+    }
     const segStart = performance.now()
     while (true) {
       const localElapsed = performance.now() - segStart
       const clampedLocal = Math.min(frame.durationMs, localElapsed)
-      drawAt(frame, elapsed + clampedLocal)
+      drawAt(frame, elapsed + clampedLocal, clampedLocal, prevFrame)
       onProgress?.({
         currentCut: frame.cutIndex + 1,
         totalCuts: renderedFrames.length,
@@ -2292,12 +2686,23 @@ export async function exportAnimaticWebm(
       if (localElapsed >= frame.durationMs) break
       await new Promise((r) => setTimeout(r, Math.min(tickMs, frame.durationMs - localElapsed)))
     }
+    if (frame.videoEl) {
+      frame.videoEl.pause()
+    }
     elapsed += frame.durationMs
   }
 
-  drawAt(renderedFrames[renderedFrames.length - 1], totalDurationMs)
+  const lastFrame = renderedFrames[renderedFrames.length - 1]
+  drawAt(lastFrame, totalDurationMs, lastFrame.durationMs, null)
   recorder.stop()
   const blob = await recordingDone
+  for (const frame of renderedFrames) {
+    if (frame.videoEl) {
+      frame.videoEl.pause()
+      frame.videoEl.removeAttribute('src')
+      frame.videoEl.load()
+    }
+  }
   for (const srcNode of audioSources) {
     try {
       srcNode.stop()
