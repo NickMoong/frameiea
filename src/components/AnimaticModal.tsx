@@ -1,18 +1,48 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, Repeat, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Mic,
+  Music,
+  Pause,
+  Play,
+  Repeat,
+  Trash2,
+  Video,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
+import { exportAnimaticWebm, isAnimaticVideoSupported } from '@/adapters/browserExport'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import {
   aspectRatioHeightFactor,
   formatTimecode,
   getAspectRatioClass,
+  getVisibleOverlaysForFormat,
   projectStoryForFormat,
 } from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
 import { ACT_META, getActLabel } from '@/core/storyArc'
-import type { MessageKey } from '@/i18n'
+import { useAssetUrl } from '@/hooks/useAssetUrl'
+import type { Lang, MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
+
+const TTS_LOCALE_BY_LANG: Record<Lang, string> = {
+  en: 'en-US',
+  ko: 'ko-KR',
+  ja: 'ja-JP',
+  zh: 'zh-CN',
+  es: 'es-ES',
+}
+
+function isSpeechSynthesisSupported(): boolean {
+  return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+}
 
 interface AnimaticModalProps {
   open: boolean
@@ -20,17 +50,50 @@ interface AnimaticModalProps {
 }
 
 export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
-  const { doc, activeFormat, selectedCutId } = useFrameieaStore()
+  const {
+    doc,
+    activeFormat,
+    selectedCutId,
+    attachAudioFile,
+    removeAudioClip,
+    toggleAudioTrackMute,
+    showToast,
+  } = useFrameieaStore()
   const { t, lang } = useT()
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [loop, setLoop] = useState(true)
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1)
+  const [ttsEnabled, setTtsEnabled] = useState(false)
+  const [recordingPercent, setRecordingPercent] = useState<number | null>(null)
+  const canRecordVideo = useMemo(() => isAnimaticVideoSupported(), [])
+  const canSpeakTts = useMemo(() => isSpeechSynthesisSupported(), [])
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null)
+  const cutAudioRef = useRef<HTMLAudioElement | null>(null)
 
   const projection = useMemo(
     () => projectStoryForFormat(doc, activeFormat),
     [activeFormat, doc],
   )
+
+  const bgmTrack = useMemo(
+    () => (doc.audioTracks ?? []).find((tr) => tr.role === 'music'),
+    [doc.audioTracks],
+  )
+  const bgmClip = bgmTrack?.clips[0]
+  const bgmUrl = useAssetUrl(bgmClip?.uri)
+
+  const activeCutId = doc.cuts[index]?.id
+  const cutAudioInfo = useMemo(() => {
+    if (!activeCutId) return null
+    for (const track of doc.audioTracks ?? []) {
+      if (track.role === 'music') continue
+      const found = track.clips.find((c) => c.cutId === activeCutId)
+      if (found) return { track, clip: found }
+    }
+    return null
+  }, [activeCutId, doc.audioTracks])
+  const cutAudioUrl = useAssetUrl(cutAudioInfo?.clip.uri)
 
   useEffect(() => {
     if (!open) return
@@ -86,6 +149,62 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [doc.cuts.length, loop, onClose, open])
 
+  // Synchronize Web Speech TTS guide voice with active cut playback
+  useEffect(() => {
+    if (!canSpeakTts) return
+    const synth = window.speechSynthesis
+    synth.cancel()
+    if (!open || !playing || !ttsEnabled) return
+    const activeCut = doc.cuts[index]
+    if (!activeCut) return
+    const spoken = [activeCut.narrative.dialogue.trim(), activeCut.narrative.narration.trim()]
+      .filter(Boolean)
+      .join('. ')
+    if (!spoken) return
+    try {
+      const utter = new SpeechSynthesisUtterance(spoken)
+      utter.lang = TTS_LOCALE_BY_LANG[lang] ?? 'en-US'
+      utter.rate = Math.max(0.5, Math.min(2, speed))
+      synth.speak(utter)
+    } catch {
+      // Ignore speech synthesis errors on restricted platforms
+    }
+    return () => {
+      synth.cancel()
+    }
+  }, [canSpeakTts, doc.cuts, index, lang, open, playing, speed, ttsEnabled])
+
+  // Synchronize BGM track playback
+  useEffect(() => {
+    const el = bgmAudioRef.current
+    if (!el || !bgmUrl) return
+    el.muted = Boolean(bgmTrack?.muted)
+    el.playbackRate = speed
+    if (open && playing && !bgmTrack?.muted) {
+      const targetSec = (projection.cuts[index]?.timecodeStartMs ?? 0) / 1000
+      if (Math.abs(el.currentTime - targetSec) > 0.65 && Number.isFinite(el.duration) && el.duration > 0) {
+        el.currentTime = targetSec % el.duration
+      }
+      void el.play().catch(() => {})
+    } else {
+      el.pause()
+    }
+  }, [bgmTrack?.muted, bgmUrl, index, open, playing, projection.cuts, speed])
+
+  // Synchronize per-cut Voice/SFX clip playback on cut entry
+  useEffect(() => {
+    const el = cutAudioRef.current
+    if (!el) return
+    el.pause()
+    el.currentTime = 0
+    if (!open || !playing || !cutAudioUrl || cutAudioInfo?.track.muted) return
+    el.playbackRate = speed
+    void el.play().catch(() => {})
+    return () => {
+      el.pause()
+    }
+  }, [cutAudioInfo?.track.muted, cutAudioUrl, index, open, playing, speed])
+
   if (!open) return null
 
   const cut = doc.cuts[index]
@@ -109,8 +228,53 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     }
   }
 
+  const handleAttachBgm = async (file?: File) => {
+    if (!file) return
+    try {
+      await attachAudioFile('music', file, { startMs: 0, replaceTrackClips: true, trackName: 'BGM' })
+      showToast(t('animatic.bgmAttached', { name: file.name }))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('animatic.audioInvalidType'), 'error')
+    }
+  }
+
+  const handleAttachCutAudio = async (file?: File) => {
+    if (!file || !cut) return
+    try {
+      await attachAudioFile('sfx', file, {
+        cutId: cut.id,
+        startMs: projectedCut?.timecodeStartMs ?? 0,
+        replaceTrackClips: false,
+        trackName: 'Cut Audio',
+      })
+      showToast(t('animatic.cutAudioAttached', { name: file.name }))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('animatic.audioInvalidType'), 'error')
+    }
+  }
+
+  const handleExportVideo = async () => {
+    if (recordingPercent !== null || doc.cuts.length === 0) return
+    setPlaying(false)
+    setRecordingPercent(1)
+    try {
+      await exportAnimaticWebm(doc, activeFormat, lang, (p) => {
+        setRecordingPercent(p.percent)
+      })
+      trackEvent('export_done', { type: 'animatic_webm', format: activeFormat })
+      showToast(t('animatic.exportVideoDone'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('animatic.exportUnsupported'), 'error')
+    } finally {
+      setRecordingPercent(null)
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-white backdrop-blur-md">
+      {bgmUrl && <audio ref={bgmAudioRef} src={bgmUrl} loop preload="auto" className="hidden" />}
+      {cutAudioUrl && <audio ref={cutAudioRef} src={cutAudioUrl} preload="auto" className="hidden" />}
+
       {/* Header */}
       <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs sm:gap-3">
@@ -137,15 +301,32 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('animatic.close')}
-          className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-          title={t('animatic.close')}
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {canRecordVideo && doc.cuts.length > 0 && (
+            <button
+              type="button"
+              disabled={recordingPercent !== null}
+              onClick={() => void handleExportVideo()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 disabled:cursor-wait disabled:opacity-70"
+            >
+              <Video className="h-3.5 w-3.5" />
+              <span>
+                {recordingPercent !== null
+                  ? t('animatic.exportingVideo', { percent: recordingPercent })
+                  : t('animatic.exportVideo')}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('animatic.close')}
+            className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            title={t('animatic.close')}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
       {/* Stage */}
@@ -159,7 +340,13 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 )} ${isPortrait ? 'h-full max-w-full' : 'max-h-full w-full max-w-xl'}`}
               >
                 {visual?.url ? (
-                  <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                  <CutVisualMedia
+                    visual={visual}
+                    focalPoint={projectedCut?.focalPoint}
+                    cropZoom={projectedCut?.cropZoom}
+                    className="h-full w-full object-cover"
+                    playback={{ playing, speed }}
+                  />
                 ) : (
                   <StoryBeatPlaceholder
                     cut={cut}
@@ -173,9 +360,10 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                   sketch={cut.visuals.sketch}
                   aspectRatio={effectiveRatio}
                   editable={false}
+                  darkSurface
                   onChange={() => {}}
                 />
-                {cut.visuals.overlays.map((ov) => (
+                {getVisibleOverlaysForFormat(cut, activeFormat).map((ov) => (
                   <div
                     key={ov.id}
                     style={{ left: `${ov.x}%`, top: `${ov.y}%` }}
@@ -288,6 +476,105 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                   {formatTimecode(projection.totalDurationMs)}
                 </span>
               </div>
+            </div>
+          )}
+
+          {/* Audio Tracks & TTS Guide Voice Strip */}
+          {doc.cuts.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800/90 bg-zinc-900/70 px-3 py-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                {bgmClip && bgmTrack ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2 py-1 text-indigo-200">
+                    <Music className="h-3 w-3 shrink-0 text-indigo-400" />
+                    <span className="max-w-[9rem] truncate">{bgmClip.name || 'BGM'}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleAudioTrackMute(bgmTrack.id)}
+                      title={bgmTrack.muted ? t('animatic.unmuteTrack') : t('animatic.muteTrack')}
+                      aria-label={bgmTrack.muted ? t('animatic.unmuteTrack') : t('animatic.muteTrack')}
+                      className="rounded p-0.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                    >
+                      {bgmTrack.muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeAudioClip(bgmClip.id)}
+                      title={t('animatic.removeAudio')}
+                      aria-label={t('animatic.removeAudio')}
+                      className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2 py-1 text-zinc-300 transition hover:border-indigo-500/60 hover:text-white">
+                    <Music className="h-3 w-3 text-indigo-400" />
+                    <span>{t('animatic.addBgm')}</span>
+                    <input
+                      type="file"
+                      accept="audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ''
+                        void handleAttachBgm(file)
+                      }}
+                    />
+                  </label>
+                )}
+
+                {cut && (
+                  cutAudioInfo ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-emerald-200">
+                      <Mic className="h-3 w-3 shrink-0 text-emerald-400" />
+                      <span className="max-w-[9rem] truncate">
+                        {cutAudioInfo.clip.name || `CUT ${index + 1}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => removeAudioClip(cutAudioInfo.clip.id)}
+                        title={t('animatic.removeAudio')}
+                        aria-label={t('animatic.removeAudio')}
+                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-800/70 px-2 py-1 text-zinc-300 transition hover:border-emerald-500/60 hover:text-white">
+                      <Mic className="h-3 w-3 text-emerald-400" />
+                      <span>{t('animatic.addCutAudio')}</span>
+                      <input
+                        type="file"
+                        accept="audio/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0]
+                          e.target.value = ''
+                          void handleAttachCutAudio(file)
+                        }}
+                      />
+                    </label>
+                  )
+                )}
+              </div>
+
+              {canSpeakTts && (
+                <button
+                  type="button"
+                  data-testid="animatic-tts-toggle"
+                  onClick={() => setTtsEnabled((v) => !v)}
+                  aria-pressed={ttsEnabled}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium transition ${
+                    ttsEnabled
+                      ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-500/40'
+                      : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                  }`}
+                >
+                  <Volume2 className="h-3.5 w-3.5" />
+                  <span>{t('animatic.guideVoice')}</span>
+                </button>
+              )}
             </div>
           )}
 

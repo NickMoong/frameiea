@@ -22,8 +22,20 @@ export type AnalyticsEventName =
   | 'animatic_play'
   | 'github_star_click'
   | 'share_link_created'
+  | 'share_viewer_opened'
   | 'share_link_imported'
+  | 'png_remix_loaded'
   | 'template_loaded'
+  | 'aufz_loaded'
+  | 'otio_imported'
+  | 'otio_conform_done'
+  | 'fountain_conformed'
+  | 'script_file_imported'
+  | 'canvas_imported'
+  | 'comfy_png_attached'
+  | 'video_take_attached'
+  | 'storyboarder_imported'
+  | 'csv_conformed'
 
 export type AnalyticsProps = Record<string, string | number | boolean>
 

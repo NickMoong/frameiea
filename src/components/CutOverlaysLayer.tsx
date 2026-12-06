@@ -182,7 +182,7 @@ export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverla
               setEditingId(ov.id)
               setDraftText(ov.text ?? '')
             }}
-            className={`absolute max-w-[82%] -translate-x-1/2 -translate-y-1/2 select-none whitespace-pre-wrap text-center font-semibold transition-shadow ${
+            className={`absolute w-max max-w-[82%] -translate-x-1/2 -translate-y-1/2 select-none whitespace-pre-wrap text-center font-semibold leading-snug transition-shadow ${
               interactive ? 'pointer-events-auto cursor-grab active:cursor-grabbing' : 'pointer-events-none'
             } ${getOverlayTypeClasses(ov.type, compact)} ${
               isSelected ? 'z-20 ring-2 ring-indigo-500 ring-offset-1' : 'z-10'

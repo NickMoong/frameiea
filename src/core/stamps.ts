@@ -78,7 +78,7 @@ export function buildStampStrokes(
 ): SketchStroke[] {
   const [, , vbW, vbH] = parseSketchViewBox(viewBox)
   const minDim = Math.min(vbW, vbH)
-  const strokeW = Math.max(2.5, Math.round(minDim * 0.012))
+  const strokeW = Math.max(2, Math.round(minDim * 0.0085 * 10) / 10)
 
   if (stampId === 'bust') {
     const headR = minDim * 0.14

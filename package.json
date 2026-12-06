@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "license": "MIT",
-  "description": "Open-source, local-first storyboard & webtoon canvas in your browser (AUF v2 compatible).",
+  "description": "Open-source, local-first storyboard & webtoon studio in your browser (AUF v3 & OpenTimelineIO compatible).",
   "homepage": "https://frameiea.com/",
   "repository": {
     "type": "git",
@@ -22,25 +22,48 @@
     "local-first",
     "react",
     "typescript",
-    "auf"
+    "auf",
+    "mcp",
+    "ai-video",
+    "claude-code",
+    "antigravity"
   ],
   "engines": {
     "node": ">=18.0.0"
   },
   "type": "module",
+  "exports": {
+    ".": "./dist-sdk/auf-core.mjs",
+    "./schema": "./docs/schemas/auf-v3.schema.json"
+  },
+  "bin": {
+    "auf": "./dist-sdk/auf-cli.mjs",
+    "frameiea-mcp": "./mcp/server.mjs"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:sdk": "vite build --config vite.config.sdk.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "schema:generate": "vite-node scripts/generate-auf-schema.ts",
+    "auf": "vite-node cli/auf-cli.ts",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "social:studio": "node social/cli.mjs studio",
+    "social:status": "node social/cli.mjs status",
+    "social:check-handles": "node social/cli.mjs check-handles",
+    "social:assets": "node social/cli.mjs assets",
+    "social:publish": "node social/cli.mjs publish",
+    "social:schedule-run": "node social/cli.mjs schedule-run",
+    "social:sync-site": "node social/cli.mjs sync-site"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@xyflow/react": "^12.10.1",
+    "ag-psd": "^34.2.4",
     "idb-keyval": "^6.2.1",
     "jszip": "^3.10.1",
     "lucide-react": "^1.7.0",

@@ -1,53 +1,95 @@
 import { create } from 'zustand'
 import {
-  deleteProjectById,
+  assetStore,
+  getOptimizeRasterPreference,
+  hydrateDocumentAssetUrls,
+  setOptimizeRasterPreference,
+  storeAudioFileToAsset,
+  storeMediaFileToAsset,
+} from '@/adapters/assetStore'
+import {
+  FileSystemWorkspaceAdapter,
+  pickLocalWorkspaceDirectory,
+} from '@/adapters/fileSystemWorkspace'
+import {
+  indexedDbWorkspace,
   isQuotaExceededError,
-  loadInitialWorkspace,
-  loadProjectById,
-  saveProject,
-  type ProjectSummary,
-} from '@/adapters/browserStorage'
+} from '@/adapters/indexedDbWorkspace'
+import { projectLibraryStore, type ProjectLibraryItem } from '@/adapters/libraryStore'
+import type { ProjectSummary, StorageBackendKind } from '@/adapters/ports/storageAdapter'
+import {
+  buildAutoLayoutPositions,
+  extractCanvasPositions,
+  syncCanvasPositionsToDocument,
+  type CanvasPositionMap,
+} from '@/core/canvasView'
 import type { CellRef } from '@/core/cellRefs'
 import { getFormatMeta, inferFormatFromDoc } from '@/core/formats'
+import { EXTERNAL_HANDOFF_TARGETS, type ExternalHandoffTarget } from '@/core/handoff'
 import {
+  opAddAudioClip,
   opAddCharacterAnchor,
   opAddCut,
   opAddCutOverlay,
   opAddCutRef,
+  opAddScene,
   opAddVisualCandidate,
   opApplyFormatToAllCuts,
+  opAssignCutToScene,
+  opClearCutFormatOverride,
   opDuplicateCut,
   opInsertCutAt,
   opMergeWithNextCut,
+  opPruneUnusedDocumentAssets,
+  opRemoveAudioClip,
   opRemoveCharacterAnchor,
   opRemoveCut,
   opRemoveCutOverlay,
   opRemoveCutRef,
+  opRemoveScene,
   opRemoveVisualCandidate,
   opReorderCuts,
   opSetActiveVisualCandidate,
+  opSetCutFormatOverride,
   opSplitCut,
+  opToggleAudioTrackMute,
+  opToggleCutFormatHiddenOverlay,
+  opUpdateAudioClipGain,
   opUpdateCutDirection,
   opUpdateCutExternalBrief,
   opUpdateCutNarrative,
   opUpdateCutOverlay,
   opUpdateCutSketch,
+  opUpdateScene,
   opUpdateStoryboardMeta,
   opUpdateStyleBible,
+  opUpsertDocumentAsset,
 } from '@/core/ops'
 import {
   createFormatStarterCuts,
   createPresetDocument,
   type FrameieaPresetKey,
 } from '@/core/presets'
-import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
+import {
+  createEmptyCut,
+  createEmptyStoryboard,
+  getActiveCutVisual,
+  makeStoryboardId,
+  reindexCuts,
+} from '@/core/schema'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
 import { SUPPORTED_LANGS, getInitialLang, saveLang, t, type Lang } from '@/i18n'
 import type {
+  AufAsset,
+  AufAssetProvenance,
+  AufAudioTrackRole,
+  AufScene,
+  CutFormatOverride,
   CutOverlay,
   CutOverlayType,
   CutSketch,
+  CutVisualSource,
   FrameieaFormatId,
   StoryboardCut,
   StoryboardCutDirection,
@@ -73,37 +115,143 @@ export interface ToastMessage {
   tone: 'info' | 'error'
 }
 
+function makeSampleVisual(url: string, label: string) {
+  const id = makeStoryboardId('vis')
+  return {
+    activeCandidateId: id,
+    candidates: [
+      {
+        id,
+        kind: 'image' as const,
+        url,
+        source: 'library' as const,
+        createdAt: 1733486400000,
+        label,
+      },
+    ],
+  }
+}
+
+const SAMPLE_COPY: Record<
+  Lang,
+  {
+    title: string
+    c1Action: string
+    c1Dialogue: string
+    c1Bubble: string
+    c1Sfx: string
+    c2Action: string
+    c2Dialogue: string
+    c2Bubble: string
+    c3Action: string
+    c3Narration: string
+    c3Sfx: string
+  }
+> = {
+  en: {
+    title: 'Frameiea Sample Storyboard',
+    c1Action: 'Rain-soaked neon alley at night; a figure under a black umbrella stops.',
+    c1Dialogue: 'So it really came to this.',
+    c1Bubble: 'So it really\ncame to this.',
+    c1Sfx: 'Shhh—',
+    c2Action: 'Sharp eyes emerge from beneath the umbrella rim.',
+    c2Dialogue: 'Not letting go this time.',
+    c2Bubble: 'Not letting go\nthis time.',
+    c3Action: 'A steel shutter at the end of the alley rises, spilling crimson light.',
+    c3Narration: 'Beyond that door lay every answer.',
+    c3Sfx: 'Creeeak—',
+  },
+  ko: {
+    title: 'Frameiea 샘플 콘티',
+    c1Action: '비 내리는 네온 골목길, 검은 우산을 쓴 주인공이 멈춰 선다.',
+    c1Dialogue: '결국 여기까지 왔네.',
+    c1Bubble: '결국 여기까지\n왔네.',
+    c1Sfx: '쏴아아—',
+    c2Action: '우산 아래로 드러나는 날카로운 눈빛.',
+    c2Dialogue: '이번엔 놓치지 않아.',
+    c2Bubble: '이번엔\n놓치지 않아.',
+    c3Action: '골목 끝 셔터가 열리며 붉은 빛이 새어 나온다.',
+    c3Narration: '그 문 너머에 모든 답이 있었다.',
+    c3Sfx: '끼이익—',
+  },
+  ja: {
+    title: 'Frameiea サンプルネーム',
+    c1Action: '雨降るネオンの路地裏。黒い傘を差した主人公が立ち止まる。',
+    c1Dialogue: 'ついにここまで来たか。',
+    c1Bubble: 'ついにここまで\n来たか。',
+    c1Sfx: 'ザーッ—',
+    c2Action: '傘の縁の下から鋭い視線が覗く。',
+    c2Dialogue: '今度こそ逃さない。',
+    c2Bubble: '今度こそ\n逃さない。',
+    c3Action: '路地奥のシャッターが開き、赤い光が溢れ出す。',
+    c3Narration: 'その扉の先に、すべての答えがあった。',
+    c3Sfx: 'ギギギ—',
+  },
+  zh: {
+    title: 'Frameiea 示例分镜',
+    c1Action: '雨夜霓虹小巷，撑着黑伞的主角停下脚步。',
+    c1Dialogue: '终究还是走到这一步了。',
+    c1Bubble: '终究还是\n走到这一步了。',
+    c1Sfx: '哗啦—',
+    c2Action: '黑伞边缘下露出一双锐利的眼睛。',
+    c2Dialogue: '这一次绝不放手。',
+    c2Bubble: '这一次\n绝不放手。',
+    c3Action: '巷尾铁卷门缓缓升起，炽热的红光倾泻而出。',
+    c3Narration: '那扇门后，藏着所有的答案。',
+    c3Sfx: '嘎吱—',
+  },
+  es: {
+    title: 'Storyboard de muestra Frameiea',
+    c1Action: 'Callejón de neón bajo la lluvia; una figura con paraguas negro se detiene.',
+    c1Dialogue: 'Al final llegamos a esto.',
+    c1Bubble: 'Al final\nllegamos a esto.',
+    c1Sfx: 'Shhh—',
+    c2Action: 'Una mirada afilada emerge bajo el borde del paraguas.',
+    c2Dialogue: 'Esta vez no lo dejaré escapar.',
+    c2Bubble: 'Esta vez no\nlo dejaré ir.',
+    c3Action: 'Una persiana metálica al fondo se levanta derramando luz carmesí.',
+    c3Narration: 'Tras esa puerta estaban todas las respuestas.',
+    c3Sfx: 'Criiik—',
+  },
+}
+
 function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
-  const isKo = lang === 'ko'
+  const copy = SAMPLE_COPY[lang] ?? SAMPLE_COPY.en
   const base = createEmptyStoryboard('local-demo', {
-    title: isKo ? 'Frameiea 샘플 콘티' : 'Frameiea Sample Storyboard',
+    title: copy.title,
     preset: 'webtoon',
     defaultAspectRatio: 'webtoon',
     defaultGutterPx: 56,
     activeFormat: 'webtoon',
+    styleBible: {
+      visualStyle:
+        'Authentic Korean webtoon & anime studio rough conti on white paper, pale blue perspective construction lines, expressive graphite pencil linework, restrained vermilion lighting wash',
+      genre: 'Urban Mystery Webtoon Conti',
+      negativePrompt: 'blurry, heavy crosshatching, 3D plastic render, watermark',
+      continuityNotes:
+        'Protagonist wears a loose trench coat and carries a black umbrella in steady rain; vermilion light spills beneath the opening shutter.',
+    },
   })
   const cuts = [
     createEmptyCut(0, {
       direction: { shotSize: 'EWS', cameraAngle: 'High' },
       narrative: {
         act: 'intro',
-        action: isKo
-          ? '비 내리는 네온 골목길, 검은 우산을 쓴 주인공이 멈춰 선다.'
-          : 'Rain-soaked neon alley at night; a figure under a black umbrella stops.',
-        dialogue: isKo ? '결국 여기까지 왔네.' : 'So it really came to this.',
+        action: copy.c1Action,
+        dialogue: copy.c1Dialogue,
         narration: '',
-        sfx: isKo ? '쏴아아—' : 'Shhh—',
+        sfx: copy.c1Sfx,
         caption: '',
       },
       visuals: {
-        candidates: [],
+        ...makeSampleVisual('./samples/webtoon-01.webp', 'Cut 01 Conti'),
         overlays: [
           {
             id: makeStoryboardId('ov'),
             type: 'speech_bubble',
             x: 68,
-            y: 24,
-            text: isKo ? '결국 여기까지\n왔네.' : 'So it really\ncame to this.',
+            y: 19,
+            text: copy.c1Bubble,
           },
         ],
       },
@@ -112,23 +260,21 @@ function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
       direction: { shotSize: 'CU', cameraAngle: 'Eye' },
       narrative: {
         act: 'tension',
-        action: isKo
-          ? '우산 아래로 드러나는 날카로운 눈빛.'
-          : 'Sharp eyes emerge from beneath the umbrella rim.',
-        dialogue: isKo ? '이번엔 놓치지 않아.' : 'Not letting go this time.',
+        action: copy.c2Action,
+        dialogue: copy.c2Dialogue,
         narration: '',
         sfx: '',
         caption: '',
       },
       visuals: {
-        candidates: [],
+        ...makeSampleVisual('./samples/webtoon-03.webp', 'Cut 02 Conti'),
         overlays: [
           {
             id: makeStoryboardId('ov'),
             type: 'speech_bubble',
             x: 32,
-            y: 74,
-            text: isKo ? '이번엔 놓치지 않아.' : 'Not letting go\nthis time.',
+            y: 78,
+            text: copy.c2Bubble,
           },
         ],
       },
@@ -137,27 +283,21 @@ function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
       direction: { shotSize: 'MS', cameraAngle: 'Low' },
       narrative: {
         act: 'climax',
-        action: isKo
-          ? '골목 끝 셔터가 열리며 붉은 빛이 새어 나온다.'
-          : 'A steel shutter at the end of the alley rises, spilling crimson light.',
+        action: copy.c3Action,
         dialogue: '',
-        narration: isKo
-          ? '그 문 너머에 모든 답이 있었다.'
-          : 'Beyond that door lay every answer.',
-        sfx: isKo ? '끼이익—' : 'Creeeak—',
+        narration: copy.c3Narration,
+        sfx: copy.c3Sfx,
         caption: '',
       },
       visuals: {
-        candidates: [],
+        ...makeSampleVisual('./samples/webtoon-05.webp', 'Cut 03 Conti'),
         overlays: [
           {
             id: makeStoryboardId('ov'),
             type: 'narration_box',
             x: 50,
-            y: 18,
-            text: isKo
-              ? '그 문 너머에 모든 답이 있었다.'
-              : 'Beyond that door lay every answer.',
+            y: 14,
+            text: copy.c3Narration,
           },
         ],
       },
@@ -170,6 +310,7 @@ interface FrameieaState {
   lang: Lang
   doc: StoryboardDocument
   projects: ProjectSummary[]
+  libraryItems: ProjectLibraryItem[]
   past: StoryboardDocument[]
   future: StoryboardDocument[]
   mode: FrameieaMode
@@ -183,14 +324,22 @@ interface FrameieaState {
   onionSkin: boolean
   sketchTool: SketchToolConfig
   activeFormat: FrameieaFormatId
+  preferredAiTarget: ExternalHandoffTarget
   focusCutId: string | null
   showCanvasEdges: boolean
   selectedCutId: string | null
-  canvasPositions: Record<string, { x: number; y: number }>
+  canvasPositions: CanvasPositionMap
   hydrated: boolean
   saveStatus: 'saved' | 'saving'
+  storageKind: StorageBackendKind
+  boundFolderName: string | null
+  activeDocRev: string | null
+  optimizeRasterAssets: boolean
   toast: ToastMessage | null
   hydrate: () => Promise<void>
+  setOptimizeRasterAssets: (enabled: boolean) => void
+  bindLocalFolder: () => Promise<boolean>
+  disconnectLocalFolder: () => void
   setLang: (lang: Lang) => void
   toggleLang: () => void
   setMode: (mode: FrameieaMode) => void
@@ -204,6 +353,7 @@ interface FrameieaState {
   setOnionSkin: (enabled: boolean) => void
   setSketchTool: (patch: Partial<SketchToolConfig>) => void
   setActiveFormat: (formatId: FrameieaFormatId, applyToCuts?: boolean) => void
+  setPreferredAiTarget: (target: ExternalHandoffTarget) => void
   applyFormatToAllCuts: (formatId: FrameieaFormatId) => void
   setFocusCutId: (cutId: string | null) => void
   setShowCanvasEdges: (show: boolean) => void
@@ -237,7 +387,44 @@ interface FrameieaState {
   updateStyleBible: (patch: Partial<StoryStyleBible>) => void
   addCharacterAnchor: (anchor: CellRef) => void
   removeCharacterAnchor: (id: string) => void
-  createProject: (presetKey: FrameieaPresetKey, title?: string) => Promise<void>
+  createProject: (
+    presetKey: FrameieaPresetKey,
+    title?: string,
+    seriesOpts?: { projectId?: string; seriesTitle?: string; episodeId?: string },
+  ) => Promise<void>
+  createEpisodeInSeries: (options: {
+    projectId: string
+    seriesTitle?: string
+    episodeId?: string
+    title?: string
+    presetKey?: FrameieaPresetKey
+  }) => Promise<void>
+  setSeriesMeta: (seriesTitle: string, episodeId?: string) => void
+  addScene: (heading: string, cutIds?: string[]) => string
+  updateScene: (
+    sceneId: string,
+    patch: Partial<Pick<AufScene, 'heading' | 'summary' | 'act'>>,
+  ) => void
+  removeScene: (sceneId: string) => void
+  assignCutToScene: (cutId: string, sceneId: string | null) => void
+  setCutFormatOverride: (
+    cutId: string,
+    formatId: FrameieaFormatId,
+    patch: Partial<CutFormatOverride>,
+  ) => void
+  clearCutFormatOverride: (cutId: string, formatId: FrameieaFormatId) => void
+  toggleCutFormatHiddenOverlay: (
+    cutId: string,
+    formatId: FrameieaFormatId,
+    overlayId: string,
+  ) => void
+  saveTakeToLibrary: (cutId: string, candidateId?: string, title?: string) => Promise<boolean>
+  uploadVisualToLibrary: (file: File, title?: string) => Promise<boolean>
+  saveAnchorToLibrary: (anchor: CellRef) => Promise<boolean>
+  saveStyleToLibrary: (title?: string) => Promise<boolean>
+  saveSketchStampToLibrary: (cutId: string, title?: string) => Promise<boolean>
+  applyLibraryItem: (itemId: string, targetCutId?: string) => boolean
+  removeLibraryItem: (itemId: string) => Promise<void>
   switchProject: (projectId: string) => Promise<void>
   deleteProject: (projectId: string) => Promise<void>
   replaceDocument: (doc: StoryboardDocument) => void
@@ -260,15 +447,80 @@ interface FrameieaState {
   addOverlay: (cutId: string, overlay: Omit<CutOverlay, 'id'>) => void
   updateOverlay: (cutId: string, overlayId: string, patch: Partial<CutOverlay>) => void
   removeOverlay: (cutId: string, overlayId: string) => void
-  attachImage: (cutId: string, url: string) => void
+  attachImage: (
+    cutId: string,
+    url: string,
+    meta?: {
+      kind?: 'image' | 'video'
+      assetId?: string
+      asset?: AufAsset
+      source?: CutVisualSource
+      promptUsed?: string
+      negativeUsed?: string
+      seed?: number
+      adapterId?: string
+      label?: string
+      provenance?: AufAssetProvenance
+    },
+  ) => void
+  attachImageFile: (
+    cutId: string,
+    file: File,
+    meta?: {
+      kind?: 'image' | 'video'
+      source?: CutVisualSource
+      promptUsed?: string
+      negativeUsed?: string
+      seed?: number
+      adapterId?: string
+      label?: string
+      provenance?: AufAssetProvenance
+    },
+  ) => Promise<'image' | 'video'>
+  attachAudioFile: (
+    role: AufAudioTrackRole,
+    file: File,
+    options?: {
+      cutId?: string
+      startMs?: number
+      replaceTrackClips?: boolean
+      trackName?: string
+    },
+  ) => Promise<void>
+  removeAudioClip: (clipId: string) => void
+  toggleAudioTrackMute: (trackId: string) => void
+  updateAudioClipGain: (clipId: string, gainDb: number) => void
   setActiveCandidate: (cutId: string, candidateId: string) => void
   removeCandidate: (cutId: string, candidateId: string) => void
   toggleWebtoonBg: () => void
 }
 
 const MAX_HISTORY = 40
+const AI_TARGET_STORAGE_KEY = 'frameiea:ai-target:v1'
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let activeFolderAdapter: FileSystemWorkspaceAdapter | null = null
+let saveQueue: Promise<void> = Promise.resolve()
+
+function loadPreferredAiTarget(): ExternalHandoffTarget {
+  try {
+    const raw = localStorage.getItem(AI_TARGET_STORAGE_KEY)
+    if (raw && (EXTERNAL_HANDOFF_TARGETS as string[]).includes(raw)) {
+      return raw as ExternalHandoffTarget
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return 'veo_video'
+}
+
+function savePreferredAiTarget(target: ExternalHandoffTarget): void {
+  try {
+    localStorage.setItem(AI_TARGET_STORAGE_KEY, target)
+  } catch {
+    // ignore storage write error
+  }
+}
 
 function clearPendingSaveTimer(): void {
   if (saveTimer) {
@@ -277,43 +529,120 @@ function clearPendingSaveTimer(): void {
   }
 }
 
-function loadCanvasPositions(docId: string): Record<string, { x: number; y: number }> {
+function readLegacyCanvasPositions(docId: string): CanvasPositionMap {
   try {
     const raw = localStorage.getItem(`frameiea_canvas_pos_${docId}`)
-    return raw ? (JSON.parse(raw) as Record<string, { x: number; y: number }>) : {}
+    return raw ? (JSON.parse(raw) as CanvasPositionMap) : {}
   } catch {
     return {}
   }
 }
 
-function saveCanvasPositions(docId: string, positions: Record<string, { x: number; y: number }>) {
+function clearLegacyCanvasPositions(docId: string): void {
   try {
-    localStorage.setItem(`frameiea_canvas_pos_${docId}`, JSON.stringify(positions))
+    localStorage.removeItem(`frameiea_canvas_pos_${docId}`)
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 
+/**
+ * Resolve canonical Canvas positions from AUF v3 `doc.views.canvas`, migrating any one-time
+ * legacy `localStorage` positions directly into `doc.views.canvas` so coordinates survive
+ * `.auf.json` / `.aufz` export, folder sync, and sharing.
+ */
+function hydrateCanvasViewState(doc: StoryboardDocument): {
+  doc: StoryboardDocument
+  positions: CanvasPositionMap
+  migratedLegacy: boolean
+} {
+  const legacy = readLegacyCanvasPositions(doc.id)
+  const hasLegacy = Object.keys(legacy).length > 0
+  const positions = extractCanvasPositions(doc, hasLegacy ? legacy : undefined)
+  if (hasLegacy) {
+    const synced = syncCanvasPositionsToDocument(doc, positions)
+    clearLegacyCanvasPositions(doc.id)
+    return { doc: synced, positions, migratedLegacy: true }
+  }
+  return { doc, positions, migratedLegacy: false }
+}
+
 export const useFrameieaStore = create<FrameieaState>((set, get) => {
+  const enqueueSave = (docToSave: StoryboardDocument) => {
+    saveQueue = saveQueue
+      .catch(() => {})
+      .then(async () => {
+        const adapter = activeFolderAdapter ?? indexedDbWorkspace
+        const expectedBaseRev =
+          get().doc.id === docToSave.id ? (get().activeDocRev ?? undefined) : undefined
+
+        try {
+          const result = await adapter.saveProject(docToSave, expectedBaseRev)
+          if (result.status === 'saved') {
+            set((state) => ({
+              ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
+              ...(state.doc.id === docToSave.id
+                ? {
+                    activeDocRev: result.revision.rev,
+                    ...(saveTimer === null ? { saveStatus: 'saved' as const } : {}),
+                  }
+                : {}),
+            }))
+          } else {
+            // Safe LWW conflict detected: preserve conflict copy and notify user without data loss
+            const lang = get().lang
+            get().showToast(
+              t(lang, 'storage.conflictCopied', {
+                title: result.conflictPath || result.conflictTitle,
+              }),
+              'error',
+            )
+            const remoteHydrated = hydrateCanvasViewState(result.latestRemoteDoc)
+            set((state) => ({
+              ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
+              doc: remoteHydrated.doc,
+              canvasPositions: remoteHydrated.positions,
+              activeFormat: inferFormatFromDoc(remoteHydrated.doc),
+              activeDocRev: result.latestRemoteRevision.rev,
+              saveStatus: 'saved',
+              selectedCutId:
+                state.selectedCutId &&
+                remoteHydrated.doc.cuts.some((c) => c.id === state.selectedCutId)
+                  ? state.selectedCutId
+                  : (remoteHydrated.doc.cuts[0]?.id ?? null),
+            }))
+          }
+        } catch (err) {
+          if (isQuotaExceededError(err)) {
+            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+          } else if (adapter.kind === 'filesystem') {
+            get().showToast(t(get().lang, 'storage.folderSaveError'), 'error')
+          }
+          set({ saveStatus: 'saved' })
+        }
+      })
+  }
+
   const persistSoon = (doc: StoryboardDocument) => {
     set({ saveStatus: 'saving' })
     clearPendingSaveTimer()
     saveTimer = setTimeout(() => {
       saveTimer = null
-      void saveProject(doc)
-        .then((projects) => {
-          set((state) => ({
-            projects,
-            ...(state.doc.id === doc.id ? { saveStatus: 'saved' as const } : {}),
-          }))
-        })
-        .catch((err) => {
-          if (isQuotaExceededError(err)) {
-            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-          }
-          set({ saveStatus: 'saved' })
-        })
+      enqueueSave(doc)
     }, 250)
+  }
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    const flushIfPending = () => {
+      if (saveTimer !== null) {
+        clearPendingSaveTimer()
+        enqueueSave(get().doc)
+      }
+    }
+    window.addEventListener('pagehide', flushIfPending)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushIfPending()
+    })
   }
 
   const commitDoc = (next: StoryboardDocument, extra?: Partial<FrameieaState>) => {
@@ -332,6 +661,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     lang: initialLang,
     doc: initialDoc,
     projects: [],
+    libraryItems: [],
     past: [],
     future: [],
     mode: 'board',
@@ -345,50 +675,154 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     onionSkin: false,
     sketchTool: { mode: 'pen', color: '#18181b', width: 4 },
     activeFormat: inferFormatFromDoc(initialDoc),
+    preferredAiTarget: loadPreferredAiTarget(),
     focusCutId: null,
     showCanvasEdges: true,
     selectedCutId: null,
     canvasPositions: {},
     hydrated: false,
     saveStatus: 'saved',
+    storageKind: 'indexeddb',
+    boundFolderName: null,
+    activeDocRev: null,
+    optimizeRasterAssets: getOptimizeRasterPreference(),
     toast: null,
 
     hydrate: async () => {
       clearPendingSaveTimer()
-      const { activeDoc, projects } = await loadInitialWorkspace()
+      const [{ activeDoc, activeRevision, projects }, libraryItems] = await Promise.all([
+        indexedDbWorkspace.loadInitialWorkspace(),
+        projectLibraryStore.listAll(),
+      ])
+      void projectLibraryStore.hydrateItemAssetUrls(libraryItems)
       if (activeDoc) {
+        const { doc: hydratedDoc, positions, migratedLegacy } = hydrateCanvasViewState(activeDoc)
+        let finalRev = activeRevision?.rev ?? null
+        let finalProjects = projects
+        if (migratedLegacy) {
+          try {
+            const res = await indexedDbWorkspace.saveProject(hydratedDoc, finalRev ?? undefined)
+            if (res.status === 'saved') {
+              finalRev = res.revision.rev
+              finalProjects = res.projects
+            }
+          } catch {
+            // ignore best-effort legacy canvas position migration failure
+          }
+        }
         set({
-          doc: activeDoc,
-          projects,
+          doc: hydratedDoc,
+          projects: finalProjects,
+          libraryItems,
           past: [],
           future: [],
-          activeFormat: inferFormatFromDoc(activeDoc),
+          activeFormat: inferFormatFromDoc(hydratedDoc),
           focusCutId: null,
           hydrated: true,
           saveStatus: 'saved',
-          selectedCutId: activeDoc.cuts[0]?.id ?? null,
-          canvasPositions: loadCanvasPositions(activeDoc.id),
+          activeDocRev: finalRev,
+          selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+          canvasPositions: positions,
         })
       } else {
         const sample = get().doc
+        const { doc: hydratedSample, positions } = hydrateCanvasViewState(sample)
         let savedProjects = projects
+        let finalRev: string | null = null
         try {
-          savedProjects = await saveProject(sample)
+          const res = await indexedDbWorkspace.saveProject(hydratedSample)
+          if (res.status === 'saved') {
+            savedProjects = res.projects
+            finalRev = res.revision.rev
+          }
         } catch (err) {
           if (isQuotaExceededError(err)) {
             get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
           }
         }
-        set({
-          projects: savedProjects,
-          activeFormat: inferFormatFromDoc(sample),
-          focusCutId: null,
-          hydrated: true,
-          saveStatus: 'saved',
-          selectedCutId: sample.cuts[0]?.id ?? null,
-          canvasPositions: loadCanvasPositions(sample.id),
-        })
+        const userAlreadyEdited = get().doc !== sample
+        if (userAlreadyEdited) {
+          set({
+            projects: savedProjects,
+            libraryItems,
+            hydrated: true,
+            activeDocRev: finalRev,
+          })
+        } else {
+          set({
+            doc: hydratedSample,
+            projects: savedProjects,
+            libraryItems,
+            activeFormat: inferFormatFromDoc(hydratedSample),
+            focusCutId: null,
+            hydrated: true,
+            ...(saveTimer === null ? { saveStatus: 'saved' as const } : {}),
+            activeDocRev: finalRev,
+            selectedCutId: hydratedSample.cuts[0]?.id ?? null,
+            canvasPositions: positions,
+          })
+        }
       }
+    },
+
+    setOptimizeRasterAssets: (enabled) => {
+      setOptimizeRasterPreference(enabled)
+      set({ optimizeRasterAssets: enabled })
+    },
+
+    bindLocalFolder: async () => {
+      try {
+        const dirHandle = await pickLocalWorkspaceDirectory()
+        if (!dirHandle) return false
+        clearPendingSaveTimer()
+        await saveQueue.catch(() => {})
+
+        const folderAdapter = new FileSystemWorkspaceAdapter(dirHandle, assetStore)
+        const currentDoc = get().doc
+        const init = await folderAdapter.openOrInitialize(currentDoc)
+        const { doc: hydratedDoc, positions } = hydrateCanvasViewState(init.doc)
+        activeFolderAdapter = folderAdapter
+
+        set({
+          doc: hydratedDoc,
+          past: [],
+          future: [],
+          activeFormat: inferFormatFromDoc(hydratedDoc),
+          focusCutId: null,
+          saveStatus: 'saved',
+          storageKind: 'filesystem',
+          boundFolderName: folderAdapter.label,
+          activeDocRev: init.revision.rev,
+          selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+          canvasPositions: positions,
+        })
+
+        get().showToast(
+          init.mode === 'opened_existing'
+            ? t(get().lang, 'storage.folderOpened', { folder: folderAdapter.label })
+            : t(get().lang, 'storage.folderLinked', { folder: folderAdapter.label }),
+        )
+        return true
+      } catch (err) {
+        get().showToast(
+          err instanceof Error ? err.message : t(get().lang, 'storage.folderBindError'),
+          'error',
+        )
+        return false
+      }
+    },
+
+    disconnectLocalFolder: () => {
+      if (!activeFolderAdapter) return
+      const prevName = activeFolderAdapter.label
+      activeFolderAdapter = null
+      set({
+        storageKind: 'indexeddb',
+        boundFolderName: null,
+        activeDocRev: null,
+      })
+      persistSoon(get().doc)
+      get().showToast(t(get().lang, 'storage.folderDisconnected', { folder: prevName }))
     },
 
     setLang: (lang) => {
@@ -425,6 +859,11 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       }
       const next = opUpdateStoryboardMeta(doc, { activeFormat: formatId })
       commitDoc(next, { activeFormat: formatId })
+    },
+
+    setPreferredAiTarget: (target) => {
+      savePreferredAiTarget(target)
+      set({ preferredAiTarget: target })
     },
 
     applyFormatToAllCuts: (formatId) => {
@@ -469,22 +908,25 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     setCanvasPosition: (cutId, pos) => {
-      const nextPositions = { ...get().canvasPositions, [cutId]: pos }
-      set({ canvasPositions: nextPositions })
-      saveCanvasPositions(get().doc.id, nextPositions)
+      const nextPositions: CanvasPositionMap = {
+        ...get().canvasPositions,
+        [cutId]: { x: Math.round(pos.x), y: Math.round(pos.y) },
+      }
+      const nextDoc = syncCanvasPositionsToDocument(get().doc, nextPositions, {
+        touchTimestamp: true,
+      })
+      set({ doc: nextDoc, canvasPositions: nextPositions })
+      persistSoon(nextDoc)
     },
 
     autoLayoutCanvas: () => {
       const { doc } = get()
-      const nextPositions: Record<string, { x: number; y: number }> = {}
-      doc.cuts.forEach((cut, idx) => {
-        nextPositions[cut.id] = {
-          x: (idx % 3) * 300 + 60,
-          y: Math.floor(idx / 3) * 280 + 60,
-        }
+      const nextPositions = buildAutoLayoutPositions(doc)
+      const nextDoc = syncCanvasPositionsToDocument(doc, nextPositions, {
+        touchTimestamp: true,
       })
-      set({ canvasPositions: nextPositions })
-      saveCanvasPositions(doc.id, nextPositions)
+      set({ doc: nextDoc, canvasPositions: nextPositions })
+      persistSoon(nextDoc)
     },
 
     showToast: (message, tone = 'info') => {
@@ -517,6 +959,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         activeFormat: inferFormatFromDoc(previous),
         focusCutId: nextFocusCutId,
         selectedCutId: nextSelectedCutId,
+        canvasPositions: extractCanvasPositions(previous),
       })
       persistSoon(previous)
     },
@@ -540,6 +983,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         activeFormat: inferFormatFromDoc(next),
         focusCutId: nextFocusCutId,
         selectedCutId: nextSelectedCutId,
+        canvasPositions: extractCanvasPositions(next),
       })
       persistSoon(next)
     },
@@ -569,99 +1013,468 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
-    createProject: async (presetKey, title) => {
+    createProject: async (presetKey, title, seriesOpts) => {
       clearPendingSaveTimer()
-      const nextDoc = createPresetDocument(presetKey, title, get().lang)
+      activeFolderAdapter = null
+      const baseDoc = createPresetDocument(presetKey, title, get().lang)
+      const trimmedSeries = seriesOpts?.seriesTitle?.trim()
+      const trimmedEp = seriesOpts?.episodeId?.trim()
+      const nextDoc: StoryboardDocument = {
+        ...baseDoc,
+        ...(seriesOpts?.projectId ? { projectId: seriesOpts.projectId } : {}),
+        ...(trimmedEp ? { episodeId: trimmedEp } : {}),
+        ...(trimmedSeries
+          ? { extras: { ...(baseDoc.extras ?? {}), seriesTitle: trimmedSeries } }
+          : {}),
+      }
       let projects = get().projects
+      let nextRev: string | null = null
       try {
-        projects = await saveProject(nextDoc)
+        const res = await indexedDbWorkspace.saveProject(nextDoc)
+        if (res.status === 'saved') {
+          projects = res.projects
+          nextRev = res.revision.rev
+        }
       } catch (err) {
         if (isQuotaExceededError(err)) {
           get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
         }
       }
+      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextDoc)
       set({
-        doc: nextDoc,
+        doc: hydratedDoc,
         projects,
         past: [],
         future: [],
-        activeFormat: inferFormatFromDoc(nextDoc),
+        activeFormat: inferFormatFromDoc(hydratedDoc),
         focusCutId: null,
         saveStatus: 'saved',
-        selectedCutId: nextDoc.cuts[0]?.id ?? null,
-        canvasPositions: loadCanvasPositions(nextDoc.id),
+        storageKind: 'indexeddb',
+        boundFolderName: null,
+        activeDocRev: nextRev,
+        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+        canvasPositions: positions,
       })
     },
 
-    switchProject: async (projectId) => {
-      if (projectId === get().doc.id) return
+    createEpisodeInSeries: async ({ projectId, seriesTitle, episodeId, title, presetKey }) => {
       clearPendingSaveTimer()
-      const loaded = await loadProjectById(projectId)
+      activeFolderAdapter = null
+
+      const currentDoc = get().doc
+      let templateSource: StoryboardDocument | null =
+        currentDoc.projectId === projectId ? currentDoc : null
+
+      if (!templateSource) {
+        const sameSeries = get().projects.find((p) => p.projectId === projectId)
+        if (sameSeries) {
+          const loaded = await indexedDbWorkspace.loadProject(sameSeries.id)
+          templateSource = loaded?.doc ?? null
+        }
+      }
+
+      const existingCount = get().projects.filter((p) => p.projectId === projectId).length
+      const nextEpisodeLabel =
+        episodeId?.trim() || `EP.${String(existingCount + 1).padStart(2, '0')}`
+      const resolvedSeriesTitle =
+        seriesTitle?.trim() ||
+        (typeof templateSource?.extras?.seriesTitle === 'string'
+          ? templateSource.extras.seriesTitle.trim()
+          : '')
+      const resolvedPreset: FrameieaPresetKey =
+        presetKey ??
+        (templateSource?.activeFormat === 'shorts'
+          ? 'shorts'
+          : templateSource?.activeFormat === 'film'
+            ? 'film'
+            : templateSource?.activeFormat === 'sns'
+              ? 'sns'
+              : templateSource?.activeFormat === 'animation'
+                ? 'animation'
+                : 'webtoon')
+      const resolvedTitle =
+        title?.trim() ||
+        (resolvedSeriesTitle ? `${resolvedSeriesTitle} · ${nextEpisodeLabel}` : nextEpisodeLabel)
+
+      const fresh = createPresetDocument(resolvedPreset, resolvedTitle, get().lang)
+      const nextDoc: StoryboardDocument = {
+        ...fresh,
+        projectId,
+        episodeId: nextEpisodeLabel,
+        ...(templateSource?.activeFormat ? { activeFormat: templateSource.activeFormat } : {}),
+        ...(templateSource?.styleBible
+          ? { styleBible: { ...templateSource.styleBible } }
+          : {}),
+        ...(templateSource?.characterAnchors?.length
+          ? { characterAnchors: templateSource.characterAnchors.map((a) => ({ ...a })) }
+          : {}),
+        ...(resolvedSeriesTitle
+          ? { extras: { ...(fresh.extras ?? {}), seriesTitle: resolvedSeriesTitle } }
+          : {}),
+      }
+
+      let projects = get().projects
+      let nextRev: string | null = null
+      try {
+        const res = await indexedDbWorkspace.saveProject(nextDoc)
+        if (res.status === 'saved') {
+          projects = res.projects
+          nextRev = res.revision.rev
+        }
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+        }
+      }
+      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextDoc)
+      set({
+        doc: hydratedDoc,
+        projects,
+        past: [],
+        future: [],
+        activeFormat: inferFormatFromDoc(hydratedDoc),
+        focusCutId: null,
+        saveStatus: 'saved',
+        storageKind: 'indexeddb',
+        boundFolderName: null,
+        activeDocRev: nextRev,
+        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+        canvasPositions: positions,
+      })
+    },
+
+    setSeriesMeta: (seriesTitle, episodeId) => {
+      const prev = get().doc
+      const trimmedSeries = seriesTitle.trim()
+      const nextExtras = { ...(prev.extras ?? {}) }
+      if (trimmedSeries) {
+        nextExtras.seriesTitle = trimmedSeries
+      } else {
+        delete nextExtras.seriesTitle
+      }
+      const nextDoc: StoryboardDocument = {
+        ...prev,
+        ...(episodeId !== undefined
+          ? episodeId.trim()
+            ? { episodeId: episodeId.trim() }
+            : { episodeId: undefined }
+          : {}),
+        ...(Object.keys(nextExtras).length > 0 ? { extras: nextExtras } : { extras: undefined }),
+        updatedAt: Date.now(),
+      }
+      commitDoc(nextDoc)
+    },
+
+    addScene: (heading, cutIds) => {
+      const { doc: next, sceneId } = opAddScene(get().doc, {
+        heading,
+        cutIds: cutIds ?? (get().selectedCutId ? [get().selectedCutId!] : []),
+      })
+      commitDoc(next)
+      return sceneId
+    },
+
+    updateScene: (sceneId, patch) => {
+      const next = opUpdateScene(get().doc, sceneId, patch)
+      commitDoc(next)
+    },
+
+    removeScene: (sceneId) => {
+      const next = opRemoveScene(get().doc, sceneId)
+      commitDoc(next)
+    },
+
+    assignCutToScene: (cutId, sceneId) => {
+      const next = opAssignCutToScene(get().doc, cutId, sceneId)
+      commitDoc(next)
+    },
+
+    setCutFormatOverride: (cutId, formatId, patch) => {
+      const next = opSetCutFormatOverride(get().doc, cutId, formatId, patch)
+      commitDoc(next)
+    },
+
+    clearCutFormatOverride: (cutId, formatId) => {
+      const next = opClearCutFormatOverride(get().doc, cutId, formatId)
+      commitDoc(next)
+    },
+
+    toggleCutFormatHiddenOverlay: (cutId, formatId, overlayId) => {
+      const next = opToggleCutFormatHiddenOverlay(get().doc, cutId, formatId, overlayId)
+      commitDoc(next)
+    },
+
+    saveTakeToLibrary: async (cutId, candidateId, title) => {
+      const { doc } = get()
+      const cut = doc.cuts.find((c) => c.id === cutId)
+      if (!cut) return false
+      const cand = candidateId
+        ? cut.visuals.candidates.find((c) => c.id === candidateId)
+        : getActiveCutVisual(cut)
+      if (!cand || !cand.url) return false
+
+      let finalUri = cand.url
+      let finalAssetId = cand.assetId
+      if (cand.url.startsWith('data:')) {
+        const res = await fetch(cand.url)
+        const blob = await res.blob()
+        const handle = await assetStore.putBlob(blob, {
+          optimizeRaster: get().optimizeRasterAssets,
+          label: title || cand.label,
+        })
+        finalUri = handle.asset.uri
+        finalAssetId = handle.asset.id
+      }
+
+      const { items } = await projectLibraryStore.addItem({
+        kind: 'visual',
+        projectId: doc.projectId,
+        title: title?.trim() || cand.label || `CUT ${String(cut.order + 1).padStart(2, '0')} Ref`,
+        mediaKind: cand.kind,
+        uri: finalUri,
+        ...(finalAssetId ? { assetId: finalAssetId } : {}),
+        ...(cand.promptUsed ? { promptUsed: cand.promptUsed } : {}),
+        ...(cand.negativeUsed ? { negativeUsed: cand.negativeUsed } : {}),
+        ...(cand.seed !== undefined ? { seed: cand.seed } : {}),
+        ...(cand.adapterId ? { adapterId: cand.adapterId } : {}),
+      })
+      set({ libraryItems: items })
+      return true
+    },
+
+    uploadVisualToLibrary: async (file, title) => {
+      const { lang, doc, optimizeRasterAssets } = get()
+      const { handle, kind } = await storeMediaFileToAsset(file, lang, {
+        optimizeRaster: optimizeRasterAssets,
+        label: title?.trim() || file.name,
+        origin: 'human_upload',
+      })
+      const { items } = await projectLibraryStore.addItem({
+        kind: 'visual',
+        projectId: doc.projectId,
+        title: title?.trim() || file.name.replace(/\.[^.]+$/, ''),
+        mediaKind: kind,
+        uri: handle.asset.uri,
+        assetId: handle.asset.id,
+      })
+      set({ libraryItems: items })
+      return true
+    },
+
+    saveAnchorToLibrary: async (anchor) => {
+      const { doc } = get()
+      const { items } = await projectLibraryStore.addItem({
+        kind: 'character',
+        projectId: doc.projectId,
+        title: anchor.title,
+        ref: { ...anchor },
+      })
+      set({ libraryItems: items })
+      return true
+    },
+
+    saveStyleToLibrary: async (title) => {
+      const { doc } = get()
+      const sb = doc.styleBible
+      if (!sb || !Object.values(sb).some((v) => typeof v === 'string' && v.trim())) {
+        return false
+      }
+      const { items } = await projectLibraryStore.addItem({
+        kind: 'style',
+        projectId: doc.projectId,
+        title: title?.trim() || sb.genre?.trim() || `${doc.title} Style`,
+        styleBible: { ...sb },
+      })
+      set({ libraryItems: items })
+      return true
+    },
+
+    saveSketchStampToLibrary: async (cutId, title) => {
+      const { doc } = get()
+      const cut = doc.cuts.find((c) => c.id === cutId)
+      if (!cut || !cut.visuals.sketch || cut.visuals.sketch.strokes.length === 0) {
+        return false
+      }
+      const { items } = await projectLibraryStore.addItem({
+        kind: 'stamp',
+        projectId: doc.projectId,
+        title: title?.trim() || `CUT ${String(cut.order + 1).padStart(2, '0')} Stamp`,
+        sketch: {
+          viewBox: cut.visuals.sketch.viewBox,
+          strokes: cut.visuals.sketch.strokes.map((s) => ({
+            ...s,
+            points: s.points.map((pt) => [...pt] as typeof pt),
+          })),
+        },
+      })
+      set({ libraryItems: items })
+      return true
+    },
+
+    applyLibraryItem: (itemId, targetCutId) => {
+      const { doc, libraryItems, selectedCutId } = get()
+      const item = libraryItems.find((entry) => entry.id === itemId)
+      if (!item) return false
+      const cutId = targetCutId ?? selectedCutId ?? doc.cuts[0]?.id
+
+      if (item.kind === 'style') {
+        const next = opUpdateStyleBible(doc, item.styleBible)
+        commitDoc(next)
+        return true
+      }
+
+      if (item.kind === 'character') {
+        let next = opAddCharacterAnchor(doc, { ...item.ref })
+        if (cutId) {
+          next = opAddCutRef(next, cutId, { ...item.ref })
+        }
+        commitDoc(next)
+        return true
+      }
+
+      if (!cutId) return false
+
+      if (item.kind === 'visual') {
+        const existingAsset = item.assetId
+          ? {
+              id: item.assetId,
+              kind: item.mediaKind,
+              mime: item.mediaKind === 'video' ? 'video/mp4' : 'image/webp',
+              uri: item.uri,
+              label: item.title,
+            }
+          : undefined
+        get().attachImage(cutId, item.uri, {
+          kind: item.mediaKind,
+          source: 'library',
+          label: item.title,
+          ...(item.assetId ? { assetId: item.assetId } : {}),
+          ...(existingAsset ? { asset: existingAsset } : {}),
+          ...(item.promptUsed ? { promptUsed: item.promptUsed } : {}),
+          ...(item.negativeUsed ? { negativeUsed: item.negativeUsed } : {}),
+          ...(item.seed !== undefined ? { seed: item.seed } : {}),
+          ...(item.adapterId ? { adapterId: item.adapterId } : {}),
+        })
+        return true
+      }
+
+      if (item.kind === 'stamp') {
+        const cut = doc.cuts.find((c) => c.id === cutId)
+        if (!cut) return false
+        const stampedStrokes = item.sketch.strokes.map((s) => ({
+          ...s,
+          id: makeStoryboardId('st'),
+          points: s.points.map((pt) => [...pt] as typeof pt),
+        }))
+        const nextSketch: CutSketch = {
+          viewBox: cut.visuals.sketch?.viewBox || item.sketch.viewBox,
+          strokes: [...(cut.visuals.sketch?.strokes ?? []), ...stampedStrokes],
+        }
+        commitDoc(opUpdateCutSketch(doc, cutId, nextSketch))
+        return true
+      }
+
+      return false
+    },
+
+    removeLibraryItem: async (itemId) => {
+      const items = await projectLibraryStore.removeItem(itemId)
+      set({ libraryItems: items })
+    },
+
+    switchProject: async (projectId) => {
+      if (projectId === get().doc.id && !activeFolderAdapter) return
+      clearPendingSaveTimer()
+      activeFolderAdapter = null
+      const loaded = await indexedDbWorkspace.loadProject(projectId)
       if (!loaded) {
         get().showToast(t(get().lang, 'store.projectLoadError'), 'error')
         return
       }
+      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(loaded.doc)
       let projects = get().projects
+      let nextRev = loaded.revision.rev
       try {
-        projects = await saveProject(loaded)
+        const res = await indexedDbWorkspace.saveProject(hydratedDoc, nextRev)
+        if (res.status === 'saved') {
+          projects = res.projects
+          nextRev = res.revision.rev
+        }
       } catch (err) {
         if (isQuotaExceededError(err)) {
           get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
         }
       }
       set({
-        doc: loaded,
+        doc: hydratedDoc,
         projects,
         past: [],
         future: [],
-        activeFormat: inferFormatFromDoc(loaded),
+        activeFormat: inferFormatFromDoc(hydratedDoc),
         focusCutId: null,
         saveStatus: 'saved',
-        selectedCutId: loaded.cuts[0]?.id ?? null,
-        canvasPositions: loadCanvasPositions(loaded.id),
+        storageKind: 'indexeddb',
+        boundFolderName: null,
+        activeDocRev: nextRev,
+        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+        canvasPositions: positions,
       })
     },
 
     deleteProject: async (projectId) => {
       clearPendingSaveTimer()
-      const remaining = await deleteProjectById(projectId)
+      const remaining = await indexedDbWorkspace.deleteProject(projectId)
       if (projectId === get().doc.id) {
+        activeFolderAdapter = null
         if (remaining[0]) {
-          const nextDoc = await loadProjectById(remaining[0].id)
-          if (nextDoc) {
+          const nextLoaded = await indexedDbWorkspace.loadProject(remaining[0].id)
+          if (nextLoaded) {
+            const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextLoaded.doc)
             set({
-              doc: nextDoc,
+              doc: hydratedDoc,
               projects: remaining,
               past: [],
               future: [],
-              activeFormat: inferFormatFromDoc(nextDoc),
+              activeFormat: inferFormatFromDoc(hydratedDoc),
               focusCutId: null,
               saveStatus: 'saved',
-              selectedCutId: nextDoc.cuts[0]?.id ?? null,
-              canvasPositions: loadCanvasPositions(nextDoc.id),
+              storageKind: 'indexeddb',
+              boundFolderName: null,
+              activeDocRev: nextLoaded.revision.rev,
+              selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+              canvasPositions: positions,
             })
             return
           }
         }
         const fresh = createSampleDocument(get().lang)
         let projects = remaining
+        let nextRev: string | null = null
         try {
-          projects = await saveProject(fresh)
+          const res = await indexedDbWorkspace.saveProject(fresh)
+          if (res.status === 'saved') {
+            projects = res.projects
+            nextRev = res.revision.rev
+          }
         } catch (err) {
           if (isQuotaExceededError(err)) {
             get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
           }
         }
+        const { doc: hydratedFresh, positions } = hydrateCanvasViewState(fresh)
         set({
-          doc: fresh,
+          doc: hydratedFresh,
           projects,
           past: [],
           future: [],
-          activeFormat: inferFormatFromDoc(fresh),
+          activeFormat: inferFormatFromDoc(hydratedFresh),
           focusCutId: null,
           saveStatus: 'saved',
-          selectedCutId: fresh.cuts[0]?.id ?? null,
-          canvasPositions: loadCanvasPositions(fresh.id),
+          storageKind: 'indexeddb',
+          boundFolderName: null,
+          activeDocRev: nextRev,
+          selectedCutId: hydratedFresh.cuts[0]?.id ?? null,
+          canvasPositions: positions,
         })
         return
       }
@@ -670,22 +1483,27 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     replaceDocument: (doc) => {
       clearPendingSaveTimer()
-      commitDoc(doc, {
-        activeFormat: inferFormatFromDoc(doc),
+      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(doc)
+      void hydrateDocumentAssetUrls(hydratedDoc, assetStore)
+      commitDoc(hydratedDoc, {
+        activeFormat: inferFormatFromDoc(hydratedDoc),
         focusCutId: null,
-        selectedCutId: doc.cuts[0]?.id ?? null,
-        canvasPositions: loadCanvasPositions(doc.id),
+        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+        canvasPositions: positions,
+        activeDocRev: null,
       })
     },
 
     resetSample: () => {
       clearPendingSaveTimer()
       const sample = createSampleDocument(get().lang)
-      commitDoc(sample, {
-        activeFormat: inferFormatFromDoc(sample),
+      const { doc: hydratedSample, positions } = hydrateCanvasViewState(sample)
+      commitDoc(hydratedSample, {
+        activeFormat: inferFormatFromDoc(hydratedSample),
         focusCutId: null,
-        selectedCutId: sample.cuts[0]?.id ?? null,
-        canvasPositions: loadCanvasPositions(sample.id),
+        selectedCutId: hydratedSample.cuts[0]?.id ?? null,
+        canvasPositions: positions,
+        activeDocRev: null,
       })
     },
 
@@ -822,13 +1640,84 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
-    attachImage: (cutId, url) => {
-      const { doc: next } = opAddVisualCandidate(get().doc, cutId, {
-        kind: 'image',
+    attachImage: (cutId, url, meta) => {
+      let baseDoc = get().doc
+      if (meta?.asset) {
+        baseDoc = opUpsertDocumentAsset(baseDoc, meta.asset)
+      }
+      const { doc: next } = opAddVisualCandidate(baseDoc, cutId, {
+        kind: meta?.kind ?? 'image',
         url,
-        source: 'upload',
+        ...(meta?.assetId ?? meta?.asset?.id ? { assetId: meta?.assetId ?? meta?.asset?.id } : {}),
+        source: meta?.source ?? 'upload',
         createdAt: Date.now(),
+        ...(meta?.promptUsed ? { promptUsed: meta.promptUsed } : {}),
+        ...(meta?.negativeUsed ? { negativeUsed: meta.negativeUsed } : {}),
+        ...(meta?.seed !== undefined ? { seed: meta.seed } : {}),
+        ...(meta?.adapterId ? { adapterId: meta.adapterId } : {}),
+        ...(meta?.label ? { label: meta.label } : {}),
+        ...(meta?.provenance ? { provenance: meta.provenance } : {}),
       })
+      commitDoc(next)
+    },
+
+    attachImageFile: async (cutId, file, meta) => {
+      const { lang, optimizeRasterAssets } = get()
+      const { handle, kind } = await storeMediaFileToAsset(file, lang, {
+        optimizeRaster: optimizeRasterAssets,
+        label: meta?.label ?? file.name,
+        origin: meta?.provenance?.origin ?? 'human_upload',
+      })
+      const resolvedKind = meta?.kind ?? kind
+      const assetWithProvenance: AufAsset = {
+        ...handle.asset,
+        ...(meta?.provenance ? { provenance: meta.provenance } : {}),
+      }
+      get().attachImage(cutId, assetWithProvenance.uri, {
+        ...meta,
+        kind: resolvedKind,
+        assetId: assetWithProvenance.id,
+        asset: assetWithProvenance,
+      })
+      return resolvedKind
+    },
+
+    attachAudioFile: async (role, file, options) => {
+      const { lang, doc } = get()
+      const handle = await storeAudioFileToAsset(file, lang)
+      const durationMs = handle.asset.durationMs ?? 5000
+      const { doc: next } = opAddAudioClip(
+        doc,
+        role,
+        {
+          name: file.name,
+          assetId: handle.asset.id,
+          uri: handle.asset.uri,
+          ...(options?.cutId ? { cutId: options.cutId } : {}),
+          startMs: options?.startMs ?? 0,
+          durationMs,
+        },
+        {
+          asset: handle.asset,
+          replaceTrackClips: options?.replaceTrackClips ?? role === 'music',
+          trackName: options?.trackName,
+        },
+      )
+      commitDoc(next)
+    },
+
+    removeAudioClip: (clipId) => {
+      const next = opRemoveAudioClip(get().doc, clipId)
+      commitDoc(next)
+    },
+
+    toggleAudioTrackMute: (trackId) => {
+      const next = opToggleAudioTrackMute(get().doc, trackId)
+      commitDoc(next)
+    },
+
+    updateAudioClipGain: (clipId, gainDb) => {
+      const next = opUpdateAudioClipGain(get().doc, clipId, gainDb)
       commitDoc(next)
     },
 
@@ -838,8 +1727,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     removeCandidate: (cutId, candidateId) => {
-      const { doc: next } = opRemoveVisualCandidate(get().doc, cutId, candidateId)
-      commitDoc(next)
+      const { doc: removed } = opRemoveVisualCandidate(get().doc, cutId, candidateId)
+      commitDoc(opPruneUnusedDocumentAssets(removed))
     },
 
     toggleWebtoonBg: () => {

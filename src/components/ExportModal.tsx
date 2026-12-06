@@ -1,33 +1,61 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
+  Archive,
+  BookOpen,
   Captions,
   CheckCircle2,
+  Clapperboard,
   Copy,
   Download,
   FileCode,
   FileSpreadsheet,
   FileText,
+  Film,
   Image,
+  Layers,
+  Network,
   Printer,
+  RefreshCw,
+  Scissors,
+  ScrollText,
   Share2,
   Sparkles,
   Star,
+  Video,
+  Workflow,
   X,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
+import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
 import { SITE_CONFIG } from '@/config/site'
 import {
+  conformFromOtioFile,
+  exportAiVideoPackZip,
+  exportAnimaticWebm,
   exportAufJson,
+  exportAufzArchive,
   exportBatchPrompts,
+  exportCapCutDraftZip,
+  exportComfyWorkflowFile,
   exportCsvShotlist,
   exportCutsPngZip,
+  exportDivinaArchive,
+  exportFdxFile,
+  exportFountainFile,
+  exportJsonCanvasFile,
+  exportLayeredPsd,
   exportMarkdownShotlist,
+  exportOpenRasterOra,
+  exportOtioFile,
+  exportOtiozBundle,
   exportSnsPack,
   exportSrtSubtitles,
+  exportStoryboarderFile,
   exportStoryboardSheetPng,
   exportWebtoonZip,
 } from '@/adapters/browserExport'
+import type { AdapterLossReport } from '@/core/adapters/types'
 import {
   FRAMEIEA_FORMATS,
   formatTimecode,
@@ -37,7 +65,15 @@ import {
   projectStoryForFormat,
   type FrameieaFormatId,
 } from '@/core/formats'
-import { formatAllCutsForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
+import {
+  compileUniversalAiVideoManifest,
+  EXTERNAL_HANDOFF_TARGETS,
+  formatAllCutsForExternalTool,
+  getAiVideoEngineSpec,
+  isAiVideoEngine,
+  type ExternalHandoffTarget,
+  type PromptOutputMode,
+} from '@/core/handoff'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -47,27 +83,39 @@ interface ExportModalProps {
   onClose: () => void
 }
 
-const AI_TARGETS: ExternalHandoffTarget[] = [
-  'midjourney',
-  'kling_video',
-  'runway_video',
-  'veo_video',
-  'comfy_external',
-  'generic',
-]
+const AI_TARGETS: ExternalHandoffTarget[] = EXTERNAL_HANDOFF_TARGETS
 
 export function ExportModal({ open, onClose }: ExportModalProps) {
-  const { doc, activeFormat, updateStyleBible, showToast } = useFrameieaStore()
+  const {
+    doc,
+    activeFormat,
+    preferredAiTarget,
+    setPreferredAiTarget,
+    canvasPositions,
+    updateStyleBible,
+    replaceDocument,
+    showToast,
+  } = useFrameieaStore()
   const { t, lang } = useT()
   const [previewFormat, setPreviewFormat] = useState<FrameieaFormatId>(activeFormat)
-  const [aiTarget, setAiTarget] = useState<ExternalHandoffTarget>('midjourney')
+  const [promptMode, setPromptMode] = useState<PromptOutputMode>('paste_ready')
+  const [showPromptPreview, setShowPromptPreview] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [videoPercent, setVideoPercent] = useState<number | null>(null)
+  const [sectionFilter, setSectionFilter] = useState<'all' | 'visual' | 'ai' | 'pro'>('all')
   const [justExported, setJustExported] = useState(false)
+  const [adapterReport, setAdapterReport] = useState<AdapterLossReport | null>(null)
+  const otioConformInputRef = useRef<HTMLInputElement | null>(null)
+
+  const aiTarget = preferredAiTarget
+  const setAiTarget = setPreferredAiTarget
 
   useEffect(() => {
     if (open) {
       setPreviewFormat(activeFormat)
+      setSectionFilter('all')
       setJustExported(false)
+      setAdapterReport(null)
     }
   }, [activeFormat, open])
 
@@ -90,6 +138,25 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     [doc, previewFormat],
   )
 
+  const engineSpec = getAiVideoEngineSpec(aiTarget)
+  const aiManifest = useMemo(
+    () =>
+      isAiVideoEngine(aiTarget) && doc.cuts.length > 0
+        ? compileUniversalAiVideoManifest(doc, aiTarget, { formatId: previewFormat })
+        : null,
+    [aiTarget, doc, previewFormat],
+  )
+  const compiledPromptPreview = useMemo(
+    () =>
+      showPromptPreview && doc.cuts.length > 0
+        ? formatAllCutsForExternalTool(doc, aiTarget, {
+            formatId: previewFormat,
+            mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
+          })
+        : '',
+    [aiTarget, doc, previewFormat, promptMode, showPromptPreview],
+  )
+
   if (!open) return null
 
   const hasCuts = doc.cuts.length > 0
@@ -101,17 +168,31 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   const warnDiagnostics = projection.diagnostics.filter((d) => d.severity === 'warn')
   const seamWarningsCount = warnDiagnostics.filter((d) => d.code === 'webtoon_slice_seam').length
   const anchorCount = doc.characterAnchors?.length ?? 0
+  const localMediaCount = doc.cuts.reduce(
+    (sum, cut) =>
+      sum +
+      cut.visuals.candidates.filter(
+        (c) => c.url.startsWith('data:') || c.url.startsWith('auf-asset://'),
+      ).length,
+    0,
+  )
 
   const getAiTargetLabel = (target: ExternalHandoffTarget): string => {
     switch (target) {
-      case 'midjourney':
-        return t('export.mjLabel')
-      case 'kling_video':
-        return t('export.klingLabel')
-      case 'runway_video':
-        return t('export.runwayLabel')
       case 'veo_video':
         return t('export.veoLabel')
+      case 'kling_video':
+        return t('export.klingLabel')
+      case 'seedance_video':
+        return t('export.seedanceLabel')
+      case 'hailuo_video':
+        return t('export.hailuoLabel')
+      case 'runway_video':
+        return t('export.runwayLabel')
+      case 'sora_video':
+        return t('export.soraLabel')
+      case 'midjourney':
+        return t('export.mjLabel')
       case 'comfy_external':
         return t('export.comfyLabel')
       case 'generic':
@@ -162,7 +243,11 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       showToast(t('export.noCutsError'), 'error')
       return
     }
-    const text = formatAllCutsForExternalTool(doc, aiTarget, { formatId: previewFormat })
+    const effectiveMode = isAiVideoEngine(aiTarget) ? promptMode : 'structured'
+    const text = formatAllCutsForExternalTool(doc, aiTarget, {
+      formatId: previewFormat,
+      mode: effectiveMode,
+    })
     try {
       if (!navigator.clipboard?.writeText) {
         throw new Error('Clipboard unavailable')
@@ -185,9 +270,271 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       showToast(t('export.noCutsError'), 'error')
       return
     }
-    exportBatchPrompts(doc, aiTarget, previewFormat)
+    const effectiveMode = isAiVideoEngine(aiTarget) ? promptMode : 'structured'
+    exportBatchPrompts(doc, aiTarget, previewFormat, effectiveMode)
     markExported(`ai_file_${aiTarget}`)
     showToast(t('export.promptsSaved', { target: getAiTargetLabel(aiTarget) }))
+  }
+
+  const handleExportAiVideoPack = async () => {
+    if (!hasCuts || !isAiVideoEngine(aiTarget)) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      await exportAiVideoPackZip(doc, aiTarget, previewFormat, lang)
+      markExported(`ai_video_pack_${aiTarget}`)
+      showToast(t('export.aiVideoPackSaved', { target: getAiTargetLabel(aiTarget) }))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportAufJson = async () => {
+    setBusy(true)
+    try {
+      await exportAufJson(doc)
+      markExported('auf_json')
+      showToast(t('export.aufSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCopyShareLink = async () => {
+    try {
+      const result = await zeroServerShareAdapter.publish(doc)
+      if (result.tooLarge) {
+        showToast(t('share.tooLarge'), 'error')
+        return
+      }
+      await navigator.clipboard.writeText(result.url)
+      trackEvent('share_link_created', {
+        cuts: doc.cuts.length,
+        format: previewFormat,
+        strippedImages: result.strippedAssetsCount,
+      })
+      if (result.strippedAssetsCount > 0) {
+        showToast(t('share.copiedWithoutImages', { count: result.strippedAssetsCount }))
+      } else {
+        showToast(t('share.copied'))
+      }
+    } catch {
+      showToast(t('clipboard.copyFailed'), 'error')
+    }
+  }
+
+  const handleExportAufz = async () => {
+    setBusy(true)
+    try {
+      await exportAufzArchive(doc)
+      markExported('aufz_archive')
+      showToast(t('export.aufzSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportOtio = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportOtioFile(doc, previewFormat)
+    setAdapterReport(report)
+    markExported('otio_json')
+    showToast(t('export.otioSaved'))
+  }
+
+  const handleExportOtioz = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const report = await exportOtiozBundle(doc, previewFormat, lang)
+      setAdapterReport(report)
+      markExported('otioz_bundle')
+      showToast(t('export.otiozSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleConformOtio = async (file?: File) => {
+    if (!file) return
+    setBusy(true)
+    try {
+      const res = await conformFromOtioFile(doc, file)
+      if (!res.ok) {
+        showToast(res.reason, 'error')
+        return
+      }
+      replaceDocument(res.doc)
+      setAdapterReport(res.report)
+      trackEvent('otio_conform_done', { matched: res.matchedCuts })
+      showToast(t('export.otioConformDone', { count: res.matchedCuts }))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportPsd = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const report = await exportLayeredPsd(doc, previewFormat, lang)
+      setAdapterReport(report)
+      markExported('layered_psd')
+      showToast(t('export.psdSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportOra = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const report = await exportOpenRasterOra(doc, previewFormat, lang)
+      setAdapterReport(report)
+      markExported('openraster_ora')
+      showToast(t('export.oraSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportFountain = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportFountainFile(doc, previewFormat)
+    setAdapterReport(report)
+    markExported('fountain')
+    showToast(t('export.fountainSaved'))
+  }
+
+  const handleExportFdx = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportFdxFile(doc)
+    setAdapterReport(report)
+    markExported('fdx')
+    showToast(t('export.fdxSaved'))
+  }
+
+  const handleExportJsonCanvas = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportJsonCanvasFile(doc, previewFormat, canvasPositions)
+    setAdapterReport(report)
+    markExported('json_canvas')
+    showToast(t('export.jsonCanvasSaved'))
+  }
+
+  const handleExportStoryboarder = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportStoryboarderFile(doc, previewFormat)
+    setAdapterReport(report)
+    markExported('storyboarder')
+    showToast(t('export.storyboarderSaved'))
+  }
+
+  const handleExportCapCut = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const report = await exportCapCutDraftZip(doc, previewFormat, lang)
+      setAdapterReport(report)
+      markExported('capcut_draft_zip')
+      showToast(t('export.capcutSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportDivina = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    try {
+      const report = await exportDivinaArchive(doc, previewFormat, lang)
+      setAdapterReport(report)
+      markExported('divina_archive')
+      showToast(t('export.divinaSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleExportAnimaticVideo = async () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    setBusy(true)
+    setVideoPercent(1)
+    try {
+      await exportAnimaticWebm(doc, previewFormat, lang, (p) => setVideoPercent(p.percent))
+      markExported('animatic_webm')
+      showToast(t('animatic.exportVideoDone'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('animatic.exportUnsupported'), 'error')
+    } finally {
+      setBusy(false)
+      setVideoPercent(null)
+    }
+  }
+
+  const handleExportComfyWorkflow = () => {
+    if (!hasCuts) {
+      showToast(t('export.noCutsError'), 'error')
+      return
+    }
+    const report = exportComfyWorkflowFile(doc, previewFormat, 'flf2v_video')
+    setAdapterReport(report)
+    markExported('comfy_flf2v_workflow')
+    showToast(t('export.comfyWorkflowSaved'))
   }
 
   const cardBtnCls =
@@ -308,8 +655,77 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
           </div>
         )}
 
+        {/* Quick Category Filter Pills */}
+        <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
+          {(
+            [
+              { id: 'all', key: 'export.filterAll' },
+              { id: 'visual', key: 'export.filterVisual' },
+              { id: 'ai', key: 'export.filterAi' },
+              { id: 'pro', key: 'export.filterPro' },
+            ] as const
+          ).map((tab) => {
+            const active = sectionFilter === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSectionFilter(tab.id)}
+                className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                }`}
+              >
+                {t(tab.key)}
+              </button>
+            )
+          })}
+        </div>
+
         <div className="space-y-5 text-xs">
+          {/* Zero-Server Share & Portability Guide */}
+          {(sectionFilter === 'all' || sectionFilter === 'visual') && hasCuts && (
+            <section className="rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-100">
+                    <Share2 className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>{t('share.exportPanelTitle')}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
+                    {localMediaCount > 0
+                      ? t('share.exportPanelLocalMediaHint', { count: localMediaCount })
+                      : t('share.exportPanelReadyHint')}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShareLink()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                  >
+                    <Share2 className="h-3 w-3 text-indigo-500" />
+                    <span>{t('topbar.shareLink')}</span>
+                  </button>
+                  {localMediaCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleExportAufz()}
+                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
+                    >
+                      <Archive className="h-3 w-3" />
+                      <span>{t('share.downloadAufzWithMedia')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Visual & Video Deliverables */}
+          {(sectionFilter === 'all' || sectionFilter === 'visual') && (
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               {t('export.sectionVisual')}
@@ -337,7 +753,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                     setBusy(false)
                   }
                 }}
-                className={`${cardBtnCls} border-indigo-200 bg-indigo-50/40 dark:border-indigo-900/70 dark:bg-indigo-950/20 sm:col-span-2`}
+                className={`${cardBtnCls} border-indigo-200 bg-indigo-50/40 dark:border-indigo-900/70 dark:bg-indigo-950/20`}
               >
                 <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
                 <div className="min-w-0">
@@ -346,6 +762,25 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   </div>
                   <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
                     {t('export.remixSheetDesc')}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportAnimaticVideo()}
+                className={`${cardBtnCls} border-sky-200 bg-sky-50/40 dark:border-sky-900/70 dark:bg-sky-950/20`}
+              >
+                <Video className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold text-sky-700 dark:text-sky-300">
+                    {videoPercent !== null
+                      ? t('animatic.exportingVideo', { percent: videoPercent })
+                      : `${t('export.animaticVideo')} (${previewFormatShort})`}
+                  </div>
+                  <div className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                    {t('export.animaticVideoDesc')}
                   </div>
                 </div>
               </button>
@@ -425,10 +860,38 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   <div className="text-[11px] text-zinc-500">{t('export.pdfDesc')}</div>
                 </div>
               </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportPsd()}
+                className={cardBtnCls}
+              >
+                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.psd')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.psdDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportOra()}
+                className={cardBtnCls}
+              >
+                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.ora')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.oraDesc')}</div>
+                </div>
+              </button>
             </div>
           </section>
+          )}
 
           {/* Subtitles & SNS Pack */}
+          {(sectionFilter === 'all' || sectionFilter === 'visual') && (
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               {t('export.sectionCaptions')}
@@ -465,8 +928,10 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
               </button>
             </div>
           </section>
+          )}
 
           {/* Production Docs & Project Backup */}
+          {(sectionFilter === 'all' || sectionFilter === 'pro') && (
           <section>
             <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
               {t('export.sectionDocs')}
@@ -508,12 +973,9 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
 
               <button
                 type="button"
-                onClick={() => {
-                  exportAufJson(doc)
-                  markExported('auf_json')
-                  showToast(t('export.aufSaved'))
-                }}
-                className={`${cardBtnCls} sm:col-span-2`}
+                disabled={busy}
+                onClick={() => void handleExportAufJson()}
+                className={cardBtnCls}
               >
                 <FileCode className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                 <div className="min-w-0">
@@ -521,14 +983,204 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   <div className="text-[11px] text-zinc-500">{t('export.aufDesc')}</div>
                 </div>
               </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleExportAufz()}
+                className={cardBtnCls}
+              >
+                <Archive className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.aufz')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.aufzDesc')}</div>
+                </div>
+              </button>
             </div>
           </section>
+          )}
+
+          {/* Editorial & Middleware Interchange (OpenTimelineIO) */}
+          {(sectionFilter === 'all' || sectionFilter === 'pro') && (
+          <section>
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              {t('export.sectionEditorial')}
+            </h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={handleExportOtio}
+                className={cardBtnCls}
+              >
+                <Film className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.otio')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.otioDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportOtioz()}
+                className={cardBtnCls}
+              >
+                <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.otioz')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.otiozDesc')}</div>
+                </div>
+              </button>
+
+              <input
+                ref={otioConformInputRef}
+                type="file"
+                accept=".otio,.otioz,application/json,application/zip"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  void handleConformOtio(file)
+                }}
+              />
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => otioConformInputRef.current?.click()}
+                className={`${cardBtnCls} sm:col-span-2`}
+              >
+                <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.otioConform')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.otioConformDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={handleExportFountain}
+                className={cardBtnCls}
+              >
+                <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.fountain')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.fountainDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={handleExportFdx}
+                className={cardBtnCls}
+              >
+                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.fdx')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.fdxDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={handleExportJsonCanvas}
+                className={cardBtnCls}
+              >
+                <Network className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.jsonCanvas')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.jsonCanvasDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={handleExportStoryboarder}
+                className={cardBtnCls}
+              >
+                <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.storyboarder')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.storyboarderDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportCapCut()}
+                className={cardBtnCls}
+              >
+                <Scissors className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.capcut')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.capcutDesc')}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled={busy || !hasCuts}
+                onClick={() => void handleExportDivina()}
+                className={cardBtnCls}
+              >
+                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+                <div className="min-w-0">
+                  <div className="font-semibold">{t('export.divina')}</div>
+                  <div className="text-[11px] text-zinc-500">{t('export.divinaDesc')}</div>
+                </div>
+              </button>
+            </div>
+
+            {adapterReport && (
+              <div
+                data-testid="adapter-loss-report"
+                className="mt-2.5 rounded-xl border border-violet-200/80 bg-violet-50/40 p-2.5 text-[11px] dark:border-violet-900/60 dark:bg-violet-950/20"
+              >
+                <div className="mb-1.5 font-semibold text-violet-700 dark:text-violet-300">
+                  {t('export.adapterReportTitle', { target: adapterReport.targetLabel })}
+                </div>
+                <div className="space-y-1 text-zinc-600 dark:text-zinc-300">
+                  {adapterReport.losslessFields.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        {t('export.adapterLossless')}:
+                      </span>{' '}
+                      {adapterReport.losslessFields.join(' · ')}
+                    </div>
+                  )}
+                  {adapterReport.approximatedFields.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-amber-600 dark:text-amber-400">
+                        {t('export.adapterApprox')}:
+                      </span>{' '}
+                      {adapterReport.approximatedFields.join(' · ')}
+                    </div>
+                  )}
+                  {adapterReport.droppedFields.length > 0 && (
+                    <div>
+                      <span className="font-semibold text-zinc-500">
+                        {t('export.adapterDropped')}:
+                      </span>{' '}
+                      {adapterReport.droppedFields.join(' · ')}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+          )}
 
           {/* AI Production Pipeline */}
+          {(sectionFilter === 'all' || sectionFilter === 'ai') && (
           <section>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
+                <Film className="h-3.5 w-3.5 text-brand" />
                 <span>{t('export.sectionAi')}</span>
               </h3>
               <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -587,39 +1239,157 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                <select
-                  value={aiTarget}
-                  onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
-                  className="min-w-[160px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
-                >
-                  {AI_TARGETS.map((target) => (
-                    <option key={target} value={target}>
-                      {getAiTargetLabel(target)}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!hasCuts}
-                  onClick={() => void handleCopyAllPrompts()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {t('export.copyAll')}
-                </button>
-                <button
-                  type="button"
-                  disabled={!hasCuts}
-                  onClick={handleSavePrompts}
-                  className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-zinc-100 dark:text-zinc-900"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  {t('export.saveFile')}
-                </button>
+              <div className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={aiTarget}
+                    onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
+                    aria-label={t('export.sectionAi')}
+                    className="min-w-[180px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
+                  >
+                    {AI_TARGETS.map((target) => (
+                      <option key={target} value={target}>
+                        {getAiTargetLabel(target)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={!hasCuts}
+                    onClick={() => void handleCopyAllPrompts()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    {t('export.copyAll')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!hasCuts}
+                    onClick={handleSavePrompts}
+                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-zinc-100 dark:text-zinc-900"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t('export.saveFile')}
+                  </button>
+                  {isAiVideoEngine(aiTarget) && (
+                    <button
+                      type="button"
+                      disabled={busy || !hasCuts}
+                      onClick={() => void handleExportAiVideoPack()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-brand/40 bg-brand-subtle px-3 py-1.5 font-semibold text-brand transition hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      {t('export.aiVideoPackBtn')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!hasCuts}
+                    onClick={handleExportComfyWorkflow}
+                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                  >
+                    <Workflow className="h-3.5 w-3.5 text-brand" />
+                    {t('export.comfyWorkflowBtn')}
+                  </button>
+                </div>
+
+                {/* Universal 6-Engine Compatibility Bar & Output Mode Switcher */}
+                {engineSpec && (
+                  <div className="space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-2.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-100">
+                          {engineSpec.name}
+                        </span>
+                        <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          {engineSpec.durationBucketsSec.map((s) => `${s}s`).join(' / ')}
+                        </span>
+                        <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          {engineSpec.supportedRatios.join(' · ')}
+                        </span>
+                        {engineSpec.nativeAudio && (
+                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                            {t('export.badgeNativeAudio')}
+                          </span>
+                        )}
+                        {engineSpec.multiShot && (
+                          <span className="rounded bg-brand-subtle px-1.5 py-0.5 text-[10px] font-medium text-brand">
+                            {t('export.badgeMultiShot', {
+                              cuts: engineSpec.maxMultiShotCuts,
+                              sec: engineSpec.maxMultiShotSec,
+                            })}
+                          </span>
+                        )}
+                        {!engineSpec.supportsNegativePrompt && (
+                          <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            {t('export.badgePositiveOnly')}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!hasCuts}
+                        onClick={() => setShowPromptPreview((v) => !v)}
+                        className="text-[11px] font-medium text-brand hover:underline disabled:opacity-45"
+                      >
+                        {showPromptPreview ? t('export.hidePreview') : t('export.showPreview')}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                        {(
+                          [
+                            { id: 'paste_ready' as const, label: t('export.modePasteReady') },
+                            {
+                              id: 'multishot' as const,
+                              label: engineSpec.multiShot
+                                ? t('export.modeMultiShotCount', {
+                                    passes: aiManifest?.multiShotPasses.length ?? 0,
+                                  })
+                                : t('export.modeFlfChain'),
+                            },
+                            { id: 'structured' as const, label: t('export.modeStructured') },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setPromptMode(opt.id)}
+                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
+                              promptMode === opt.id
+                                ? 'bg-brand text-white'
+                                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {engineSpec.syntaxHighlight}
+                      </span>
+                    </div>
+
+                    {aiManifest && aiManifest.compatibility.warnings.length > 0 && (
+                      <ul className="space-y-0.5 border-t border-zinc-200/70 pt-1.5 text-[10px] text-amber-700 dark:border-zinc-800 dark:text-amber-300">
+                        {aiManifest.compatibility.warnings.map((w, i) => (
+                          <li key={i}>• {w}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {showPromptPreview && compiledPromptPreview && (
+                      <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-white p-2.5 font-mono text-[10px] leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                        {compiledPromptPreview}
+                      </pre>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </section>
+          )}
 
           {/* Subtle Open-Source Star Footer */}
           <div

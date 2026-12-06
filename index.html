@@ -9,11 +9,15 @@
       name="description"
       content="Free, no-login browser storyboard & webtoon studio. Paste a script to auto-split cuts, preview 9:16 Shorts & 3:4 Webtoon scroll, and export PNG, PDF, SRT subtitles & Kling/Veo/Runway AI prompts."
     />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
     <link rel="canonical" href="https://frameiea.com/" />
-    <link rel="alternate" hreflang="en" href="https://frameiea.com/" />
-    <link rel="alternate" hreflang="ko" href="https://frameiea.com/ko/ai-video-storyboard" />
-    <link rel="alternate" hreflang="ja" href="https://frameiea.com/ja/manga-name" />
-    <link rel="alternate" hreflang="x-default" href="https://frameiea.com/" />
+    <meta property="og:site_name" content="Frameiea" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="ja_JP" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://frameiea.com/" />
     <meta property="og:title" content="Frameiea — Free Online Storyboard, Webtoon &amp; AI Video Prompt Studio" />
@@ -22,6 +26,12 @@
       content="Story First, Drawing Optional. 100% free, local-first storyboard studio for Webtoon, YouTube Shorts, Film & AI video prompts (Kling, Veo, Runway, Midjourney)."
     />
     <meta property="og:image" content="https://frameiea.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Frameiea browser storyboard and webtoon studio workspace preview"
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Frameiea — Free Online Storyboard, Webtoon &amp; AI Video Prompt Studio" />
     <meta
@@ -29,18 +39,21 @@
       content="Paste a script to auto-split cuts and export Webtoon PNGs, PDF, SRT subtitles & Kling/Veo/Runway AI prompts. Free, open-source, no login."
     />
     <meta name="twitter:image" content="https://frameiea.com/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Frameiea browser storyboard and webtoon studio workspace preview"
+    />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      as="style"
       crossorigin
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
@@ -54,28 +67,59 @@
         "@graph": [
           {
             "@type": "Organization",
+            "@id": "https://frameiea.com/#organization",
             "name": "Frameiea",
+            "alternateName": ["프레임이아", "Frameiea Studio"],
             "url": "https://frameiea.com/",
-            "logo": "https://frameiea.com/icon-512.png",
+            "description": "Open-source, local-first storyboard, webtoon conti, YouTube Shorts, and AI video prompt studio.",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://frameiea.com/icon-512.png",
+              "width": 512,
+              "height": 512
+            },
             "sameAs": ["https://github.com/NickMoong/frameiea"]
           },
           {
             "@type": "WebSite",
+            "@id": "https://frameiea.com/#website",
             "name": "Frameiea",
-            "url": "https://frameiea.com/"
+            "alternateName": ["프레임이아", "Frameiea Studio"],
+            "url": "https://frameiea.com/",
+            "inLanguage": ["en", "ko", "ja", "zh", "es"],
+            "publisher": {
+              "@id": "https://frameiea.com/#organization"
+            }
           },
           {
             "@type": "SoftwareApplication",
+            "@id": "https://frameiea.com/#app",
             "name": "Frameiea",
             "url": "https://frameiea.com/",
             "image": "https://frameiea.com/icon-512.png",
+            "screenshot": "https://frameiea.com/og-image.png",
             "applicationCategory": "MultimediaApplication",
+            "applicationSubCategory": "Storyboard & Webtoon Studio",
             "operatingSystem": "Web Browser",
+            "softwareVersion": "0.1.0",
+            "isAccessibleForFree": true,
+            "license": "https://github.com/NickMoong/frameiea/blob/main/LICENSE",
+            "inLanguage": ["en", "ko", "ja", "zh", "es"],
+            "publisher": {
+              "@id": "https://frameiea.com/#organization"
+            },
             "offers": {
               "@type": "Offer",
               "price": "0",
               "priceCurrency": "USD"
             },
+            "featureList": [
+              "Script auto-splitting into structured cuts and speech bubbles",
+              "Synced Canvas, Board, and Vertical Webtoon Scroll views",
+              "Non-destructive format projections (3:4 Webtoon, 16:9 Film, 9:16 Shorts, 1:1 SNS, 4:3 Animation)",
+              "Sliced 800/1600px PNG, PDF, SRT subtitles, CSV/Markdown shotlists, and Kling/Veo/Runway/Midjourney prompt batch export",
+              "100% local-first IndexedDB storage, open AUF v3 JSON schema, Remixable PNGs, and zero-backend share links"
+            ],
             "description": "Free, open-source, local-first storyboard, webtoon conti, YouTube Shorts, and AI video prompt studio in your browser."
           }
         ]
@@ -89,6 +133,7 @@
         <h1>Frameiea — Free Online Storyboard, Webtoon &amp; AI Video Prompt Studio</h1>
         <p>Story First, Drawing Optional. Create storyboards for Webtoon (3:4), YouTube Shorts (9:16), Film (16:9), SNS Carousels (1:1), and AI video prompts (Kling, Veo, Runway, Midjourney) directly in your browser with no login.</p>
         <ul>
+          <li><a href="/free-storyboard-maker">Free Online Storyboard Maker (No Login, Open Source)</a></li>
           <li><a href="/ai-video-storyboard">AI Video Storyboard &amp; Prompt Generator (Kling, Veo, Runway)</a></li>
           <li><a href="/webtoon-storyboard">Free Webtoon Storyboard &amp; Vertical Scroll Conti Maker</a></li>
           <li><a href="/shorts-storyboard">YouTube Shorts &amp; Reels Storyboard Maker (9:16 + SRT)</a></li>
@@ -96,6 +141,7 @@
           <li><a href="/ko/webtoon-conti">무료 웹툰 콘티 사이트 — 그림 없이 만드는 세로 스크롤 스토리보드</a></li>
           <li><a href="/ko/shorts-storyboard">유튜브 쇼츠 · 릴스 스토리보드 무료 제작 (9:16 · SRT 자막)</a></li>
           <li><a href="/ja/manga-name">無料 漫画ネーム・Webtoonコンテ作成ツール</a></li>
+          <li><a href="/links">Official Links &amp; Channels</a></li>
         </ul>
       </main>
     </noscript>

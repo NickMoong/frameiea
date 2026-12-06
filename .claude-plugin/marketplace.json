@@ -1,0 +1,33 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "frameiea",
+  "owner": {
+    "name": "Frameiea Contributors",
+    "url": "https://frameiea.com/"
+  },
+  "metadata": {
+    "description": "Official Frameiea plugin marketplace for Claude Code — local-first AUF v3 storyboards, 6-engine AI video production manifests, closed-loop video take ingestion, and OpenTimelineIO exports."
+  },
+  "plugins": [
+    {
+      "name": "frameiea",
+      "source": "./",
+      "description": "Local-first AUF v3 storyboard studio, live #share= preview links, and 6-engine AI video production workflow (Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora) with closed-loop video take ingestion.",
+      "version": "0.4.0",
+      "author": {
+        "name": "Frameiea Contributors",
+        "url": "https://frameiea.com/"
+      },
+      "homepage": "https://frameiea.com/",
+      "repository": "https://github.com/NickMoong/frameiea",
+      "license": "MIT",
+      "keywords": [
+        "storyboard",
+        "webtoon",
+        "ai-video",
+        "opentimelineio",
+        "mcp"
+      ]
+    }
+  ]
+}

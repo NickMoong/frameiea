@@ -11,7 +11,11 @@ Welcome to the **Frameiea** documentation hub. This guide maps every document an
 | [README.md](../README.md) | Main project overview, 3-step guide, and live demo (English) |
 | [docs/i18n/](i18n/) | Translated READMEs ([한국어](i18n/README.ko.md) · [日本語](i18n/README.ja.md) · [简体中文](i18n/README.zh-CN.md) · [Español](i18n/README.es.md)) |
 | [PHILOSOPHY.md](../PHILOSOPHY.md) | Core product principles (*"Story First, Drawing Optional"*) |
-| [AUF_V2_SPEC.md](AUF_V2_SPEC.md) | Open `.auf.json` file format specification |
+| [AUF_V3_SPEC.md](AUF_V3_SPEC.md) | Open `.auf.json` / `.aufz` v3 middleware & OTIO interchange specification |
+| [AUF_V2_SPEC.md](AUF_V2_SPEC.md) | Legacy AUF v2 `.auf.json` specification (auto-migrated to v3 on parse) |
+| [schemas/auf-v3.schema.json](schemas/auf-v3.schema.json) | Official Draft 2020-12 JSON Schema for AUF v3 |
+| [mcp/README.md](../mcp/README.md) | Zero-dependency MCP server for Claude, Cursor & AI agents |
+| [skills/frameiea-storyboard/SKILL.md](../skills/frameiea-storyboard/SKILL.md) | Open Agent Skill for script-to-storyboard generation |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to report bugs, suggest features, or submit PRs |
 | [ANALYTICS.md](ANALYTICS.md) | Privacy-first analytics & GA4 configuration |
 | [CUSTOM_DOMAIN.md](CUSTOM_DOMAIN.md) | Custom domain & deployment setup |
@@ -39,6 +43,7 @@ frameiea/
 │   │   ├── formats.ts      # 5-format projection engine & live Format Audit
 │   │   ├── handoff.ts      # AI prompt generators (Midjourney, Kling, Runway, Veo, ComfyUI)
 │   │   ├── ops.ts          # Storyboard cut operations (split, merge, reorder)
+│   │   ├── pngMeta.ts      # Pure PNG tEXt chunk AUF v2 embed/extract (ComfyUI-style Remix PNGs)
 │   │   ├── presets.ts      # Format starter presets
 │   │   ├── schema.ts       # Zod validation for AUF v2 (.auf.json)
 │   │   ├── scriptImport.ts # Offline script/novel -> cuts parser
@@ -55,6 +60,8 @@ frameiea/
 │   ├── components/         # Studio views (Canvas, Board, Scroll) & modals
 │   ├── config/             # Site & repository metadata
 │   └── types/              # Shared TypeScript interfaces
+├── mcp/                    # Zero-dependency stdio MCP server (create/split/prompt tools)
+├── skills/                 # Open Agent Skills (`frameiea-storyboard/SKILL.md`)
 ├── tests/                  # Automated verification
 │   ├── unit/               # Vitest unit tests (schema, formats, ops, handoff, i18n)
 │   └── e2e/                # Playwright end-to-end browser tests

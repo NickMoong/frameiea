@@ -137,7 +137,7 @@ npm run build       # 生产环境静态构建 (dist/)
 npm run test:e2e    # Playwright 端到端测试
 ```
 
-- **开放标准：** 支持无损导入/导出 **AUF v2 (`.auf.json`)**（[规范文档](../AUF_V2_SPEC.md)，兼容 [Aether AI](https://nickmoong.com)）。
+- **开放标准：** 支持无损导入/导出 **AUF v2 (`.auf.json`)** 开放格式（[规范文档](../AUF_V2_SPEC.md)）。
 - **部署：** 静态构建产物（`dist/`）通过 `.github/workflows/deploy.yml` 自动部署。
 
 </details>

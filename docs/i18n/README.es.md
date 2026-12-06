@@ -137,7 +137,7 @@ npm run build       # Build estático de producción (dist/)
 npm run test:e2e    # Tests E2E con Playwright
 ```
 
-- **Estándar abierto:** Importa y exporta proyectos sin pérdida en **AUF v2 (`.auf.json`)** ([especificación](../AUF_V2_SPEC.md), compatible con [Aether AI](https://nickmoong.com)).
+- **Estándar abierto:** Importa y exporta proyectos sin pérdida en el formato abierto **AUF v2 (`.auf.json`)** ([especificación](../AUF_V2_SPEC.md)).
 - **Despliegue:** El build estático (`dist/`) se despliega automáticamente vía `.github/workflows/deploy.yml`.
 
 </details>

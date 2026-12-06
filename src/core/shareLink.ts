@@ -5,8 +5,9 @@
  * into a compressed `#share=v1.<base64url>` hash (with plain `v0.<base64url>` fallback when
  * CompressionStream is unavailable).
  */
+import { AUF_ASSET_URI_PREFIX } from '@/core/archive'
 import { makeStoryboardId, parseStoryboardDocument, reindexCuts } from '@/core/schema'
-import type { StoryboardDocument } from '@/types/storyboard'
+import type { AufAsset, AufAudioTrack, StoryboardDocument } from '@/types/storyboard'
 
 export const SHARE_HASH_PREFIX = '#share='
 export const MAX_SHARE_PAYLOAD_CHARS = 28_000
@@ -65,9 +66,15 @@ async function decompressBytes(version: string, bytes: Uint8Array): Promise<Uint
 }
 
 /**
- * Strip heavy inline `data:` image URLs so the shared link remains copyable in chat/social apps.
+ * Strip heavy inline `data:` and local `auf-asset://` binary URIs so the shared link remains
+ * copyable in chat/social apps.
  * External `https://` URLs, sketches, overlays, style bible, and all text/direction fields stay intact.
  */
+function isLocalBinaryUri(uri: string | undefined): boolean {
+  if (!uri) return false
+  return uri.startsWith('data:') || uri.startsWith(AUF_ASSET_URI_PREFIX)
+}
+
 export function sanitizeDocumentForShare(doc: StoryboardDocument): {
   sanitized: StoryboardDocument
   strippedImagesCount: number
@@ -76,7 +83,7 @@ export function sanitizeDocumentForShare(doc: StoryboardDocument): {
 
   const cuts = doc.cuts.map((cut) => {
     const keptCandidates = cut.visuals.candidates.filter((candidate) => {
-      if (candidate.url.startsWith('data:')) {
+      if (isLocalBinaryUri(candidate.url)) {
         strippedImagesCount += 1
         return false
       }
@@ -95,49 +102,80 @@ export function sanitizeDocumentForShare(doc: StoryboardDocument): {
     }
   })
 
+  // Also strip local-only binary audio clips (keeping external https:// clips intact)
+  let keptAudioTracks: AufAudioTrack[] | undefined
+  if (doc.audioTracks && doc.audioTracks.length > 0) {
+    const nextTracks: AufAudioTrack[] = []
+    for (const track of doc.audioTracks) {
+      const keptClips = track.clips.filter((clip) => !isLocalBinaryUri(clip.uri))
+      if (keptClips.length > 0) {
+        nextTracks.push({ ...track, clips: keptClips })
+      }
+    }
+    if (nextTracks.length > 0) {
+      keptAudioTracks = nextTracks
+    }
+  }
+
+  // Keep only external asset records (prune local `data:` / `auf-asset://` entries)
+  let keptAssets: Record<string, AufAsset> | undefined
+  if (doc.assets) {
+    const filtered: Record<string, AufAsset> = {}
+    for (const [id, asset] of Object.entries(doc.assets)) {
+      if (!isLocalBinaryUri(asset.uri)) {
+        filtered[id] = asset
+      }
+    }
+    if (Object.keys(filtered).length > 0) {
+      keptAssets = filtered
+    }
+  }
+
+  const sanitized: StoryboardDocument = {
+    ...doc,
+    cuts: reindexCuts(cuts),
+  }
+  if (keptAssets) {
+    sanitized.assets = keptAssets
+  } else {
+    delete sanitized.assets
+  }
+  if (keptAudioTracks) {
+    sanitized.audioTracks = keptAudioTracks
+  } else {
+    delete sanitized.audioTracks
+  }
+
   return {
-    sanitized: {
-      ...doc,
-      cuts: reindexCuts(cuts),
-    },
+    sanitized,
     strippedImagesCount,
   }
 }
 
-export async function createShareLink(
-  doc: StoryboardDocument,
-  baseUrl?: string,
-): Promise<ShareLinkResult> {
+export async function encodeDocumentPayload(doc: StoryboardDocument): Promise<{
+  payload: string
+  strippedImagesCount: number
+  payloadChars: number
+}> {
   const { sanitized, strippedImagesCount } = sanitizeDocumentForShare(doc)
   const json = JSON.stringify(sanitized)
   const rawBytes = new TextEncoder().encode(json)
   const { version, data } = await compressBytes(rawBytes)
-  const encoded = `${version}.${bytesToBase64Url(data)}`
-  const hash = `${SHARE_HASH_PREFIX}${encoded}`
-
-  const resolvedBase =
-    baseUrl ??
-    (typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}`
-      : 'https://frameiea.com/')
-
+  const payload = `${version}.${bytesToBase64Url(data)}`
   return {
-    url: `${resolvedBase}${hash}`,
-    hash,
+    payload,
     strippedImagesCount,
-    tooLarge: encoded.length > MAX_SHARE_PAYLOAD_CHARS,
-    payloadChars: encoded.length,
+    payloadChars: payload.length,
   }
 }
 
-export async function parseShareHash(hash: string): Promise<StoryboardDocument | null> {
-  if (!hash || !hash.startsWith(SHARE_HASH_PREFIX)) return null
-  const payload = hash.slice(SHARE_HASH_PREFIX.length).trim()
-  const dotIdx = payload.indexOf('.')
+export async function decodeDocumentPayload(payload: string): Promise<StoryboardDocument | null> {
+  const trimmed = payload.trim()
+  const dotIdx = trimmed.indexOf('.')
   if (dotIdx <= 0) return null
 
-  const version = payload.slice(0, dotIdx)
-  const encoded = payload.slice(dotIdx + 1)
+  const version = trimmed.slice(0, dotIdx)
+  const encoded = trimmed.slice(dotIdx + 1)
   if (!encoded) return null
 
   try {
@@ -155,4 +193,31 @@ export async function parseShareHash(hash: string): Promise<StoryboardDocument |
   } catch {
     return null
   }
+}
+
+export async function createShareLink(
+  doc: StoryboardDocument,
+  baseUrl?: string,
+): Promise<ShareLinkResult> {
+  const { payload: encoded, strippedImagesCount, payloadChars } = await encodeDocumentPayload(doc)
+  const hash = `${SHARE_HASH_PREFIX}${encoded}`
+
+  const resolvedBase =
+    baseUrl ??
+    (typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}`
+      : 'https://frameiea.com/')
+
+  return {
+    url: `${resolvedBase}${hash}`,
+    hash,
+    strippedImagesCount,
+    tooLarge: payloadChars > MAX_SHARE_PAYLOAD_CHARS,
+    payloadChars,
+  }
+}
+
+export async function parseShareHash(hash: string): Promise<StoryboardDocument | null> {
+  if (!hash || !hash.startsWith(SHARE_HASH_PREFIX)) return null
+  return decodeDocumentPayload(hash.slice(SHARE_HASH_PREFIX.length))
 }

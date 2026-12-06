@@ -3,16 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09090b" />
     <title>Free Webtoon Storyboard &amp; Vertical Scroll Conti Maker — Frameiea</title>
     <meta
       name="description"
       content="Create vertical-scroll webtoon storyboards in your browser without drawing skills. Auto-split dialogue into speech bubbles, preview mobile scroll width with slice-seam warnings, and export 800/1600px PNGs."
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
     <link rel="canonical" href="https://frameiea.com/webtoon-storyboard" />
     <link rel="alternate" hreflang="en" href="https://frameiea.com/webtoon-storyboard" />
     <link rel="alternate" hreflang="ko" href="https://frameiea.com/ko/webtoon-conti" />
     <link rel="alternate" hreflang="ja" href="https://frameiea.com/ja/manga-name" />
     <link rel="alternate" hreflang="x-default" href="https://frameiea.com/webtoon-storyboard" />
+    <meta property="og:site_name" content="Frameiea" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="ko_KR" />
+    <meta property="og:locale:alternate" content="ja_JP" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://frameiea.com/webtoon-storyboard" />
     <meta property="og:title" content="Free Webtoon Storyboard &amp; Vertical Scroll Maker — Frameiea" />
@@ -21,32 +30,81 @@
       content="Story First, Drawing Optional. Plan vertical webtoon pacing, speech bubbles, gutters, and export sliced 800/1600px PNGs free in your browser."
     />
     <meta property="og:image" content="https://frameiea.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Frameiea vertical scroll webtoon storyboard preview" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Free Webtoon Storyboard &amp; Vertical Scroll Maker — Frameiea" />
+    <meta
+      name="twitter:description"
+      content="Story First, Drawing Optional. Plan vertical webtoon pacing, speech bubbles, gutters, and export sliced 800/1600px PNGs free in your browser."
+    />
+    <meta name="twitter:image" content="https://frameiea.com/og-image.png" />
+    <meta name="twitter:image:alt" content="Frameiea vertical scroll webtoon storyboard preview" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/landing.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
+        "@graph": [
           {
-            "@type": "Question",
-            "name": "Can I make a webtoon storyboard if I cannot draw?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Paste your script to auto-create panels and speech bubbles, drop reference images with Ctrl+V, or place quick composition stamps to lock pacing before handing off to an artist or AI."
-            }
+            "@type": "WebPage",
+            "@id": "https://frameiea.com/webtoon-storyboard#webpage",
+            "url": "https://frameiea.com/webtoon-storyboard",
+            "name": "Free Webtoon Storyboard & Vertical Scroll Conti Maker — Frameiea",
+            "inLanguage": "en",
+            "isPartOf": { "@id": "https://frameiea.com/#website" },
+            "about": { "@id": "https://frameiea.com/#app" }
           },
           {
-            "@type": "Question",
-            "name": "Does Frameiea export sliced vertical webtoon PNGs?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes. Frameiea checks for 1280px slice-seam collisions in real time and exports zipped 800px or 1600px wide vertical webtoon PNG slices."
-            }
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Frameiea",
+                "item": "https://frameiea.com/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Webtoon Storyboard Maker",
+                "item": "https://frameiea.com/webtoon-storyboard"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Can I make a webtoon storyboard if I cannot draw?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Paste your script to auto-create panels and speech bubbles, drop reference images with Ctrl+V, or place built-in framing stamps to lock vertical scroll rhythm before handing off to an artist or AI."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Frameiea export sliced vertical webtoon PNGs?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Frameiea checks for 1280px slice-seam collisions in real time and exports zipped 800px or 1600px wide vertical webtoon PNG slices ready for Webtoon Canvas or Tapas."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I reuse the same episode as a YouTube Short or Reel?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Switch the Format Projection pill from Webtoon (3:4) to Shorts (9:16) non-destructively to preview timing, 3-second hook checks, and export SRT subtitles."
+                }
+              }
+            ]
           }
         ]
       }
@@ -56,19 +114,25 @@
     <header>
       <div class="wrap nav">
         <a class="brand" href="/">
-          <img src="/favicon.svg" alt="Frameiea" />
+          <img src="/favicon.svg?v=2" alt="Frameiea" width="28" height="28" />
           <span>Frameiea</span>
         </a>
         <div class="nav-links">
           <a href="/ko/webtoon-conti">한국어</a>
           <a href="/ja/manga-name">日本語</a>
-          <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a class="btn btn-primary btn-sm" href="/?template=webtoon-ep1&amp;lang=en">Launch Studio</a>
         </div>
       </div>
     </header>
 
     <main class="wrap">
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Webtoon Storyboard</span>
+      </nav>
+
       <section class="hero">
         <span class="pill">3:4 Vertical Scroll · Slice-Seam Audit · Free &amp; No Login</span>
         <h1>Webtoon Storyboard &amp; Vertical Scroll Conti Studio</h1>
@@ -81,6 +145,18 @@
         </div>
         <div class="trust">100% browser local-first · Instant share links for writers &amp; artists · MIT Open Source</div>
       </section>
+
+      <figure class="preview-figure">
+        <img
+          src="/previews/en/scroll.png"
+          width="1440"
+          height="900"
+          alt="Frameiea vertical Webtoon scroll view showing mobile panel pacing, speech bubbles, and cut gutters"
+          loading="eager"
+          decoding="async"
+        />
+        <figcaption>Preview true mobile vertical scroll pacing with live 1280px slice-seam warnings before exporting PNG slices.</figcaption>
+      </figure>
 
       <section class="section">
         <h2>Built for Vertical Scroll Pacing</h2>
@@ -105,7 +181,11 @@
         <div class="faq">
           <details open>
             <summary>Can I make a webtoon storyboard if I cannot draw?</summary>
-            <p>Yes. Frameiea is designed story-first: write actions and dialogue, use built-in framing stamps or reference images, and focus on vertical scroll rhythm.</p>
+            <p>Yes. Paste your script to auto-create panels and speech bubbles, drop reference images with <code>Ctrl+V</code>, or place built-in framing stamps to lock vertical scroll rhythm before handing off to an artist or AI.</p>
+          </details>
+          <details>
+            <summary>Does Frameiea export sliced vertical webtoon PNGs?</summary>
+            <p>Yes. Frameiea checks for 1280px slice-seam collisions in real time and exports zipped 800px or 1600px wide vertical webtoon PNG slices ready for Webtoon Canvas or Tapas.</p>
           </details>
           <details>
             <summary>Can I reuse the same episode as a YouTube Short or Reel?</summary>
@@ -117,11 +197,12 @@
       <section class="section">
         <h2>Explore More Formats</h2>
         <div class="links-grid">
+          <a class="chip" href="/free-storyboard-maker">Free Online Storyboard Maker</a>
           <a class="chip" href="/ai-video-storyboard">AI Video Storyboard &amp; Prompt Generator</a>
           <a class="chip" href="/shorts-storyboard">YouTube Shorts &amp; Reels Storyboard (9:16)</a>
           <a class="chip" href="/ko/webtoon-conti">한국어: 무료 웹툰 콘티 사이트</a>
           <a class="chip" href="/ja/manga-name">日本語: 無料 漫画ネーム・Webtoonコンテ</a>
-          <a class="chip" href="/">Open Full Studio</a>
+          <a class="chip" href="/app">Open Full Studio</a>
         </div>
       </section>
     </main>
@@ -129,7 +210,7 @@
     <footer>
       <div class="wrap footer-row">
         <span>Frameiea — MIT Open Source Storyboard Studio</span>
-        <span><a href="/">frameiea.com</a> · <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener">GitHub</a></span>
+        <span><a href="/">frameiea.com</a> · <a href="/links">Official Links</a> · <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener noreferrer">GitHub</a></span>
       </div>
     </footer>
   </body>

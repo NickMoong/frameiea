@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  opAddAudioClip,
   opAddCharacterAnchor,
   opAddCut,
   opAddCutRef,
@@ -7,11 +8,16 @@ import {
   opDuplicateCut,
   opInsertCutAt,
   opMergeWithNextCut,
+  opPruneUnusedDocumentAssets,
+  opRemoveAudioClip,
   opRemoveCharacterAnchor,
   opRemoveCut,
   opRemoveCutRef,
   opSplitCut,
+  opToggleAudioTrackMute,
+  opUpdateAudioClipGain,
   opUpdateStyleBible,
+  opUpsertDocumentAsset,
 } from '@/core/ops'
 import { createEmptyCut, createEmptyStoryboard } from '@/core/schema'
 import type { StoryboardCut } from '@/types/storyboard'
@@ -155,5 +161,46 @@ describe('Storyboard pure operations (ops)', () => {
     expect(urls1).toEqual([]) // still referenced by duplicate
     const { removedUrls: urls2 } = opRemoveCut(afterRemoveFirst, duplicated.id)
     expect(urls2).toEqual(['blob:123'])
+  })
+
+  it('manages AUF v3 audioTracks (add, replace BGM, mute, gain, remove) and prunes unused document assets', () => {
+    const base = createEmptyStoryboard('proj-audio')
+    const c1 = createEmptyCut(0)
+    const doc0 = { ...base, cuts: [c1] }
+
+    const bgmAsset = {
+      id: 'ast_bgm',
+      kind: 'audio' as const,
+      mime: 'audio/mpeg',
+      uri: 'auf-asset://assets/bgm.mp3',
+    }
+    const { doc: doc1, clipId: bgmClipId, trackId: bgmTrackId } = opAddAudioClip(
+      doc0,
+      'music',
+      { name: 'theme.mp3', assetId: bgmAsset.id, uri: bgmAsset.uri, startMs: 0, durationMs: 5000 },
+      { asset: bgmAsset, replaceTrackClips: true },
+    )
+    expect(doc1.audioTracks).toHaveLength(1)
+    expect(doc1.assets?.ast_bgm?.uri).toBe('auf-asset://assets/bgm.mp3')
+
+    const muted = opToggleAudioTrackMute(doc1, bgmTrackId)
+    expect(muted.audioTracks?.[0].muted).toBe(true)
+
+    const gained = opUpdateAudioClipGain(muted, bgmClipId, -6.5)
+    expect(gained.audioTracks?.[0].clips[0].gainDb).toBe(-6.5)
+
+    const withUnusedAsset = opUpsertDocumentAsset(gained, {
+      id: 'ast_orphan',
+      kind: 'image',
+      mime: 'image/webp',
+      uri: 'auf-asset://assets/orphan.webp',
+    })
+    const pruned = opPruneUnusedDocumentAssets(withUnusedAsset)
+    expect(pruned.assets?.ast_orphan).toBeUndefined()
+    expect(pruned.assets?.ast_bgm).toBeDefined()
+
+    const removed = opRemoveAudioClip(pruned, bgmClipId)
+    expect(removed.audioTracks).toBeUndefined()
+    expect(removed.assets).toBeUndefined()
   })
 })

@@ -90,7 +90,7 @@ const OVERLAY_TYPES: { id: CutOverlayType; key: MessageKey; icon: typeof Message
 ]
 
 const SHOT_PILLS = ['EWS', 'WS', 'MS', 'CU', 'ECU'] as const
-const SKETCH_COLORS = ['#18181b', '#2563eb', '#dc2626', '#16a34a']
+const SKETCH_COLORS = ['#18181b', '#38bdf8', '#2563eb', '#dc2626', '#16a34a']
 const SKETCH_WIDTHS = [2, 4, 8]
 
 const GUIDE_KEYS: Record<GuideMode, MessageKey> = {

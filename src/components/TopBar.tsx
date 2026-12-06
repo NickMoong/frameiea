@@ -3,6 +3,8 @@ import {
   Check,
   ChevronDown,
   Download,
+  FolderSync,
+  ImageDown,
   LayoutGrid,
   Moon,
   MoreHorizontal,
@@ -19,11 +21,13 @@ import {
   Star,
   Sun,
   Undo2,
+  Unlink,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
+import { isFileSystemAccessSupported } from '@/adapters/fileSystemWorkspace'
+import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
-import { createShareLink } from '@/core/shareLink'
 import { SUPPORTED_LANGS, type MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
@@ -63,6 +67,8 @@ export function TopBar({
     past,
     future,
     saveStatus,
+    boundFolderName,
+    optimizeRasterAssets,
     leftRailOpen,
     inspectorOpen,
     lang,
@@ -73,11 +79,15 @@ export function TopBar({
     applyFormatToAllCuts,
     setLeftRailOpen,
     setInspectorOpen,
+    setOptimizeRasterAssets,
+    bindLocalFolder,
+    disconnectLocalFolder,
     undo,
     redo,
     showToast,
   } = useFrameieaStore()
   const { t } = useT()
+  const fsSupported = isFileSystemAccessSupported()
 
   const [formatMenuOpen, setFormatMenuOpen] = useState(false)
   const formatMenuRef = useRef<HTMLDivElement | null>(null)
@@ -159,7 +169,7 @@ export function TopBar({
 
   const handleCopyShareLink = async () => {
     try {
-      const result = await createShareLink(doc)
+      const result = await zeroServerShareAdapter.publish(doc)
       if (result.tooLarge) {
         showToast(t('share.tooLarge'), 'error')
         return
@@ -168,10 +178,10 @@ export function TopBar({
       trackEvent('share_link_created', {
         cuts: doc.cuts.length,
         format: activeFormat,
-        strippedImages: result.strippedImagesCount,
+        strippedImages: result.strippedAssetsCount,
       })
-      if (result.strippedImagesCount > 0) {
-        showToast(t('share.copiedWithoutImages', { count: result.strippedImagesCount }))
+      if (result.strippedAssetsCount > 0) {
+        showToast(t('share.copiedWithoutImages', { count: result.strippedAssetsCount }))
       } else {
         showToast(t('share.copied'))
       }
@@ -221,12 +231,29 @@ export function TopBar({
 
         <span
           data-save-status={saveStatus}
-          title={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
+          title={
+            boundFolderName
+              ? `${saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')} · ${boundFolderName}`
+              : saveStatus === 'saving'
+                ? t('topbar.saving')
+                : t('topbar.saved')
+          }
           aria-label={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
           className={`inline-block h-2 w-2 shrink-0 rounded-full ${
             saveStatus === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-emerald-500'
           }`}
         />
+
+        {boundFolderName && (
+          <span
+            data-testid="bound-folder-badge"
+            title={t('storage.folderBadgeTitle', { folder: boundFolderName })}
+            className="hidden max-w-[8rem] items-center gap-1 truncate rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 xl:inline-flex"
+          >
+            <FolderSync className="h-3 w-3 shrink-0" />
+            <span className="truncate">{boundFolderName}</span>
+          </span>
+        )}
 
         <div className="ml-0.5 hidden items-center gap-0.5 lg:flex">
           <button
@@ -507,6 +534,70 @@ export function TopBar({
                   <Moon className="h-3.5 w-3.5 text-zinc-400" />
                 )}
                 <span>{darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}</span>
+              </button>
+
+              <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+
+              {fsSupported && (
+                boundFolderName ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      disconnectLocalFolder()
+                      setMoreMenuOpen(false)
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                  >
+                    <Unlink className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">
+                      {t('storage.disconnectFolder', { folder: boundFolderName })}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false)
+                      void bindLocalFolder()
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                  >
+                    <FolderSync className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <span>{t('storage.linkFolder')}</span>
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={optimizeRasterAssets}
+                onClick={() => {
+                  const next = !optimizeRasterAssets
+                  setOptimizeRasterAssets(next)
+                  showToast(
+                    next
+                      ? t('storage.optimizeWebpOnToast')
+                      : t('storage.optimizeLosslessToast'),
+                  )
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <span className="flex items-center gap-2">
+                  <ImageDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <span>{t('storage.optimizeImagesLabel')}</span>
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                    optimizeRasterAssets
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                  }`}
+                >
+                  {optimizeRasterAssets ? 'WebP' : t('storage.losslessBadge')}
+                </span>
               </button>
 
               <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />

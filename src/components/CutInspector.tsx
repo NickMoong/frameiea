@@ -1,11 +1,20 @@
 import { useState } from 'react'
 import {
+  BookmarkPlus,
   Copy,
   CopyPlus,
+  Crosshair,
+  Download,
+  Eye,
+  EyeOff,
   ImagePlus,
+  Library,
   Maximize2,
   Merge,
+  Palette,
+  PenTool,
   Plus,
+  RotateCcw,
   Scissors,
   Sparkles,
   Tag,
@@ -13,9 +22,22 @@ import {
   UserPlus,
   X,
 } from 'lucide-react'
-import { fileToDataUrl } from '@/adapters/browserStorage'
+import { exportCleanKeyframePng } from '@/adapters/browserExport'
+import { isSupportedVideoFile } from '@/adapters/browserStorage'
+import { AssetImg } from '@/components/AssetImg'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta, projectStoryForFormat } from '@/core/formats'
-import { formatCutForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
+import {
+  AI_VIDEO_ENGINE_SPECS,
+  CAMERA_MOVE_OPTIONS,
+  formatCutForExternalTool,
+  getAiVideoEngineSpec,
+  inferAiVideoEngineFromFilename,
+  isAiVideoEngine,
+  snapDurationForEngine,
+  type ExternalHandoffTarget,
+  type PromptOutputMode,
+} from '@/core/handoff'
 import { makeStoryboardId } from '@/core/schema'
 import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
@@ -24,12 +46,15 @@ import type { FrameieaFormatId, StoryboardAspectRatio } from '@/types/storyboard
 
 const SHOT_OPTIONS = ['EWS', 'WS', 'MS', 'CU', 'ECU']
 const ANGLE_OPTIONS = ['Eye', 'High', 'Low', 'Dutch', "Bird's Eye"]
-const MOVE_OPTIONS = ['Static', 'Pan', 'Tilt', 'Zoom In', 'Zoom Out', 'Tracking']
+const MOVE_OPTIONS: readonly string[] = CAMERA_MOVE_OPTIONS
 const AI_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
+  { value: 'veo_video', label: 'Google Veo 3.1' },
+  { value: 'kling_video', label: 'Kling 3.0' },
+  { value: 'seedance_video', label: 'Seedance 2.5' },
+  { value: 'hailuo_video', label: 'Hailuo (MiniMax)' },
+  { value: 'runway_video', label: 'Runway Gen-4.5' },
+  { value: 'sora_video', label: 'OpenAI Sora' },
   { value: 'midjourney', label: 'Midjourney' },
-  { value: 'kling_video', label: 'Kling Video' },
-  { value: 'runway_video', label: 'Runway Gen-3/4' },
-  { value: 'veo_video', label: 'Google Veo' },
   { value: 'comfy_external', label: 'ComfyUI JSON' },
 ]
 
@@ -37,6 +62,8 @@ export function CutInspector() {
   const {
     doc,
     activeFormat,
+    preferredAiTarget,
+    setPreferredAiTarget,
     selectedCutId,
     inspectorOpen,
     setInspectorOpen,
@@ -56,18 +83,33 @@ export function CutInspector() {
     splitCut,
     mergeWithNextCut,
     removeCut,
-    attachImage,
+    attachImageFile,
     setActiveCandidate,
     removeCandidate,
+    setCutFormatOverride,
+    clearCutFormatOverride,
+    toggleCutFormatHiddenOverlay,
+    libraryItems,
+    saveTakeToLibrary,
+    uploadVisualToLibrary,
+    saveAnchorToLibrary,
+    saveStyleToLibrary,
+    saveSketchStampToLibrary,
+    applyLibraryItem,
+    removeLibraryItem,
     showToast,
   } = useFrameieaStore()
 
   const { lang, t } = useT()
-  const [tab, setTab] = useState<'story' | 'visual' | 'doc'>('story')
-  const [aiTarget, setAiTarget] = useState<ExternalHandoffTarget>('midjourney')
+  const [tab, setTab] = useState<'story' | 'visual' | 'library' | 'doc'>('story')
+  const [libraryScope, setLibraryScope] = useState<'series' | 'all'>('series')
+  const [promptMode, setPromptMode] = useState<PromptOutputMode>('paste_ready')
   const [anchorName, setAnchorName] = useState('')
   const [anchorSummary, setAnchorSummary] = useState('')
   const [cutRefTitle, setCutRefTitle] = useState('')
+
+  const aiTarget = preferredAiTarget
+  const setAiTarget = setPreferredAiTarget
 
   if (!inspectorOpen) return null
 
@@ -86,30 +128,58 @@ export function CutInspector() {
   const cutIdx = doc.cuts.findIndex((c) => c.id === selectedCutId)
   const cut = cutIdx >= 0 ? doc.cuts[cutIdx] : undefined
   const projectedCut = cutIdx >= 0 ? projection.cuts[cutIdx] : undefined
+  const effectiveDurationMs =
+    projectedCut?.effectiveDurationMs ?? cut?.direction.durationMs ?? formatMeta.defaultDurationMs
+  const engineSpec = getAiVideoEngineSpec(aiTarget)
+  const durationSnap = isAiVideoEngine(aiTarget)
+    ? snapDurationForEngine(effectiveDurationMs, aiTarget)
+    : null
+  const compiledCutPrompt = cut
+    ? formatCutForExternalTool(cut, cutIdx, aiTarget, {
+        defaultAspectRatio: doc.defaultAspectRatio,
+        styleBible: doc.styleBible,
+        characterAnchors: doc.characterAnchors,
+        formatId: activeFormat,
+        fps: doc.fps,
+        mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
+      })
+    : ''
 
   const handleCopyBrief = async () => {
     if (!cut) return
-    const promptText = formatCutForExternalTool(cut, cutIdx, aiTarget, {
-      defaultAspectRatio: doc.defaultAspectRatio,
-      styleBible: doc.styleBible,
-      characterAnchors: doc.characterAnchors,
-      formatId: activeFormat,
-      fps: doc.fps,
-    })
     try {
-      await navigator.clipboard.writeText(promptText)
-      showToast(t('inspector.promptCopied', { target: aiTarget }))
+      await navigator.clipboard.writeText(compiledCutPrompt)
+      const label = AI_TARGETS.find((tgt) => tgt.value === aiTarget)?.label ?? aiTarget
+      showToast(t('inspector.promptCopied', { target: label }))
     } catch {
       showToast(t('clipboard.copyFailed'), 'error')
+    }
+  }
+
+  const handleDownloadKeyframe = async () => {
+    if (!cut || cutIdx < 0) return
+    try {
+      await exportCleanKeyframePng(doc, cutIdx, activeFormat, lang)
+      showToast(t('inspector.keyframeSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
     }
   }
 
   const handleUploadTake = async (file?: File) => {
     if (!cut || !file) return
     try {
-      const url = await fileToDataUrl(file)
-      attachImage(cut.id, url)
-      showToast(t('inspector.takeAdded'))
+      const isVideo = isSupportedVideoFile(file)
+      const inferredEngine = isVideo ? inferAiVideoEngineFromFilename(file.name) : null
+      const inferredSpec = inferredEngine ? AI_VIDEO_ENGINE_SPECS[inferredEngine] : null
+      const kind = await attachImageFile(cut.id, file, {
+        source: inferredSpec ? 'cloud_ai' : 'upload',
+        ...(inferredEngine ? { adapterId: inferredEngine } : {}),
+        ...(isVideo
+          ? { label: inferredSpec ? inferredSpec.shortName : file.name.replace(/\.[^.]+$/, '') }
+          : {}),
+      })
+      showToast(t(kind === 'video' ? 'inspector.videoTakeAdded' : 'inspector.takeAdded'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
     }
@@ -142,7 +212,16 @@ export function CutInspector() {
   const selectCls =
     'w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-900'
 
-  const showDocumentPanel = !cut || tab === 'doc'
+  const showDocumentPanel = (!cut && tab !== 'library') || tab === 'doc'
+  const scopedLibraryItems =
+    libraryScope === 'series'
+      ? libraryItems.filter((item) => item.projectId === doc.projectId)
+      : libraryItems
+  const activeFmtOverride = cut?.formatOverrides?.[activeFormat]
+  const activeFocalX = activeFmtOverride?.focalPoint?.x ?? 0.5
+  const activeFocalY = activeFmtOverride?.focalPoint?.y ?? 0.5
+  const activeCropZoom = activeFmtOverride?.cropZoom ?? 1
+  const activeHiddenSet = new Set(activeFmtOverride?.hiddenOverlayIds ?? [])
 
   const ratioOverrideValue =
     cut &&
@@ -233,14 +312,14 @@ export function CutInspector() {
           )}
         </div>
 
-        {/* 3-Tab Switcher when a cut is selected */}
+        {/* 4-Tab Switcher when a cut is selected */}
         {cut && (
           <div className="border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
-            <div className="grid grid-cols-3 gap-1 rounded-xl bg-zinc-100 p-1 text-[11px] font-medium dark:bg-zinc-900">
+            <div className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-100 p-1 text-[11px] font-medium dark:bg-zinc-900">
               <button
                 type="button"
                 onClick={() => setTab('story')}
-                className={`rounded-lg px-1.5 py-1.5 leading-tight transition ${
+                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
                   tab === 'story'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
                     : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -251,7 +330,7 @@ export function CutInspector() {
               <button
                 type="button"
                 onClick={() => setTab('visual')}
-                className={`rounded-lg px-1.5 py-1.5 leading-tight transition ${
+                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
                   tab === 'visual'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
                     : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -261,8 +340,20 @@ export function CutInspector() {
               </button>
               <button
                 type="button"
+                data-testid="inspector-library-tab"
+                onClick={() => setTab('library')}
+                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
+                  tab === 'library'
+                    ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+              >
+                {t('library.tabLabel')}
+              </button>
+              <button
+                type="button"
                 onClick={() => setTab('doc')}
-                className={`rounded-lg px-1.5 py-1.5 leading-tight transition ${
+                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
                   tab === 'doc'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
                     : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
@@ -452,15 +543,30 @@ export function CutInspector() {
                             </p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => removeCharacterAnchor(anchor.id)}
-                          className="shrink-0 rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
-                          title={t('board.deleteCut')}
-                          aria-label={anchor.title}
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void saveAnchorToLibrary(anchor).then(() => {
+                                showToast(t('library.savedToast', { title: anchor.title }))
+                              })
+                            }}
+                            className="rounded p-1 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+                            title={t('library.saveAnchorTitle')}
+                            aria-label={t('library.saveAnchorTitle')}
+                          >
+                            <BookmarkPlus className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeCharacterAnchor(anchor.id)}
+                            className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                            title={t('board.deleteCut')}
+                            aria-label={anchor.title}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -707,6 +813,10 @@ export function CutInspector() {
                       onChange={(e) => updateDirection(cut.id, { cameraMove: e.target.value })}
                       className={selectCls}
                     >
+                      {cut.direction.cameraMove &&
+                        !MOVE_OPTIONS.includes(cut.direction.cameraMove) && (
+                          <option value={cut.direction.cameraMove}>{cut.direction.cameraMove}</option>
+                        )}
                       {MOVE_OPTIONS.map((m) => (
                         <option key={m} value={m}>
                           {m}
@@ -766,6 +876,190 @@ export function CutInspector() {
                 </div>
               </section>
             </div>
+          ) : tab === 'library' ? (
+            <div className="space-y-4 pb-6" data-testid="inspector-library-panel">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-200">
+                  <Library className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>{t('library.header')}</span>
+                </div>
+                <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[10px] dark:border-zinc-800 dark:bg-zinc-900">
+                  <button
+                    type="button"
+                    onClick={() => setLibraryScope('series')}
+                    className={`rounded px-2 py-0.5 font-medium transition ${
+                      libraryScope === 'series'
+                        ? 'bg-white text-indigo-600 shadow-sm dark:bg-zinc-800 dark:text-indigo-300'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    {t('library.scopeSeries')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLibraryScope('all')}
+                    className={`rounded px-2 py-0.5 font-medium transition ${
+                      libraryScope === 'all'
+                        ? 'bg-white text-indigo-600 shadow-sm dark:bg-zinc-800 dark:text-indigo-300'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                    }`}
+                  >
+                    {t('library.scopeAll')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Save to Series Library */}
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/50 px-2 py-1.5 text-[11px] font-medium text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-300">
+                  <ImagePlus className="h-3 w-3" />
+                  <span>{t('library.uploadRef')}</span>
+                  <input
+                    type="file"
+                    accept="image/*,video/mp4,video/webm,video/quicktime"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ''
+                      if (!file) return
+                      void uploadVisualToLibrary(file)
+                        .then(() => showToast(t('library.savedToast', { title: file.name })))
+                        .catch((err) =>
+                          showToast(
+                            err instanceof Error ? err.message : t('inspector.uploadError'),
+                            'error',
+                          ),
+                        )
+                    }}
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  disabled={!cut || cut.visuals.candidates.length === 0}
+                  onClick={() => {
+                    if (!cut) return
+                    void saveTakeToLibrary(cut.id).then((ok) => {
+                      if (ok) showToast(t('library.takeSaved'))
+                    })
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <BookmarkPlus className="h-3 w-3 text-indigo-500" />
+                  <span>{t('library.saveActiveTake')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void saveStyleToLibrary().then((ok) => {
+                      if (ok) {
+                        showToast(t('library.styleSaved'))
+                      } else {
+                        showToast(t('library.styleEmptyError'), 'error')
+                      }
+                    })
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <Palette className="h-3 w-3 text-emerald-500" />
+                  <span>{t('library.saveStyle')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={!cut || !cut.visuals.sketch?.strokes.length}
+                  onClick={() => {
+                    if (!cut) return
+                    void saveSketchStampToLibrary(cut.id).then((ok) => {
+                      if (ok) showToast(t('library.stampSaved'))
+                    })
+                  }}
+                  className="flex items-center justify-center gap-1 rounded-lg border border-zinc-200 px-2 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  <PenTool className="h-3 w-3 text-amber-500" />
+                  <span>{t('library.saveStamp')}</span>
+                </button>
+              </div>
+
+              {scopedLibraryItems.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+                  {t('library.empty')}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {scopedLibraryItems.map((item) => (
+                    <div
+                      key={item.id}
+                      data-library-item-kind={item.kind}
+                      className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50/60 p-2 dark:border-zinc-800 dark:bg-zinc-900/50"
+                    >
+                      {item.kind === 'visual' ? (
+                        <AssetImg
+                          src={item.uri}
+                          alt=""
+                          className="h-10 w-12 shrink-0 rounded-md border border-zinc-200 object-cover dark:border-zinc-700"
+                        />
+                      ) : (
+                        <div className="flex h-10 w-12 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-950">
+                          {item.kind === 'style' ? (
+                            <Palette className="h-4 w-4 text-emerald-500" />
+                          ) : item.kind === 'stamp' ? (
+                            <PenTool className="h-4 w-4 text-amber-500" />
+                          ) : (
+                            <UserPlus className="h-4 w-4 text-indigo-500" />
+                          )}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1">
+                          <span className="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-100">
+                            {item.title}
+                          </span>
+                          <span className="shrink-0 rounded bg-zinc-200/70 px-1 py-0.5 text-[9px] font-semibold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                            {item.kind}
+                          </span>
+                        </div>
+                        {item.kind === 'style' && item.styleBible.visualStyle && (
+                          <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                            {item.styleBible.visualStyle}
+                          </p>
+                        )}
+                        {item.kind === 'character' && item.ref.summary && (
+                          <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                            {item.ref.summary}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const ok = applyLibraryItem(item.id, cut?.id)
+                            if (ok) {
+                              showToast(t('library.appliedToast', { title: item.title }))
+                            }
+                          }}
+                          className="rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-indigo-500"
+                        >
+                          {t('library.applyBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeLibraryItem(item.id)}
+                          aria-label={t('board.deleteCut')}
+                          className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           ) : cut ? (
             <div className="space-y-5 pb-6">
               {/* Visual Takes */}
@@ -774,19 +1068,36 @@ export function CutInspector() {
                   <span className="font-semibold text-zinc-700 dark:text-zinc-200">
                     {t('inspector.visualTakes', { count: cut.visuals.candidates.length })}
                   </span>
-                  <label className="flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 px-2 py-1 text-[11px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
-                    <ImagePlus className="h-3 w-3" />
-                    {t('inspector.addTake')}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        void handleUploadTake(e.target.files?.[0])
-                        e.target.value = ''
-                      }}
-                    />
-                  </label>
+                  <div className="flex items-center gap-1">
+                    {cut.visuals.candidates.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void saveTakeToLibrary(cut.id).then((ok) => {
+                            if (ok) showToast(t('library.takeSaved'))
+                          })
+                        }}
+                        title={t('library.saveActiveTake')}
+                        aria-label={t('library.saveActiveTake')}
+                        className="rounded-md border border-zinc-200 p-1 text-zinc-500 hover:bg-indigo-50 hover:text-indigo-600 dark:border-zinc-700 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+                      >
+                        <BookmarkPlus className="h-3 w-3" />
+                      </button>
+                    )}
+                    <label className="flex cursor-pointer items-center gap-1 rounded-md border border-zinc-200 px-2 py-1 text-[11px] hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-900">
+                      <ImagePlus className="h-3 w-3" />
+                      {t('inspector.addTake')}
+                      <input
+                        type="file"
+                        accept="image/*,video/mp4,video/webm,video/quicktime"
+                        className="hidden"
+                        onChange={(e) => {
+                          void handleUploadTake(e.target.files?.[0])
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
                 {cut.visuals.candidates.length > 0 ? (
                   <div className="grid grid-cols-3 gap-1.5">
@@ -803,9 +1114,14 @@ export function CutInspector() {
                               : 'border-zinc-200 opacity-75 hover:opacity-100 dark:border-zinc-800'
                           }`}
                         >
-                          <img src={cand.url} alt="" className="h-14 w-full object-cover" />
-                          <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 text-[9px] font-medium text-white">
-                            T{idx + 1}
+                          <CutVisualMedia
+                            visual={cand}
+                            className="h-14 w-full object-cover"
+                            previewMode="hover"
+                            showBadge={false}
+                          />
+                          <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 font-mono text-[9px] font-medium text-white">
+                            {cand.kind === 'video' ? `V${idx + 1}` : `T${idx + 1}`}
                           </span>
                           <button
                             type="button"
@@ -827,6 +1143,154 @@ export function CutInspector() {
                   <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
                     {t('inspector.dropHint')}
                   </p>
+                )}
+              </section>
+
+              {/* Non-Destructive Per-Format Overrides (AUF v3 OpenUSD LIVRPS) */}
+              <section
+                data-testid="format-override-panel"
+                className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-zinc-700 dark:text-zinc-200">
+                    <Crosshair className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>{t('override.title', { format: formatDisplay.badge })}</span>
+                  </span>
+                  {projectedCut?.hasFormatOverride && (
+                    <button
+                      type="button"
+                      data-testid="reset-format-override-btn"
+                      onClick={() => {
+                        clearCutFormatOverride(cut.id, activeFormat)
+                        showToast(t('override.resetToast', { format: formatDisplay.badge }))
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                      {t('override.resetBtn')}
+                    </button>
+                  )}
+                </div>
+
+                {/* Interactive Focal Point Pad */}
+                <div>
+                  <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                    <span>{t('override.focalPoint')}</span>
+                    <span className="font-mono text-[10px]">
+                      {Math.round(activeFocalX * 100)}%, {Math.round(activeFocalY * 100)}%
+                    </span>
+                  </div>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    data-testid="focal-point-pad"
+                    aria-label={t('override.focalPoint')}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+                      const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+                      setCutFormatOverride(cut.id, activeFormat, {
+                        focalPoint: {
+                          x: Math.round(x * 100) / 100,
+                          y: Math.round(y * 100) / 100,
+                        },
+                      })
+                    }}
+                    className="relative h-20 w-full cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"
+                  >
+                    <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
+                    <div className="pointer-events-none absolute inset-y-0 left-1/2 border-l border-dashed border-zinc-300/70 dark:border-zinc-700/70" />
+                    <span
+                      style={{
+                        left: `${activeFocalX * 100}%`,
+                        top: `${activeFocalY * 100}%`,
+                      }}
+                      className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-indigo-600 shadow"
+                    />
+                  </div>
+                </div>
+
+                {/* Crop Zoom & Per-Format Timing */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                      <span>{t('override.cropZoom')}</span>
+                      <span className="font-mono text-[10px]">{activeCropZoom.toFixed(2)}x</span>
+                    </label>
+                    <input
+                      type="range"
+                      data-testid="format-crop-zoom-slider"
+                      min={1}
+                      max={2.5}
+                      step={0.05}
+                      value={activeCropZoom}
+                      onChange={(e) =>
+                        setCutFormatOverride(cut.id, activeFormat, {
+                          cropZoom: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1.5 w-full accent-indigo-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-zinc-500">
+                      {t('override.durationSec')}
+                    </label>
+                    <input
+                      type="number"
+                      min={0.3}
+                      max={30}
+                      step={0.1}
+                      value={((activeFmtOverride?.durationMs ?? effectiveDurationMs) / 1000).toFixed(1)}
+                      onChange={(e) => {
+                        const sec = Number(e.target.value)
+                        if (Number.isFinite(sec) && sec >= 0.3) {
+                          setCutFormatOverride(cut.id, activeFormat, {
+                            durationMs: Math.round(sec * 1000),
+                          })
+                        }
+                      }}
+                      className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                    />
+                  </div>
+                </div>
+
+                {/* Per-Format Overlay Visibility Toggles */}
+                {cut.visuals.overlays.length > 0 && (
+                  <div className="space-y-1">
+                    <span className="block text-[11px] text-zinc-500">
+                      {t('override.overlayVisibility')}
+                    </span>
+                    <div className="space-y-1">
+                      {cut.visuals.overlays.map((ov, ovIdx) => {
+                        const isHidden = activeHiddenSet.has(ov.id)
+                        return (
+                          <button
+                            key={ov.id}
+                            type="button"
+                            data-testid={`toggle-format-overlay-${ovIdx}`}
+                            onClick={() =>
+                              toggleCutFormatHiddenOverlay(cut.id, activeFormat, ov.id)
+                            }
+                            className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11px] transition ${
+                              isHidden
+                                ? 'border-zinc-200 bg-zinc-100/70 text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900/70'
+                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {ov.text?.trim() || `${ov.type} #${ovIdx + 1}`}
+                            </span>
+                            {isHidden ? (
+                              <EyeOff className="h-3 w-3 shrink-0 text-zinc-400" />
+                            ) : (
+                              <Eye className="h-3 w-3 shrink-0 text-indigo-500" />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
                 )}
               </section>
 
@@ -885,15 +1349,23 @@ export function CutInspector() {
 
               {/* AI Handoff */}
               <section className="space-y-2.5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
-                  {t('inspector.aiHandoffTitle')}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="block font-semibold text-zinc-700 dark:text-zinc-200">
+                    {t('inspector.aiHandoffTitle')}
+                  </span>
+                  {engineSpec && durationSnap && (
+                    <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
+                      {durationSnap.requestedSec.toFixed(1)}s → {engineSpec.shortName}{' '}
+                      {durationSnap.snappedSec}s
+                    </span>
+                  )}
+                </div>
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={cut.externalBrief ?? ''}
                   onChange={(e) => updateExternalBrief(cut.id, e.target.value)}
                   placeholder={t('inspector.aiBriefPlaceholder')}
-                  className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
+                  className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-brand focus:outline-none dark:border-zinc-800"
                 />
                 <div className="flex items-center gap-1.5">
                   <select
@@ -916,6 +1388,48 @@ export function CutInspector() {
                     {t('inspector.copy')}
                   </button>
                 </div>
+
+                {isAiVideoEngine(aiTarget) && (
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                      <button
+                        type="button"
+                        onClick={() => setPromptMode('paste_ready')}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                          promptMode === 'paste_ready'
+                            ? 'bg-brand text-white'
+                            : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                        }`}
+                      >
+                        {t('export.modePasteReady')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPromptMode('structured')}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                          promptMode === 'structured'
+                            ? 'bg-brand text-white'
+                            : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                        }`}
+                      >
+                        {t('export.modeStructured')}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDownloadKeyframe()}
+                      className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      title={t('inspector.saveKeyframeDesc')}
+                    >
+                      <Download className="h-3 w-3 text-brand" />
+                      {t('inspector.saveKeyframe')}
+                    </button>
+                  </div>
+                )}
+
+                <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                  {compiledCutPrompt}
+                </pre>
               </section>
             </div>
           ) : null}

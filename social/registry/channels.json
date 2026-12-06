@@ -1,0 +1,537 @@
+{
+  "brandName": "Frameiea",
+  "primaryHandle": "frameiea",
+  "fallbackHandles": ["frameiea_app", "frameiea_io", "useframeiea"],
+  "websiteUrl": "https://frameiea.com/",
+  "repoUrl": "https://github.com/NickMoong/frameiea",
+  "channels": [
+    {
+      "id": "x",
+      "name": "X (Twitter)",
+      "tier": 1,
+      "category": "global_sns",
+      "locale": "en",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://x.com/{handle}",
+      "signupUrl": "https://x.com/i/flow/signup",
+      "apiDocsUrl": "https://developer.x.com/en/portal/dashboard",
+      "publishMode": "api",
+      "requiredEnv": ["X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"],
+      "limits": {
+        "maxChars": 280,
+        "supportsThreads": true,
+        "maxImages": 4,
+        "bioMaxChars": 160
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "banner": "social/brand/assets/banner-x-1500x500.png"
+      },
+      "bioKey": "short_en",
+      "audience": "Global indie devs, AI video creators, filmmakers, and open-source builders",
+      "cadence": "4-5 posts/week (1 demo GIF + 1 thread + 2 quick tips)",
+      "checklist": [
+        "Reserve @frameiea handle",
+        "Upload avatar-circle-safe-1024.png & banner-x-1500x500.png",
+        "Set Website to https://frameiea.com/?utm_source=x&utm_medium=profile&utm_campaign=brand_bio",
+        "Pin Launch Demo GIF post with live #share= link",
+        "Create X Developer Free/Basic App with Read & Write OAuth 1.0a tokens"
+      ]
+    },
+    {
+      "id": "bluesky",
+      "name": "Bluesky",
+      "tier": 1,
+      "category": "global_sns",
+      "locale": "en",
+      "desiredHandle": "@frameiea.com",
+      "fallbackHandle": "@frameiea.bsky.social",
+      "profileUrlTemplate": "https://bsky.app/profile/{handle}",
+      "signupUrl": "https://bsky.app/",
+      "apiDocsUrl": "https://bsky.app/settings/app-passwords",
+      "publishMode": "api",
+      "requiredEnv": ["BSKY_IDENTIFIER", "BSKY_APP_PASSWORD"],
+      "limits": {
+        "maxChars": 300,
+        "supportsThreads": true,
+        "maxImages": 4,
+        "bioMaxChars": 256
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "banner": "social/brand/assets/banner-x-1500x500.png"
+      },
+      "bioKey": "medium_en",
+      "audience": "Illustrators, webtoon/comic artists, indie animators, and open-source devs",
+      "cadence": "4-5 posts/week (synced with X + creator community replies)",
+      "checklist": [
+        "Sign up as frameiea.bsky.social",
+        "Verify custom domain handle @frameiea.com via DNS TXT record (_atproto.frameiea.com)",
+        "Upload avatar & banner from social/brand/assets/",
+        "Generate App Password at Settings -> Privacy & Security -> App Passwords"
+      ]
+    },
+    {
+      "id": "threads",
+      "name": "Threads",
+      "tier": 1,
+      "category": "global_sns",
+      "locale": "ko",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://www.threads.net/@{handle}",
+      "signupUrl": "https://www.threads.net/",
+      "apiDocsUrl": "https://developers.facebook.com/docs/threads",
+      "publishMode": "api",
+      "requiredEnv": ["THREADS_USER_ID", "THREADS_ACCESS_TOKEN"],
+      "limits": {
+        "maxChars": 500,
+        "supportsThreads": true,
+        "maxImages": 10,
+        "bioMaxChars": 150
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png"
+      },
+      "bioKey": "short_ko",
+      "audience": "Korean solo creators, webtoon aspiring writers, Shorts creators, indie makers",
+      "cadence": "5 posts/week (Korean creator tips, build-in-public updates, short demos)",
+      "checklist": [
+        "Create Instagram @frameiea first, then activate linked Threads @frameiea",
+        "Upload avatar-circle-safe-1024.png & Korean bio",
+        "Set bio link to https://frameiea.com/links?utm_source=threads",
+        "Enable Meta Threads API app for automated publishing"
+      ]
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "tier": 1,
+      "category": "visual_sns",
+      "locale": "multi",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://www.instagram.com/{handle}/",
+      "signupUrl": "https://www.instagram.com/accounts/emailsignup/",
+      "apiDocsUrl": "https://developers.facebook.com/docs/instagram-platform",
+      "publishMode": "api",
+      "requiredEnv": ["INSTAGRAM_USER_ID", "INSTAGRAM_ACCESS_TOKEN"],
+      "limits": {
+        "maxChars": 2200,
+        "supportsThreads": false,
+        "maxImages": 10,
+        "requiresMedia": true,
+        "bioMaxChars": 150
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "promoCard": "social/brand/assets/card-square-1080x1080.png"
+      },
+      "bioKey": "short_bilingual",
+      "audience": "Webtoon creators, Reels makers, storyboard artists, and visual storytellers",
+      "cadence": "3 posts/week (1:1 SNS carousels exported from Frameiea + 9:16 Reels)",
+      "checklist": [
+        "Reserve @frameiea and switch to Professional (Creator/Business) account",
+        "Link to Facebook Page to unlock Instagram Graph API",
+        "Upload avatar-circle-safe-1024.png & bilingual bio",
+        "Set bio link to https://frameiea.com/links?utm_source=instagram"
+      ]
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "tier": 1,
+      "category": "video_sns",
+      "locale": "multi",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://www.youtube.com/@{handle}",
+      "signupUrl": "https://studio.youtube.com/",
+      "apiDocsUrl": "https://developers.google.com/youtube/v3",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "maxChars": 5000,
+        "titleMaxChars": 100,
+        "supportsThreads": false,
+        "bioMaxChars": 1000
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "banner": "social/brand/assets/banner-youtube-2560x1440.png",
+        "shortsCover": "social/brand/assets/card-vertical-1080x1920.png"
+      },
+      "bioKey": "long_bilingual",
+      "audience": "YouTube Shorts creators, AI video makers (Kling/Veo/Runway), webtoon tutorials",
+      "cadence": "2 Shorts/week (30s workflow demos) + 1 deep-dive tutorial/month",
+      "checklist": [
+        "Create Brand Account channel named Frameiea",
+        "Claim handle @frameiea",
+        "Upload avatar-circle-safe-1024.png & banner-youtube-2560x1440.png",
+        "Add links: frameiea.com, GitHub, X, Discord"
+      ]
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "tier": 1,
+      "category": "video_sns",
+      "locale": "multi",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://www.tiktok.com/@{handle}",
+      "signupUrl": "https://www.tiktok.com/signup",
+      "apiDocsUrl": "https://developers.tiktok.com/products/content-posting-api/",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "maxChars": 2200,
+        "supportsThreads": false,
+        "bioMaxChars": 80
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "shortsCover": "social/brand/assets/card-vertical-1080x1920.png"
+      },
+      "bioKey": "micro_en",
+      "audience": "Short-form video creators, anime/webtoon fans, AI film hobbyists",
+      "cadence": "2-3 vertical 9:16 videos/week (cross-posted from YouTube Shorts)",
+      "checklist": [
+        "Claim @frameiea handle",
+        "Upload avatar-circle-safe-1024.png & micro bio",
+        "Cross-post 9:16 Shorts demos made using Frameiea's own Shorts format!"
+      ]
+    },
+    {
+      "id": "linkedin",
+      "name": "LinkedIn",
+      "tier": 1,
+      "category": "professional_sns",
+      "locale": "en",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://www.linkedin.com/company/{handle}/",
+      "signupUrl": "https://www.linkedin.com/company/setup/new/",
+      "apiDocsUrl": "https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api",
+      "publishMode": "api",
+      "requiredEnv": ["LINKEDIN_ACCESS_TOKEN", "LINKEDIN_AUTHOR_URN"],
+      "limits": {
+        "maxChars": 3000,
+        "supportsThreads": false,
+        "maxImages": 9,
+        "bioMaxChars": 2000
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-square-1024.png",
+        "banner": "social/brand/assets/banner-linkedin-1128x191.png"
+      },
+      "bioKey": "long_en",
+      "audience": "Creative directors, indie studios, AI video agencies, developer tools leaders",
+      "cadence": "2 posts/week (product milestones, open-source architecture, AUF v2 spec)",
+      "checklist": [
+        "Create LinkedIn Company Page: Frameiea (linkedin.com/company/frameiea)",
+        "Upload avatar-square-1024.png & banner-linkedin-1128x191.png",
+        "Fill tagline & About description",
+        "Create LinkedIn Developer App with Share on LinkedIn / Community Management API"
+      ]
+    },
+    {
+      "id": "discord",
+      "name": "Discord Community",
+      "tier": 2,
+      "category": "community",
+      "locale": "multi",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://discord.gg/{handle}",
+      "signupUrl": "https://discord.com/developers/applications",
+      "apiDocsUrl": "https://discord.com/developers/docs/resources/webhook",
+      "publishMode": "api",
+      "requiredEnv": ["DISCORD_WEBHOOK_URL"],
+      "limits": {
+        "maxChars": 2000,
+        "supportsThreads": false
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-square-1024.png",
+        "banner": "social/brand/assets/banner-discord-960x540.png"
+      },
+      "bioKey": "medium_en",
+      "audience": "Core users sharing Remixable PNGs, #share= storyboards, templates & feedback",
+      "cadence": "Automated release & showcase announcements via Webhook",
+      "checklist": [
+        "Create 'Frameiea' Discord server with channels: #announcements, #showcase-pngs, #ai-prompts, #feedback, #kr-한국어",
+        "Upload server icon & invite splash banner",
+        "Create #announcements Webhook and save URL to .env.social.local"
+      ]
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "tier": 2,
+      "category": "community",
+      "locale": "en",
+      "desiredHandle": "u/frameiea",
+      "profileUrlTemplate": "https://www.reddit.com/user/{handle}",
+      "signupUrl": "https://www.reddit.com/register/",
+      "apiDocsUrl": "https://www.reddit.com/prefs/apps",
+      "publishMode": "api",
+      "requiredEnv": [
+        "REDDIT_CLIENT_ID",
+        "REDDIT_CLIENT_SECRET",
+        "REDDIT_USERNAME",
+        "REDDIT_PASSWORD"
+      ],
+      "limits": {
+        "maxChars": 40000,
+        "titleMaxChars": 300,
+        "supportsThreads": false,
+        "bioMaxChars": 200
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "banner": "social/brand/assets/banner-x-1500x500.png"
+      },
+      "bioKey": "short_en",
+      "audience": "r/aivideo, r/opensource, r/SideProject, r/webtoons, r/Storyboarding, r/LocalLLaMA",
+      "cadence": "1-2 thoughtful showcase/value posts per week (respecting each subreddit's self-promo rules)",
+      "checklist": [
+        "Register u/frameiea and reserve r/frameiea community",
+        "Build genuine karma before posting Showcases in r/aivideo & r/opensource",
+        "Create Reddit script app if enabling API submissions"
+      ]
+    },
+    {
+      "id": "devto",
+      "name": "Dev.to",
+      "tier": 2,
+      "category": "developer_blog",
+      "locale": "en",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://dev.to/{handle}",
+      "signupUrl": "https://dev.to/enter?state=new-user",
+      "apiDocsUrl": "https://developers.forem.com/api/v1#tag/articles/operation/createArticle",
+      "publishMode": "api",
+      "requiredEnv": ["DEVTO_API_KEY"],
+      "limits": {
+        "maxChars": 100000,
+        "maxTags": 4,
+        "supportsThreads": false,
+        "bioMaxChars": 200
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "coverImage": "social/brand/assets/card-og-promo-1200x630.png"
+      },
+      "bioKey": "short_en",
+      "audience": "Open-source developers, React/TypeScript engineers, MCP/AI agent builders",
+      "cadence": "1 technical deep-dive article every 2 weeks (PNG metadata, zero-backend #share=, MCP)",
+      "checklist": [
+        "Create Dev.to account @frameiea",
+        "Generate API Key at Settings -> Extensions -> DEV Community API Keys",
+        "Set canonical_url to https://frameiea.com/ or GitHub docs"
+      ]
+    },
+    {
+      "id": "hashnode",
+      "name": "Hashnode",
+      "tier": 2,
+      "category": "developer_blog",
+      "locale": "en",
+      "desiredHandle": "@frameiea",
+      "profileUrlTemplate": "https://hashnode.com/@{handle}",
+      "signupUrl": "https://hashnode.com/onboard",
+      "apiDocsUrl": "https://apidocs.hashnode.com/",
+      "publishMode": "api",
+      "requiredEnv": ["HASHNODE_TOKEN", "HASHNODE_PUBLICATION_ID"],
+      "limits": {
+        "maxChars": 100000,
+        "maxTags": 5,
+        "supportsThreads": false
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "coverImage": "social/brand/assets/card-og-promo-1200x630.png"
+      },
+      "bioKey": "short_en",
+      "audience": "Developers & indie SaaS builders discovering open-source architecture stories",
+      "cadence": "Cross-post every Dev.to engineering article with canonical URL",
+      "checklist": [
+        "Create Hashnode account @frameiea and publication (frameiea.hashnode.dev)",
+        "Copy Personal Access Token & Publication ID to .env.social.local"
+      ]
+    },
+    {
+      "id": "mastodon",
+      "name": "Mastodon",
+      "tier": 2,
+      "category": "open_web",
+      "locale": "en",
+      "desiredHandle": "@frameiea@mastodon.social",
+      "profileUrlTemplate": "https://mastodon.social/@{handle}",
+      "signupUrl": "https://mastodon.social/auth/sign_up",
+      "apiDocsUrl": "https://docs.joinmastodon.org/methods/statuses/",
+      "publishMode": "api",
+      "requiredEnv": ["MASTODON_INSTANCE_URL", "MASTODON_ACCESS_TOKEN"],
+      "limits": {
+        "maxChars": 500,
+        "supportsThreads": true,
+        "maxImages": 4
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-circle-safe-1024.png",
+        "banner": "social/brand/assets/banner-x-1500x500.png"
+      },
+      "bioKey": "medium_en",
+      "audience": "FOSS advocates, local-first web fans, privacy-conscious creators",
+      "cadence": "3-4 posts/week (auto-cross-posted with Bluesky/X)",
+      "checklist": [
+        "Register @frameiea on mastodon.social (or fosstodon.org)",
+        "Add rel=\"me\" verification link to frameiea.com/links",
+        "Create Development Application token for automated posting"
+      ]
+    },
+    {
+      "id": "producthunt",
+      "name": "Product Hunt",
+      "tier": 3,
+      "category": "launch_directory",
+      "locale": "en",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://www.producthunt.com/products/{handle}",
+      "signupUrl": "https://www.producthunt.com/posts/new",
+      "apiDocsUrl": "https://www.producthunt.com/launch",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "taglineMaxChars": 60,
+        "maxChars": 260,
+        "supportsThreads": false
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-square-1024.png",
+        "gallery": [
+          "social/brand/assets/card-og-promo-1200x630.png",
+          "docs/screenshots/demo.gif",
+          "docs/screenshots/board.png",
+          "docs/screenshots/canvas.png",
+          "docs/screenshots/scroll.png"
+        ]
+      },
+      "bioKey": "tagline_en",
+      "audience": "Early adopters, indie makers, AI tool hunters, newsletters",
+      "cadence": "Major v0.1 / v1.0 launch events + periodic launch updates",
+      "checklist": [
+        "Create Maker profile and reserve Frameiea product page",
+        "Prepare 60-char tagline, 4+ gallery slides, demo GIF, and Maker First Comment",
+        "Schedule launch at 12:01 AM PST (Tue-Thu)"
+      ]
+    },
+    {
+      "id": "hackernews",
+      "name": "Hacker News (Show HN)",
+      "tier": 3,
+      "category": "launch_directory",
+      "locale": "en",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://news.ycombinator.com/user?id={handle}",
+      "signupUrl": "https://news.ycombinator.com/submit",
+      "apiDocsUrl": "https://news.ycombinator.com/showhn.html",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "titleMaxChars": 80,
+        "maxChars": 4000,
+        "supportsThreads": false
+      },
+      "assets": {},
+      "bioKey": "short_en",
+      "audience": "Global software engineers, local-first fans, open-source adopters",
+      "cadence": "One authentic Show HN launch + major architectural milestones",
+      "checklist": [
+        "Submit Tue-Thu 22:00-23:30 KST (08:00-09:30 AM EST)",
+        "Use GitHub or frameiea.com URL and post the technical First Comment immediately",
+        "Reply thoughtfully to every comment during the first 3 hours"
+      ]
+    },
+    {
+      "id": "geeknews",
+      "name": "GeekNews (Show GN)",
+      "tier": 3,
+      "category": "korean_community",
+      "locale": "ko",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://news.hada.io/",
+      "signupUrl": "https://news.hada.io/write",
+      "apiDocsUrl": "https://news.hada.io/show",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "titleMaxChars": 90,
+        "maxChars": 3000,
+        "supportsThreads": false
+      },
+      "assets": {},
+      "bioKey": "short_ko",
+      "audience": "Korean developers, product makers, AI builders",
+      "cadence": "Launch announcement + major open-source releases (MCP, Remix PNG)",
+      "checklist": [
+        "Post Show GN on weekday morning (09:00-11:00 KST)",
+        "Highlight zero-login local-first + ComfyUI-style Remix PNG + MCP Server",
+        "Engage actively in comments"
+      ]
+    },
+    {
+      "id": "disquiet",
+      "name": "Disquiet (디스콰이엇)",
+      "tier": 3,
+      "category": "korean_community",
+      "locale": "ko",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://disquiet.io/product/{handle}",
+      "signupUrl": "https://disquiet.io/",
+      "apiDocsUrl": "https://disquiet.io/",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "maxChars": 5000,
+        "supportsThreads": false
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-square-1024.png",
+        "coverImage": "social/brand/assets/card-og-promo-1200x630.png"
+      },
+      "bioKey": "medium_ko",
+      "audience": "Korean indie makers, startups, solo creators, designers",
+      "cadence": "Weekly Maker Log documenting product updates, user feedback, and growth metrics",
+      "checklist": [
+        "Register Product 'Frameiea' on Disquiet",
+        "Upload logo, demo GIF, and Korean screenshots from public/previews/ko/",
+        "Publish weekly Maker Log updates"
+      ]
+    },
+    {
+      "id": "naver_blog",
+      "name": "Naver Blog / Velog",
+      "tier": 3,
+      "category": "korean_seo",
+      "locale": "ko",
+      "desiredHandle": "frameiea",
+      "profileUrlTemplate": "https://velog.io/@{handle}",
+      "signupUrl": "https://velog.io/",
+      "apiDocsUrl": "https://section.blog.naver.com/",
+      "publishMode": "manual",
+      "requiredEnv": [],
+      "limits": {
+        "maxChars": 20000,
+        "supportsThreads": false
+      },
+      "assets": {
+        "avatar": "social/brand/assets/avatar-square-1024.png",
+        "coverImage": "social/brand/assets/card-og-promo-1200x630.png"
+      },
+      "bioKey": "long_ko",
+      "audience": "Korean search traffic: 웹툰 콘티 무료, 쇼츠 스토리보드, AI 영상 프롬프트",
+      "cadence": "1-2 SEO tutorial posts/week linking back to frameiea.com/ko/* landing pages",
+      "checklist": [
+        "Create official Frameiea Naver Blog (blog.naver.com/frameiea) & Velog (@frameiea)",
+        "Publish tutorials targeting '무료 웹툰 콘티', '유튜브 쇼츠 스토리보드', 'Kling Veo 프롬프트'",
+        "Link directly to frameiea.com/ko/webtoon-conti & live #share= examples"
+      ]
+    }
+  ]
+}

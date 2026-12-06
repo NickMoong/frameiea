@@ -1,0 +1,202 @@
+{
+  "$schema": "https://frameiea.com/schemas/auf-v3.schema.json",
+  "formatVersion": 3,
+  "spec": "auf/3.0",
+  "id": "sb_a79916c2-8e00-4058-9f04-499aefbe4e3d",
+  "projectId": "sb_149a4b3d-f232-43dd-b5e6-09e90879097b",
+  "title": "16:9 AI Short Film — Dawn Signal",
+  "preset": "standard",
+  "fps": 24,
+  "timing": {
+    "fps": {
+      "num": 24,
+      "den": 1
+    }
+  },
+  "defaultAspectRatio": "16:9",
+  "defaultGutterPx": 32,
+  "activeFormat": "film",
+  "styleBible": {
+    "visualStyle": "35mm anamorphic cinema film still, misty pre-dawn blue-hour Seoul megacity rooftop, deep teal fog with warm amber-gold flare lighting, subtle film grain, shallow DOF",
+    "negativePrompt": "cartoon shading, bright noon sun, text artifacts, warped hands, oversaturated neon",
+    "genre": "Atmospheric Sci-Fi Short Film",
+    "continuityNotes": "Lead character Mina wears a matte olive-green technical parka with dark collar and short windswept dark bob across every shot; consistent wet rooftop concrete."
+  },
+  "characterAnchors": [
+    {
+      "id": "ref_47ab5a5b-5342-4c70-b0ee-e168bbd47bf7",
+      "type": "Character",
+      "title": "MINA (Lead)",
+      "summary": "Mid-20s East Asian woman, short windswept dark bob, matte olive-green technical parka, weathered brass signal flare"
+    },
+    {
+      "id": "ref_f9ab0797-8bf6-4dd2-9cda-cb2d878b15bd",
+      "type": "Location",
+      "title": "Pre-Dawn Seoul Rooftop",
+      "summary": "Wet concrete rooftop with rusted railing overlooking foggy teal-blue megacity skyscrapers"
+    }
+  ],
+  "cuts": [
+    {
+      "id": "cut_5415a0d0-5354-49f1-8a2a-b878373db249",
+      "order": 0,
+      "narrative": {
+        "action": "Mina stands alone at a misty pre-dawn concrete rooftop railing overlooking foggy teal skyscrapers.",
+        "dialogue": "",
+        "narration": "The city was still asleep, but the window opened at 05:12.",
+        "sfx": "Low pre-dawn wind",
+        "caption": "",
+        "act": "intro"
+      },
+      "direction": {
+        "shotSize": "EWS",
+        "cameraAngle": "High",
+        "cameraMove": "Slow Drone Push",
+        "durationMs": 3200,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_20651ac5-de5c-47f5-8938-fb54f1fec90f",
+            "kind": "image",
+            "url": "./samples/aivideo-01.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Keyframe 01 · EWS"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_0488e744-2b20-410c-968e-0e2cb497153d",
+            "type": "subtitle",
+            "x": 50,
+            "y": 88,
+            "text": "The window opened at 05:12 AM."
+          }
+        ],
+        "activeCandidateId": "vis_20651ac5-de5c-47f5-8938-fb54f1fec90f"
+      }
+    },
+    {
+      "id": "cut_bcee28bc-020c-4a0d-8b69-cce9d2544d23",
+      "order": 1,
+      "narrative": {
+        "action": "Wind catches Mina’s hair as she grips the weathered brass flare canister and scans the overcast sky.",
+        "dialogue": "Answer this time.",
+        "narration": "",
+        "sfx": "Brass pin click",
+        "caption": "",
+        "act": "event"
+      },
+      "direction": {
+        "shotSize": "CU",
+        "cameraAngle": "Eye",
+        "cameraMove": "Slow Push In",
+        "durationMs": 2800,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_e0ac5d14-6c06-4086-9a25-0b3f8f52d13f",
+            "kind": "image",
+            "url": "./samples/aivideo-02.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Keyframe 02 · CU"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_fed23789-aea4-4210-a886-f453617d2dec",
+            "type": "subtitle",
+            "x": 50,
+            "y": 88,
+            "text": "“Answer this time.”"
+          }
+        ],
+        "activeCandidateId": "vis_e0ac5d14-6c06-4086-9a25-0b3f8f52d13f"
+      }
+    },
+    {
+      "id": "cut_cb19f36e-84e6-408a-9606-115b618e1e90",
+      "order": 2,
+      "narrative": {
+        "action": "Mina raises the ignited brass flare overhead; golden sparks and glowing smoke pierce the teal mist.",
+        "dialogue": "",
+        "narration": "",
+        "sfx": "Flare ignition hiss—",
+        "caption": "",
+        "act": "tension"
+      },
+      "direction": {
+        "shotSize": "MS",
+        "cameraAngle": "Low",
+        "cameraMove": "Tilt Up",
+        "durationMs": 3000,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_25db57c4-17eb-44c6-af26-aba9bf3ac982",
+            "kind": "image",
+            "url": "./samples/aivideo-03.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Keyframe 03 · MS"
+          }
+        ],
+        "overlays": [],
+        "activeCandidateId": "vis_25db57c4-17eb-44c6-af26-aba9bf3ac982"
+      }
+    },
+    {
+      "id": "cut_c3fa3b8c-8ec4-467c-bf54-301b5da8fcb3",
+      "order": 3,
+      "narrative": {
+        "action": "Behind Mina’s silhouetted figure holding the flare, a colossal dark orbital vessel emerges through golden dawn clouds.",
+        "dialogue": "",
+        "narration": "The signal was received.",
+        "sfx": "Deep resonant sub-bass hum",
+        "caption": "",
+        "act": "climax"
+      },
+      "direction": {
+        "shotSize": "WS",
+        "cameraAngle": "Eye",
+        "cameraMove": "Slow Pull Back",
+        "durationMs": 4000,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_9b0e6772-0cb5-45c6-978c-1e3298c18f6b",
+            "kind": "image",
+            "url": "./samples/aivideo-04.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Keyframe 04 · WS"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_f19a4011-27bb-43ff-bac6-5a634671fb73",
+            "type": "subtitle",
+            "x": 50,
+            "y": 88,
+            "text": "The signal was received."
+          }
+        ],
+        "activeCandidateId": "vis_9b0e6772-0cb5-45c6-978c-1e3298c18f6b"
+      }
+    }
+  ],
+  "updatedAt": 1796556069202
+}

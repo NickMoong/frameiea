@@ -22,10 +22,15 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
-import { fileToDataUrl } from '@/adapters/browserStorage'
+import { isSupportedMediaFile } from '@/adapters/browserStorage'
+import {
+  AI_VIDEO_ENGINE_SPECS,
+  inferAiVideoEngineFromFilename,
+} from '@/core/handoff'
 import {
   aspectRatioHeightFactor,
   getAspectRatioClass,
+  getVisibleOverlaysForFormat,
   projectStoryForFormat,
   type ProjectedCutView,
 } from '@/core/formats'
@@ -34,6 +39,7 @@ import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { CutSketch, StoryboardAct, StoryboardCut } from '@/types/storyboard'
@@ -70,6 +76,7 @@ function SortableCutCard({
 }: SortableCutCardProps) {
   const {
     doc,
+    activeFormat,
     tool,
     toolLock,
     overlayToolType,
@@ -306,7 +313,7 @@ function SortableCutCard({
         }}
         onDrop={(e) => {
           const file = e.dataTransfer.files?.[0]
-          if (!file || !file.type.startsWith('image/')) return
+          if (!file || !isSupportedMediaFile(file)) return
           e.preventDefault()
           e.stopPropagation()
           onUpload(cut.id, file)
@@ -324,7 +331,13 @@ function SortableCutCard({
           className={`relative overflow-hidden rounded-lg border border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${ratioClass}`}
         >
           {visual?.url ? (
-            <img src={visual.url} alt="" className="h-full w-full object-cover" />
+            <CutVisualMedia
+              visual={visual}
+              focalPoint={projected?.focalPoint}
+              cropZoom={projected?.cropZoom}
+              className="h-full w-full object-cover"
+              previewMode="hover"
+            />
           ) : (
             <StoryBeatPlaceholder
               cut={cut}
@@ -347,7 +360,11 @@ function SortableCutCard({
             onChange={(next) => updateSketch(cut.id, next)}
           />
 
-          <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} compact />
+          <CutOverlaysLayer
+            cutId={cut.id}
+            overlays={getVisibleOverlaysForFormat(cut, activeFormat)}
+            compact
+          />
 
           {takeCount > 1 && (
             <button
@@ -390,7 +407,7 @@ function SortableCutCard({
             {t('board.image')}
             <input
               type="file"
-              accept="image/*"
+              accept="image/*,video/mp4,video/webm,video/quicktime"
               className="hidden"
               onChange={(e) => {
                 onUpload(cut.id, e.target.files?.[0])
@@ -429,7 +446,7 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
     selectCut,
     addCut,
     reorderCuts,
-    attachImage,
+    attachImageFile,
     showToast,
   } = useFrameieaStore()
   const { t } = useT()
@@ -449,10 +466,19 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
   const handleUpload = async (cutId: string, file?: File) => {
     if (!file) return
     try {
-      const url = await fileToDataUrl(file)
-      attachImage(cutId, url)
+      const inferredEngine = file.type.startsWith('video/')
+        ? inferAiVideoEngineFromFilename(file.name)
+        : null
+      const inferredSpec = inferredEngine ? AI_VIDEO_ENGINE_SPECS[inferredEngine] : null
+      const kind = await attachImageFile(cutId, file, {
+        source: inferredSpec ? 'cloud_ai' : 'upload',
+        ...(inferredEngine ? { adapterId: inferredEngine } : {}),
+        ...(file.type.startsWith('video/')
+          ? { label: inferredSpec ? inferredSpec.shortName : file.name.replace(/\.[^.]+$/, '') }
+          : {}),
+      })
       selectCut(cutId)
-      showToast(t('board.imageAdded'))
+      showToast(t(kind === 'video' ? 'inspector.videoTakeAdded' : 'board.imageAdded'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
     }

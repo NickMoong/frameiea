@@ -16,6 +16,7 @@ import { getActiveCutVisual } from '@/core/schema'
 import { ACT_META, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { EmptyLaunchpad } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
@@ -148,7 +149,13 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
                       )}`}
                     >
                       {visual?.url && (
-                        <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                        <CutVisualMedia
+                          visual={visual}
+                          focalPoint={projected?.focalPoint}
+                          cropZoom={projected?.cropZoom}
+                          className="h-full w-full object-cover"
+                          previewMode="hover"
+                        />
                       )}
                       {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
                         <CutSketchCanvas

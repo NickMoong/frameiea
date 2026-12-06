@@ -3,15 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#09090b" />
     <title>무료 AI 영상 스토리보드 &amp; Kling · Veo · Runway 프롬프트 생성기 — Frameiea</title>
     <meta
       name="description"
       content="대본만 붙여넣으면 컷 분할부터 일관된 스타일 가이드, Kling·Veo·Runway·Midjourney·ComfyUI AI 영상 프롬프트 일괄 생성과 SRT 자막까지 무료로 뽑아주는 브라우저 스토리보드 스튜디오."
     />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
     <link rel="canonical" href="https://frameiea.com/ko/ai-video-storyboard" />
     <link rel="alternate" hreflang="ko" href="https://frameiea.com/ko/ai-video-storyboard" />
     <link rel="alternate" hreflang="en" href="https://frameiea.com/ai-video-storyboard" />
     <link rel="alternate" hreflang="x-default" href="https://frameiea.com/ai-video-storyboard" />
+    <meta property="og:site_name" content="Frameiea" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://frameiea.com/ko/ai-video-storyboard" />
     <meta property="og:title" content="무료 AI 영상 스토리보드 &amp; 프롬프트 일괄 생성기 — Frameiea" />
@@ -20,32 +28,89 @@
       content="로그인 없이 100% 무료. 스타일 가이드 한 번만 적으면 모든 컷의 Kling · Veo · Runway · Midjourney 프롬프트와 SRT 자막을 한 번에 내보냅니다."
     />
     <meta property="og:image" content="https://frameiea.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Frameiea AI 영상 스토리보드 및 프롬프트 생성 스튜디오" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="무료 AI 영상 스토리보드 &amp; 프롬프트 일괄 생성기 — Frameiea" />
+    <meta
+      name="twitter:description"
+      content="로그인 없이 100% 무료. 스타일 가이드 한 번만 적으면 모든 컷의 Kling · Veo · Runway · Midjourney 프롬프트와 SRT 자막을 한 번에 내보냅니다."
+    />
+    <meta name="twitter:image" content="https://frameiea.com/og-image.png" />
+    <meta name="twitter:image:alt" content="Frameiea AI 영상 스토리보드 및 프롬프트 생성 스튜디오" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/landing.css" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "FAQPage",
-        "mainEntity": [
+        "@graph": [
           {
-            "@type": "Question",
-            "name": "AI 영상 만들 때 컷마다 그림체와 캐릭터 일관성은 어떻게 유지하나요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Frameiea의 스타일 가이드(Style Bible)에 화풍, 조명, 네거티브 프롬프트, 캐릭터 설정을 한 번만 입력해 두면 내보내기 시 모든 컷의 카메라 앵글·동작과 자동으로 결합된 프롬프트를 생성합니다."
-            }
+            "@type": "WebPage",
+            "@id": "https://frameiea.com/ko/ai-video-storyboard#webpage",
+            "url": "https://frameiea.com/ko/ai-video-storyboard",
+            "name": "무료 AI 영상 스토리보드 & Kling · Veo · Runway 프롬프트 생성기 — Frameiea",
+            "inLanguage": "ko",
+            "isPartOf": { "@id": "https://frameiea.com/#website" },
+            "about": { "@id": "https://frameiea.com/#app" }
           },
           {
-            "@type": "Question",
-            "name": "어떤 AI 영상·이미지 툴을 지원하나요?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Kling, Runway, Veo, Midjourney, ComfyUI용 프롬프트 일괄 내보내기를 지원하며, SRT 자막과 CSV/마크다운 샷리스트도 한 번에 다운로드할 수 있습니다."
-            }
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Frameiea",
+                "item": "https://frameiea.com/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "AI 영상 스토리보드 & 프롬프트 생성기",
+                "item": "https://frameiea.com/ko/ai-video-storyboard"
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "AI 영상 만들 때 컷마다 그림체와 캐릭터 일관성은 어떻게 유지하나요?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Frameiea의 스타일 가이드(Style Bible)에 화풍, 조명, 네거티브 프롬프트, 캐릭터 설정을 한 번만 입력해 두면 내보내기 시 모든 컷의 카메라 앵글·동작과 자동으로 결합된 프롬프트를 생성합니다."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "어떤 AI 영상·이미지 툴을 지원하나요?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Kling, Runway, Veo, Midjourney, ComfyUI용 프롬프트 일괄 내보내기를 지원하며, SRT 자막과 CSV/마크다운 샷리스트도 한 번에 다운로드할 수 있습니다."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "회원가입이나 유료 결제가 필요한가요?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "아니요. Frameiea는 MIT 라이선스 오픈소스이며 로그인이나 결제 없이 브라우저에서 무제한 무료로 쓸 수 있습니다."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "만든 스토리보드를 편집자나 팀원에게 링크로 공유할 수 있나요?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "네. 상단 바의 공유 버튼을 누르면 서버 없이 스토리보드 내용이 압축된 공유 링크가 복사되며, 받은 사람이 바로 미리보고 내 스튜디오로 복제할 수 있습니다."
+                }
+              }
+            ]
           }
         ]
       }
@@ -55,18 +120,24 @@
     <header>
       <div class="wrap nav">
         <a class="brand" href="/?lang=ko">
-          <img src="/favicon.svg" alt="Frameiea" />
+          <img src="/favicon.svg?v=2" alt="Frameiea" width="28" height="28" />
           <span>Frameiea</span>
         </a>
         <div class="nav-links">
           <a href="/ai-video-storyboard">English</a>
-          <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a class="btn btn-primary btn-sm" href="/?template=ai-shorts&amp;lang=ko">스튜디오 바로 실행</a>
         </div>
       </div>
     </header>
 
     <main class="wrap">
+      <nav class="breadcrumb" aria-label="현재 위치">
+        <a href="/?lang=ko">홈</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">AI 영상 스토리보드</span>
+      </nav>
+
       <section class="hero">
         <span class="pill">100% 무료 · 로그인 없음 · 설치 없음 · 오픈소스</span>
         <h1>대본만 넣으면 끝나는 AI 영상 스토리보드 &amp; 프롬프트 생성기</h1>
@@ -78,6 +149,28 @@
           <a class="btn btn-secondary" href="/?template=youtube-ad&amp;lang=ko">16:9 홍보 영상 콘티 열기</a>
         </div>
         <div class="trust">회원가입 없음 · 모든 원고는 내 브라우저에만 안전하게 저장 · 링크 공유 지원</div>
+      </section>
+
+      <figure class="preview-figure">
+        <img
+          src="/showcase/aivideo-film-board.png"
+          width="1440"
+          height="900"
+          alt="Frameiea 한국어 캔버스 뷰에서 AI 영상 장면 흐름과 카메라 컷을 구성하는 화면"
+          loading="eager"
+          decoding="async"
+        />
+        <figcaption>캔버스에서 컷 흐름을 설계하고 스타일 가이드를 결합해 Kling · Veo · Runway 프롬프트와 SRT 자막을 한 번에 내보냅니다.</figcaption>
+      </figure>
+
+      <section class="section">
+        <h2>요즘 뜨는 AI 영상 · 쇼츠 템플릿 (1클릭 바로 열기)</h2>
+        <div class="links-grid">
+          <a class="chip" href="/?template=ai-pov-shorts&amp;lang=ko">AI 1인칭 POV 쇼츠 (6컷) →</a>
+          <a class="chip" href="/?template=faceless-story&amp;lang=ko">AI 페이슬리스 다큐 · 스토리 쇼츠 →</a>
+          <a class="chip" href="/?template=before-after-timelapse&amp;lang=ko">AI 비포·애프터 타임랩스 쇼츠 →</a>
+          <a class="chip" href="/?template=viral-hook-shorts&amp;lang=ko">3초 훅 · 반전 바이럴 쇼츠 →</a>
+        </div>
       </section>
 
       <section class="section">
@@ -102,6 +195,14 @@
         <h2>자주 묻는 질문</h2>
         <div class="faq">
           <details open>
+            <summary>AI 영상 만들 때 컷마다 그림체와 캐릭터 일관성은 어떻게 유지하나요?</summary>
+            <p>Frameiea의 스타일 가이드(Style Bible)에 화풍, 조명, 네거티브 프롬프트, 캐릭터 설정을 한 번만 입력해 두면 내보내기 시 모든 컷의 카메라 앵글·동작과 자동으로 결합된 프롬프트를 생성합니다.</p>
+          </details>
+          <details>
+            <summary>어떤 AI 영상·이미지 툴을 지원하나요?</summary>
+            <p>Kling, Runway, Veo, Midjourney, ComfyUI용 프롬프트 일괄 내보내기를 지원하며, <code>.srt</code> 자막과 CSV/마크다운 샷리스트도 한 번에 다운로드할 수 있습니다.</p>
+          </details>
+          <details>
             <summary>회원가입이나 유료 결제가 필요한가요?</summary>
             <p>아니요. Frameiea는 MIT 라이선스 오픈소스이며 로그인이나 결제 없이 브라우저에서 무제한 무료로 쓸 수 있습니다.</p>
           </details>
@@ -117,8 +218,9 @@
         <div class="links-grid">
           <a class="chip" href="/ko/webtoon-conti">무료 웹툰 콘티 사이트 (3:4 세로 스크롤)</a>
           <a class="chip" href="/ko/shorts-storyboard">유튜브 쇼츠 · 릴스 스토리보드 (9:16)</a>
+          <a class="chip" href="/free-storyboard-maker">English: Free Storyboard Maker</a>
           <a class="chip" href="/ai-video-storyboard">English: AI Video Storyboard</a>
-          <a class="chip" href="/?lang=ko">전체 스튜디오 열기</a>
+          <a class="chip" href="/app?lang=ko">전체 스튜디오 열기</a>
         </div>
       </section>
     </main>
@@ -126,7 +228,7 @@
     <footer>
       <div class="wrap footer-row">
         <span>Frameiea — 오픈소스 브라우저 스토리보드 스튜디오</span>
-        <span><a href="/?lang=ko">frameiea.com</a> · <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener">GitHub</a></span>
+        <span><a href="/?lang=ko">frameiea.com</a> · <a href="/links">공식 링크</a> · <a href="https://github.com/NickMoong/frameiea" target="_blank" rel="noopener noreferrer">GitHub</a></span>
       </div>
     </footer>
   </body>

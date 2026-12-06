@@ -1,0 +1,619 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-06T10:11:08.939Z",
+  "posts": [
+    {
+      "id": "launch-global-x-bsky",
+      "title": "Introducing Frameiea — Story First, Drawing Optional (Open-Source Browser Storyboard Studio)",
+      "campaign": "launch_v01",
+      "pillar": "launch",
+      "locale": "en",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/",
+      "channels": [
+        "x",
+        "bluesky",
+        "mastodon",
+        "linkedin",
+        "discord"
+      ],
+      "media": [
+        "social/brand/assets/card-og-promo-1200x630.png",
+        "docs/screenshots/demo.gif",
+        "docs/screenshots/board.png"
+      ],
+      "tags": [
+        "#Frameiea",
+        "#storyboard",
+        "#opensource",
+        "#localfirst",
+        "#aivideo"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "You don't need to draw to storyboard a webtoon, short film, or AI video.\n\nWe open-sourced Frameiea (MIT):\n• 100% local-first in your browser (no login)\n• Paste script → auto-split cuts\n• Live Canvas / Board / Webtoon Scroll views\n• Export PNGs, PDF, .srt & Kling/Veo/Runway prompts\n\nTry free: {{URL}}",
+      "variants": {
+        "x": {
+          "thread": [
+            "You don't need to know how to draw to storyboard a webtoon, short film, or AI video.\n\nMeet Frameiea — 100% free, local-first, open-source storyboard studio in your browser (no login).\n\nTry it instantly: {{URL}}",
+            "1/ Write once, switch formats anytime:\n• Webtoon (3:4 vertical scroll + cut-seam alerts)\n• Shorts / Reels (9:16 + 3s hook & HUD safe-zone checks)\n• Film (16:9 shotlists)\n• SNS Carousel (1:1)\n• Animation (4:3)",
+            "2/ Built for creators & pro pipelines:\n• Playable Animatic Video (.webm) & Remixable PNGs\n• DaVinci/Premiere (.otio/.otioz), Clip Studio (.psd), Final Draft (.fdx)\n• Kling/Veo/Runway/ComfyUI prompts & Claude/Cursor MCP\n\nGitHub (MIT): {{GITHUB_URL}}"
+          ],
+          "media": [
+            "docs/screenshots/demo.gif"
+          ]
+        },
+        "bluesky": {
+          "thread": [
+            "No drawing skills needed to storyboard a webtoon, comic, or short video.\n\nMeet Frameiea — free, local-first, open-source in your browser (no login).\n\n{{URL}} #storyboard #webtoon",
+            "Paste script → auto-split cuts & bubbles → Canvas, Board & Scroll views → export PNGs, PDF, .srt & AI video prompts.\n\nMIT Open Source:\n{{GITHUB_URL}} #localfirst #opensource"
+          ],
+          "media": [
+            "social/brand/assets/card-og-promo-1200x630.png"
+          ]
+        },
+        "mastodon": {
+          "text": "Story First, Drawing Optional.\n\nFrameiea is a 100% local-first, MIT open-source storyboard & webtoon studio in your browser. Zero accounts, zero cloud lock-in — saved in IndexedDB with open .auf.json and ComfyUI-style Remixable PNGs.\n\nTry it: {{URL}}\nSource: {{GITHUB_URL}}\n\n#Frameiea #OpenSource #LocalFirst #Storyboard #Webtoon",
+          "media": [
+            "social/brand/assets/card-og-promo-1200x630.png"
+          ]
+        },
+        "linkedin": {
+          "text": "Most storyboard and webtoon tools assume you already draw well—or lock your drafts behind subscriptions.\n\nToday we're introducing Frameiea: an open-source (MIT), 100% local-first storyboard, webtoon, and AI video prompt studio that runs directly in your browser with zero login.\n\nWhat makes it different:\n• Script-to-Cuts: Paste dialogue, narration, and SFX to generate structured story beats in seconds\n• 3 Live-Synced Views: Canvas (spatial flow), Board (card pacing), and Vertical Scroll (mobile webtoon preview)\n• 5 Non-Destructive Formats: Webtoon (3:4), Film (16:9), Shorts/Reels (9:16), SNS Carousel (1:1), and Animation (4:3)\n• ComfyUI-style Remixable PNGs & zero-backend #share= animatic links\n• Style Bible prompt compiler for Kling, Veo, Runway, Midjourney, and ComfyUI\n\nTry it directly in your browser (no sign-up): {{URL}}\nGitHub Repository: {{GITHUB_URL}}\n\n#Frameiea #OpenSource #Storyboarding #AIVideo #Webtoon #CreativeTools"
+        },
+        "discord": {
+          "text": "🎉 **Frameiea v0.1 is live!**\nTurn any script into a Webtoon (3:4), Shorts (9:16), Film (16:9), or AI video storyboard directly in your browser — 100% free, local-first, and open source.\n\n• **Launch App**: {{URL}}\n• **GitHub (MIT)**: {{GITHUB_URL}}\n\nDrop your first Remixable PNG or `#share=` link in `#showcase-pngs`!"
+        }
+      }
+    },
+    {
+      "id": "launch-ko-threads-ig",
+      "title": "그림 없이 브라우저에서 바로 쓰는 무료 스토리보드 & 웹툰 콘티 툴 Frameiea 공개",
+      "campaign": "launch_v01",
+      "pillar": "launch",
+      "locale": "ko",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/ko/webtoon-conti",
+      "channels": [
+        "threads",
+        "instagram",
+        "disquiet",
+        "discord"
+      ],
+      "media": [
+        "social/brand/assets/card-square-1080x1080.png",
+        "public/previews/ko/board.png",
+        "social/showcase/webtoon-remixable-sheet-ko.png"
+      ],
+      "tags": [
+        "#Frameiea",
+        "#웹툰콘티",
+        "#쇼츠제작",
+        "#AI영상",
+        "#무료툴"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "그림을 못 그려도 브라우저에서 바로 웹툰 콘티·쇼츠·AI 영상 스토리보드를 만들 수 있는 오픈소스 툴 Frameiea를 공개했습니다.\n\n✅ 설치·회원가입 없음 (100% 내 기기 저장)\n✅ 대본 붙여넣기 → 컷·말풍선 자동 분할\n✅ Canvas / Board / 웹툰 세로 스크롤 실시간 동기화\n✅ 웹툰 컷 잘림 경고 · 쇼츠 3초 훅/60초 자동 진단\n✅ 분할 PNG, PDF, .srt 자막, Kling/Veo/Runway 프롬프트 원클릭 내보내기\n\n바로 써보기 👉 {{URL}}\nGitHub (MIT) 👉 {{GITHUB_URL}}",
+      "variants": {
+        "threads": {
+          "text": "그림을 못 그려도 브라우저에서 바로 웹툰 콘티·쇼츠·AI 영상 스토리보드를 만들 수 있는 오픈소스 툴 Frameiea를 공개했습니다 ✨\n\n✅ 설치·로그인 없음 (100% 내 기기 저장)\n✅ 대본 붙여넣기 → 컷·말풍선 자동 분할\n✅ 웹툰 세로 스크롤 / 보드 / 캔버스 실시간 동기화\n✅ 분할 PNG, PDF, .srt 자막, Kling·Veo·Runway 프롬프트 원클릭 내보내기\n\n무료로 바로 써보기:\n{{URL}}"
+        },
+        "instagram": {
+          "publicImageUrl": "https://frameiea.com/og-image.png",
+          "text": "스토리를 먼저, 그림은 그다음. 🎬\n\n그림 실력 때문에 웹툰 콘티나 쇼츠 기획에서 멈춘 적 있나요?\n로그인·설치 없이 브라우저에서 바로 쓰는 무료 오픈소스 스토리보드 스튜디오 Frameiea를 소개합니다.\n\n1️⃣ 대본만 붙여넣으면 컷과 말풍선 자동 분할\n2️⃣ 웹툰(3:4) · 쇼츠(9:16) · 영상(16:9) · 카드뉴스(1:1) 원클릭 전환\n3️⃣ 분할 PNG · PDF · .srt 자막 · Kling/Veo/Runway AI 프롬프트 즉시 내보내기\n\n프로필 링크(frameiea.com)에서 회원가입 없이 바로 시작해보세요!\n\n#Frameiea #웹툰콘티 #스토리보드 #유튜브쇼츠 #AI영상 #무료툴 #웹툰제작 #오픈소스"
+        },
+        "disquiet": {
+          "title": "그림 없이 웹툰·쇼츠·AI 영상 스토리보드를 만드는 100% 무료 오픈소스 스튜디오, Frameiea",
+          "text": "안녕하세요! '스토리를 먼저, 그림은 그다음(Story First, Drawing Optional)'이라는 철학으로 만든 오픈소스 브라우저 스토리보드 스튜디오 **Frameiea**를 소개합니다.\n\n### 왜 만들었나요?\n웹툰 콘티, 유튜브 쇼츠, AI 영상(Kling/Veo/Runway)을 기획할 때마다 '그림을 잘 그려야 시작할 수 있는 툴'이나 '로그인·구독을 강요하는 클라우드 툴' 때문에 이야기 단계에서 막히는 경우가 많았습니다.\n\n### 핵심 기능\n- **설치·로그인 제로 (Local-First)**: 모든 원고는 브라우저 IndexedDB에만 안전하게 저장되며 `.auf.json` 오픈 포맷으로 백업할 수 있습니다.\n- **대본 → 컷 자동 분할**: 대사, 나레이션, 효과음을 붙여넣으면 컷과 말풍선으로 자동 정리됩니다.\n- **3가지 실시간 동기화 뷰**: Canvas(씬 흐름) · Board(카드 정렬) · Scroll(모바일 웹툰 세로 미리보기 + 컷 잘림 경고)\n- **5가지 포맷 비파괴 전환**: 웹툰(3:4), 영상(16:9), 쇼츠(9:16, 3초 훅/60초/HUD 안전영역 진단), 카드뉴스(1:1), 애니(4:3)\n- **리믹스 PNG & 무서버 `#share=` 링크**: 내보낸 PNG에 원본 데이터가 내장되어 드래그하면 즉시 복원·리믹스됩니다.\n- **AI 영상 프롬프트 일괄 생성 & MCP 서버**: Style Bible 한 번 설정으로 Kling, Veo, Runway, Midjourney 프롬프트를 일관되게 뽑아냅니다.\n\n👉 바로 써보기: {{URL}}\n⭐ GitHub (MIT): {{GITHUB_URL}}\n\n사용해보시고 필요한 포맷이나 내보내기 기능이 있다면 편하게 피드백 남겨주세요!"
+        }
+      }
+    },
+    {
+      "id": "show-hn-launch",
+      "title": "Show HN: Frameiea – Local-first storyboard and webtoon studio in the browser",
+      "campaign": "launch_v01",
+      "pillar": "launch",
+      "locale": "en",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://github.com/NickMoong/frameiea",
+      "channels": [
+        "hackernews",
+        "reddit"
+      ],
+      "media": [
+        "docs/screenshots/demo.gif",
+        "docs/screenshots/board.png"
+      ],
+      "tags": [
+        "opensource",
+        "localfirst",
+        "storyboard",
+        "react"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "Built with React 18, TypeScript, React Flow, Zustand, and Zod. Zero backend, no login, works offline.\n\n• Paste scripts → auto-split into cuts & speech bubbles\n• 3 live-synced views (Canvas / Board / Webtoon Scroll)\n• 5 format projections (Webtoon 3:4, Film 16:9, Shorts 9:16, SNS 1:1, Anim 4:3) with automatic format audits\n• ComfyUI-style Remixable PNGs + zero-backend `#share=` animatic links + zero-dep MCP server\n• Exports PNG ZIPs, PDF, `.srt`, CSV/MD shotlists, `.auf.json`, and consistent AI prompt batches\n\nLive app: {{URL}}\nSource (MIT): {{GITHUB_URL}}",
+      "variants": {
+        "hackernews": {
+          "title": "Show HN: Frameiea – Local-first storyboard and webtoon studio in the browser",
+          "url": "https://github.com/NickMoong/frameiea",
+          "text": "Submit URL: https://github.com/NickMoong/frameiea\nRecommended timing: Tue–Thu 22:00–23:30 KST (08:00–09:30 AM EST)",
+          "firstComment": "Hi HN! I built Frameiea (https://frameiea.com/) because most storyboard and webtoon tools either assume you can draw well or lock your drafts behind logins and cloud subscriptions.\n\nFrameiea takes a \"story first, drawing optional\" approach:\n- 100% local-first in the browser (IndexedDB + open `.auf.json` schema, zero backend, MIT licensed).\n- Paste a rough script -> auto-splits dialogue, narration, and SFX into structured cuts.\n- Switch live between 3 synced views: Canvas (spatial flow via React Flow), Board (card reordering), and Scroll (vertical mobile webtoon preview with slice-seam warnings).\n- Non-destructive format projections: switch the same story between Webtoon (3:4), Film (16:9), Shorts/Reels (9:16 with 3s hook & HUD safe-zone checks), SNS Carousel (1:1), and Animation (4:3).\n- ComfyUI-style Remixable PNGs (full `.auf.json` embedded in PNG tEXt metadata — drag any exported PNG back into Frameiea to edit/remix) + zero-backend `#share=` Read-Only Animatic Viewer links.\n- Zero-dependency MCP server (`mcp/server.mjs`) & Agent Skill so Claude/Cursor can turn scripts straight into clickable Frameiea storyboard links.\n\nTech stack: React 18, TypeScript, Vite, Zustand, Zod, React Flow, dnd-kit, JSZip, Vitest + Playwright.\n\nWould love feedback on the local-first UX, the open `.auf.json` schema, or workflow gaps you hit when planning visual stories."
+        },
+        "reddit": {
+          "subreddit": "opensource",
+          "title": "Frameiea: Open-source (MIT), 100% local-first storyboard & webtoon studio in your browser"
+        }
+      }
+    },
+    {
+      "id": "show-gn-geeknews",
+      "title": "Show GN: Frameiea – 로그인 없이 브라우저에서 바로 쓰는 오픈소스 스토리보드 & 웹툰 스튜디오",
+      "campaign": "launch_v01",
+      "pillar": "launch",
+      "locale": "ko",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://github.com/NickMoong/frameiea",
+      "channels": [
+        "geeknews"
+      ],
+      "media": [
+        "docs/screenshots/demo.gif",
+        "public/previews/ko/board.png"
+      ],
+      "tags": [
+        "오픈소스",
+        "웹툰",
+        "스토리보드",
+        "MCP"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "그림 실력이 없어도 대본과 아이디어만으로 웹툰·쇼츠·영상·AI 콘텐츠의 스토리보드를 만들 수 있는 오픈소스(MIT) 웹 스튜디오입니다.\n\n- 설치·로그인 없음: 모든 원고와 이미지는 브라우저(IndexedDB)에만 로컬 저장되며 `.auf.json` 오픈 스키마로 백업·이동 가능\n- ComfyUI식 리믹스 PNG & 무서버 공유 링크: 내보낸 스토리보드 PNG에 원본 데이터가 자동 내장되어 브라우저에 드래그하면 즉시 복원·편집 가능하며, `#share=` 링크로 로그인 없이 애니매틱 감상·리믹스 가능\n- AI 에이전트 MCP 서버 & 스킬 내장: Claude/Cursor에서 대본만 짜면 바로 열리는 Frameiea 스토리보드 링크 생성 (`mcp/server.mjs`)\n- 3가지 실시간 동기화 뷰: Canvas(씬 흐름 설계), Board(카드 정렬), Scroll(웹툰 세로 미리보기 & 컷 잘림 경고)\n- 5가지 포맷 비파괴 전환: 웹툰(3:4), 영상(16:9), 쇼츠/릴스(9:16, 3초 훅·60초·HUD 안전영역 진단), 카드뉴스(1:1), 애니메이션(4:3)\n- 원클릭 내보내기: 리믹스 가능 PNG 시트, 웹툰 분할 PNG(800/1600px), PDF, `.srt` 자막, 샷리스트(CSV/MD), AI 영상/이미지 프롬프트 일괄 생성(Midjourney, Kling, Runway, Veo, ComfyUI)\n- 5개 언어 UI 지원 (한국어/영어/일본어/중국어/스페인어)\n\n라이브 데모: https://frameiea.com/\nGitHub: https://github.com/NickMoong/frameiea",
+      "variants": {}
+    },
+    {
+      "id": "demo-ai-video-style-bible",
+      "title": "Keep AI Video Characters & Lighting Consistent Across 15+ Shots (Kling / Veo / Runway)",
+      "campaign": "pillar_ai_video",
+      "pillar": "workflow",
+      "locale": "en",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/ai-video-storyboard",
+      "channels": [
+        "x",
+        "bluesky",
+        "reddit",
+        "linkedin",
+        "threads"
+      ],
+      "media": [
+        "social/showcase/aivideo-film-board.png",
+        "social/showcase/aivideo-kling-export.png",
+        "social/showcase/aivideo-remixable-sheet.png"
+      ],
+      "tags": [
+        "#aivideo",
+        "#klingai",
+        "#veo",
+        "#runwayml",
+        "#Frameiea"
+      ],
+      "shareBoardSpec": {
+        "title": "Neon Courier — 12s AI Video Style Bible Demo",
+        "format": "shorts",
+        "styleBible": {
+          "visualStyle": "Anamorphic 35mm neo-noir, wet asphalt reflections, cyan and magenta rim lighting, shallow DOF",
+          "negativePrompt": "text artifacts, warped hands, cartoon shading, flat lighting",
+          "genre": "Cyberpunk Thriller",
+          "continuityNotes": "Lead courier wears matte cobalt rain jacket with glowing amber collar tag; steady night rain"
+        },
+        "characterAnchors": [
+          {
+            "title": "KAI",
+            "type": "Character",
+            "summary": "20s courier, matte cobalt rain jacket, silver scar near left brow"
+          }
+        ],
+        "cuts": [
+          {
+            "act": "intro",
+            "shotSize": "CU",
+            "durationSec": 2.2,
+            "action": "Raindrops hit Kai's visor as neon kanji reflects across the glass",
+            "caption": "3 minutes left before the gate locks.",
+            "sfx": "Heavy rain & distant siren"
+          },
+          {
+            "act": "event",
+            "shotSize": "WS",
+            "durationSec": 2.8,
+            "action": "Kai sprints down a narrow neon alley dodging steam vents",
+            "cameraMove": "Low-angle tracking"
+          },
+          {
+            "act": "tension",
+            "shotSize": "ECU",
+            "durationSec": 2.5,
+            "action": "Steel shutter slams half-way down; crimson scanner beam sweeps across his jacket",
+            "dialogue": "Not letting go this time."
+          },
+          {
+            "act": "climax",
+            "shotSize": "MS",
+            "durationSec": 3,
+            "action": "Kai slides beneath the closing gate as sparks erupt behind him",
+            "caption": "Open & remix this exact board in Frameiea"
+          }
+        ]
+      },
+      "baseCopy": "The hardest part of AI short films (Kling / Veo / Runway) isn't one cool clip — it's keeping character wardrobe, lighting, and timing consistent across every shot.\n\nIn Frameiea, you lock your Style Bible once and export shot-by-shot prompts + .srt subtitles in one click.\n\nInspect & remix this live 4-cut storyboard (no login): {{SHARE_URL}}",
+      "variants": {
+        "threads": {
+          "text": "Kling · Veo · Runway로 AI 쇼츠 만들 때 컷마다 화풍이랑 주인공 옷이 달라져서 고생하셨나요? 🎬\n\nFrameiea에서 Style Bible(화풍·캐릭터·금지 프롬프트)을 한 번만 고정해두면, 모든 컷의 AI 영상 프롬프트와 .srt 자막을 한 번에 뽑아줍니다.\n\n로그인 없이 무료로 바로 써보기:\n{{URL}}"
+        },
+        "x": {
+          "text": "The hardest part of AI video (Kling / Veo / Runway) is keeping character & lighting consistent across shots.\n\nIn Frameiea, lock your Style Bible once → export shot-by-shot prompts + .srt in 1 click.\n\nClick to play & remix this live board (no login): {{SHARE_URL}}"
+        },
+        "bluesky": {
+          "text": "Keep AI video characters & lighting consistent across Kling / Veo / Runway shots. Lock Style Bible once in Frameiea:\n\n{{URL}} #aivideo"
+        },
+        "reddit": {
+          "subreddit": "aivideo",
+          "title": "I built a free, local-first browser storyboard tool that exports consistent prompts for Kling, Runway, Veo & Midjourney (open-source, no login)",
+          "text": "One of the most annoying parts of making AI short films or reels is keeping style/character continuity across 15+ shots while planning timing and dialogue.\n\nSo I built **Frameiea** — a free, open-source browser studio (no login, everything stays local):\n1. Paste your script -> auto-splits into cuts with timing & dialogue.\n2. Fill in your **Style Bible** once (visual style, genre, negative prompt, continuity notes).\n3. Preview pacing in Canvas / Board / Vertical Scroll or Animatic playback.\n4. Export ready-to-paste prompt batches for **Kling, Runway, Veo, Midjourney, or ComfyUI**, plus `.srt` subtitles and shotlists.\n\nHere is a live clickable 4-cut demo board you can inspect & remix right in your browser (zero backend): {{SHARE_URL}}\n\nMain site: {{URL}}\nGitHub (MIT): {{GITHUB_URL}}\n\nCurious what AI video workflow friction I should tackle next!"
+        }
+      }
+    },
+    {
+      "id": "demo-webtoon-conti-ko",
+      "title": "그림 없이 웹툰 콘티 1화 세로 스크롤까지 3분 만에 짜는 법",
+      "campaign": "pillar_webtoon_ko",
+      "pillar": "demo",
+      "locale": "ko",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/ko/webtoon-conti",
+      "channels": [
+        "threads",
+        "instagram",
+        "naver_blog",
+        "x",
+        "discord"
+      ],
+      "media": [
+        "social/showcase/webtoon-scroll-ko.png",
+        "social/showcase/webtoon-remixable-sheet-ko.png",
+        "public/previews/ko/board.png"
+      ],
+      "tags": [
+        "#웹툰콘티",
+        "#웹툰제작",
+        "#스토리보드",
+        "#Frameiea",
+        "#무료웹툰툴"
+      ],
+      "shareBoardSpec": {
+        "title": "비 오는 골목 — 웹툰 3:4 콘티 데모",
+        "format": "webtoon",
+        "cuts": [
+          {
+            "act": "intro",
+            "shotSize": "EWS",
+            "durationSec": 2.5,
+            "action": "네온사인이 번지는 밤 골목, 검은 우산 아래 실루엣이 멈춰 선다.",
+            "dialogue": "결국 여기까지 왔군.",
+            "sfx": "쏴아아—"
+          },
+          {
+            "act": "tension",
+            "shotSize": "CU",
+            "durationSec": 2.2,
+            "action": "우산 테두리 너머로 날카로운 눈빛이 드러난다.",
+            "dialogue": "이번엔 절대 놓치지 않아."
+          },
+          {
+            "act": "climax",
+            "shotSize": "MS",
+            "durationSec": 3,
+            "action": "골목 끝 철제 셔터가 천천히 올라가며 붉은 빛이 쏟아진다.",
+            "dialogue": "저 문 너머에 모든 답이 있어.",
+            "sfx": "끼이익—"
+          }
+        ]
+      },
+      "baseCopy": "웹툰 콘티 짤 때 그림 때문에 첫 컷에서 멈추지 마세요.\n\nFrameiea에서는 대본만 붙여넣어도:\n• 대사·나레이션·효과음 컷 자동 분할\n• 모바일(390/560/720px) 세로 스크롤 미리보기\n• 800/1600px 웹툰 분할 PNG 컷 잘림 자동 경고\n\n로그인 없이 아래 라이브 웹툰 콘티를 바로 열어 리믹스해보세요:\n{{SHARE_URL}}",
+      "variants": {
+        "threads": {
+          "text": "웹툰 콘티 짤 때 그림 때문에 첫 컷에서 멈추지 마세요. 📱\n\nFrameiea에서는 대본만 붙여넣어도:\n• 대사·나레이션·효과음 컷 자동 분할\n• 모바일(390/560/720px) 세로 스크롤 미리보기\n• 800/1600px 웹툰 분할 PNG 컷 잘림 자동 경고\n\n로그인 없이 무료로 바로 써보기:\n{{URL}}"
+        },
+        "x": {
+          "text": "웹툰 콘티, 그림 못 그려도 대본만으로 3분 만에 세로 스크롤까지 완성할 수 있습니다.\n\n• 대사/효과음 자동 분할\n• 모바일 세로 스크롤 & 컷 잘림 경고\n• 800/1600px 분할 PNG 원클릭 저장\n\n라이브 콘티 바로 열어보기 (로그인 없음): {{SHARE_URL}}"
+        },
+        "instagram": {
+          "publicImageUrl": "https://frameiea.com/previews/ko/scroll.png",
+          "text": "웹툰 콘티 짤 때 그림 실력 때문에 멈춘 적 있나요? 📱\n\nFrameiea는 '스토리를 먼저, 그림은 그다음' 철학으로 만든 무료 웹툰 콘티 스튜디오입니다.\n\n✅ 대본 붙여넣기 → 컷·말풍선 자동 생성\n✅ 모바일 세로 스크롤 미리보기 (390/560/720px)\n✅ 컷 잘림 자동 경고 & 800/1600px 분할 PNG 내보내기\n✅ 설치·회원가입 없음 (100% 무료)\n\n프로필 링크(frameiea.com)에서 바로 써보세요!\n\n#웹툰콘티 #웹툰작가지망생 #웹툰제작 #스토리보드 #Frameiea #무료툴"
+        },
+        "naver_blog": {
+          "title": "무료 웹툰 콘티 사이트 추천 — 그림 없이 브라우저에서 세로 스크롤 콘티 만들기 (Frameiea)",
+          "text": "## 그림을 못 그려도 웹툰 콘티를 완성할 수 있을까?\n\n웹툰 스토리 작가나 1인 창작자가 가장 먼저 부딪히는 벽은 '콘티 단계에서 그림을 그려야 한다'는 부담입니다. **Frameiea(프레임이아)**는 회원가입이나 프로그램 설치 없이 브라우저에서 바로 대본을 웹툰 콘티로 바꿔주는 100% 무료 오픈소스 툴입니다.\n\n### 1. 대본 붙여넣기만으로 컷과 말풍선 자동 분할\n대사(\"...\"), 나레이션, 효과음(SFX:)이 담긴 원고를 붙여넣으면 컷별로 자동 정리되고 웹툰 말풍선까지 배치됩니다.\n\n### 2. 모바일 세로 스크롤 미리보기 & 컷 잘림 경고\n390px / 560px / 720px 모바일 폭으로 스크롤 호흡을 실시간으로 확인하고, 네이버 웹툰·카카오페이지 규격 분할 시 컷이나 말풍선이 잘리는 위치에 경고를 띄워줍니다.\n\n### 3. 지금 바로 라이브 샘플 열어보기\n로그인 없이 아래 링크를 클릭하면 3컷짜리 웹툰 콘티 샘플을 브라우저에서 바로 재생하고 리믹스할 수 있습니다.\n\n- 라이브 콘티 데모: {{SHARE_URL}}\n- 한국어 웹툰 콘티 안내 페이지: {{URL}}\n- 오픈소스 GitHub: {{GITHUB_URL}}"
+        }
+      }
+    },
+    {
+      "id": "demo-shorts-3sec-hook",
+      "title": "Why 70% of Shorts Fail in the First 3 Seconds (And How to Audit Your Pacing Free)",
+      "campaign": "pillar_shorts",
+      "pillar": "template",
+      "locale": "multi",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/shorts-storyboard",
+      "channels": [
+        "youtube",
+        "tiktok",
+        "instagram",
+        "x",
+        "bluesky"
+      ],
+      "media": [
+        "social/showcase/shorts-hud-safezone.png",
+        "social/showcase/shorts-board-9x16.png",
+        "social/brand/assets/card-vertical-1080x1920.png"
+      ],
+      "tags": [
+        "#youtubeshorts",
+        "#reels",
+        "#tiktoktips",
+        "#storyboard",
+        "#Frameiea"
+      ],
+      "shareBoardSpec": {
+        "title": "3-Second Hook Shorts Template (9:16)",
+        "format": "shorts",
+        "cuts": [
+          {
+            "act": "intro",
+            "shotSize": "CU",
+            "durationSec": 2.2,
+            "action": "Show final result first — split-screen before/after storyboard to video",
+            "caption": "Stop filming blind. Plan your 3s hook first."
+          },
+          {
+            "act": "event",
+            "shotSize": "MS",
+            "durationSec": 3.5,
+            "action": "Paste raw script into Frameiea; cuts and timing appear automatically",
+            "caption": "Step 1: Paste script → auto-split cuts"
+          },
+          {
+            "act": "tension",
+            "shotSize": "CU",
+            "durationSec": 3,
+            "action": "Red HUD safe-zone overlay flags text hidden behind YouTube/TikTok buttons",
+            "caption": "Step 2: Catch covered captions before editing"
+          },
+          {
+            "act": "climax",
+            "shotSize": "WS",
+            "durationSec": 2.5,
+            "action": "Export .srt subtitles + animatic timing in one click",
+            "caption": "Try free at frameiea.com (no login)"
+          }
+        ]
+      },
+      "baseCopy": "If your YouTube Shorts or Reels captions get covered by the right-side Like/Comment buttons — or your opening hook drags past 3 seconds — viewers swipe immediately.\n\nFrameiea's 9:16 Shorts mode automatically audits:\n✅ Opening hook <= 3.0s\n✅ Total runtime <= 60s\n✅ On-screen HUD button safe zones\n✅ 1-click .srt subtitle export\n\nOpen this 9:16 Shorts template free: {{SHARE_URL}}",
+      "variants": {
+        "threads": {
+          "text": "쇼츠·릴스 자막이 우측 좋아요 버튼이나 하단 설명에 가려진 적 있나요? 📱\n\nFrameiea 9:16 쇼츠 모드에서 촬영 전 1분만 체크하세요:\n• 3초 오프닝 훅 길이 자동 진단\n• 우측/하단 HUD 안전영역 실시간 오버레이\n• .srt 자막 원클릭 내보내기\n\n로그인 없이 무료 바로 쓰기:\n{{URL}}"
+        },
+        "x": {
+          "text": "Planning a YouTube Short or Reel? Frameiea's free 9:16 mode checks:\n• 3-second opening hook\n• <= 60s pacing\n• Like/Comment HUD safe zones\n• 1-click .srt subtitles\n\nRemix this live 9:16 template (no login): {{SHARE_URL}}"
+        },
+        "bluesky": {
+          "text": "Free 9:16 Shorts/Reels storyboard studio with 3s hook audits, HUD safe-zone guides & 1-click .srt subtitles (no login).\n\n{{URL}} #youtubeshorts #storyboard"
+        },
+        "youtube": {
+          "title": "Plan Viral 9:16 Shorts in 60 Seconds (Free Browser Storyboard Tool — No Login)",
+          "text": "Stop guessing your Shorts pacing! Frameiea is a 100% free, no-login browser storyboard tool with built-in 9:16 Shorts audits:\n\n0:00 Why the 3-second hook matters\n0:05 Paste your script → auto-split cuts\n0:12 Built-in 9:16 HUD safe-zone checker\n0:20 Export .srt subtitles & AI video prompts in 1 click\n\n👉 Try this exact Shorts storyboard live (no sign-up): {{SHARE_URL}}\n🌐 Launch Frameiea Free: {{URL}}\n💻 Open Source GitHub (MIT): {{GITHUB_URL}}\n\n#shorts #youtubeshorts #storyboard #videoediting #frameiea"
+        },
+        "tiktok": {
+          "text": "POV: You stopped filming blind and planned your 3-second hook + HUD safe zone in 60 seconds 🎬 Free browser tool (no login): frameiea.com #contentcreator #videoediting #storyboard #shorts #frameiea"
+        }
+      }
+    },
+    {
+      "id": "deepdive-remixable-png-devto",
+      "title": "How We Built Zero-Backend Storyboard Sharing: PNG tEXt Metadata + Deflate URL Hashes",
+      "campaign": "pillar_engineering",
+      "pillar": "devlog",
+      "locale": "en",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/",
+      "channels": [
+        "devto",
+        "hashnode",
+        "linkedin",
+        "mastodon",
+        "bluesky"
+      ],
+      "media": [
+        "social/showcase/remix-png-drop.gif",
+        "social/showcase/webtoon-remixable-sheet.png"
+      ],
+      "tags": [
+        "opensource",
+        "typescript",
+        "react",
+        "webdev"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "When building **Frameiea** (an open-source, local-first storyboard & webtoon studio in the browser), we set a hard architectural constraint:\n\n> **Zero backend. Zero mandatory accounts. Zero cloud lock-in.**\n\nThat raised a fun engineering question: *How do you make collaborative sharing and remixing effortless when you have no database?*\n\nWe shipped two complementary zero-server patterns that work completely offline.\n\n## 1. ComfyUI-Style Remixable PNGs (`tEXt` Chunks)\n\nA PNG file is just a sequence of typed binary chunks (`IHDR`, `IDAT`, `IEND`). The PNG specification natively supports ancillary `tEXt` chunks—which image viewers, social feeds, and OS previews happily ignore, while Frameiea reads them on drag-and-drop.\n\nIn `src/core/pngMeta.ts` (100% pure TypeScript, zero DOM dependencies, unit-tested in Node), we compute CRC-32 checksums and inject a validated **AUF v2 (`.auf.json`)** payload directly before `IEND`:\n\n- Users export a **Remixable Storyboard Sheet PNG**.\n- Anyone can view it like a normal image—or drag that exact `.png` back into Frameiea to restore every cut, speech bubble, timing, and Style Bible prompt losslessly.\n\n## 2. Zero-Backend Read-Only Animatic Share Links (`#share=v1...`)\n\nSometimes you just want to drop a clickable link in Discord, X, or Slack. Using raw DEFLATE compression + Base64URL encoding inside the URL hash (`#share=v1.<payload>`), the entire storyboard travels inside the link—never hitting a server or exposing private drafts in server logs.\n\nRecipients land in a safe **Read-Only Animatic Viewer** where they can play timing, inspect cuts, copy Kling/Veo/Runway AI prompts, and click **Open & Remix** without overwriting their own local IndexedDB workspace.\n\n## 3. Bonus: Zero-Dependency MCP Server (`mcp/server.mjs`)\n\nBecause the encoder runs in pure Node.js (`zlib.deflateRawSync`), we exposed a zero-dependency stdio MCP server so Claude Desktop, Cursor, or any AI agent can convert a script directly into a clickable `https://frameiea.com/#share=...` storyboard URL in a single tool call.\n\n---\n\n- Try Frameiea live (no sign-up): {{URL}}\n- Explore the code & AUF v2 spec (MIT): {{GITHUB_URL}}\n\nWhat local-first sharing patterns have worked best in your own browser apps?",
+      "variants": {
+        "bluesky": {
+          "text": "Zero-backend sharing in Frameiea: ComfyUI-style Remix PNGs + DEFLATE #share= animatic URLs.\n\n{{GITHUB_URL}} #localfirst #opensource"
+        },
+        "mastodon": {
+          "text": "How do you enable collaborative sharing and remixing in a 100% local-first web app with zero backend?\n\nIn Frameiea, we combined:\n1) ComfyUI-style Remixable PNGs (embedding open .auf.json in PNG tEXt chunks)\n2) DEFLATE-compressed #share= animatic URLs\n3) A zero-dep MCP server\n\nLive app: {{URL}}\nSource (MIT): {{GITHUB_URL}}\n\n#LocalFirst #OpenSource #WebDev #TypeScript"
+        },
+        "linkedin": {
+          "text": "How do you build frictionless sharing & remixing in a 100% local-first browser app with zero backend?\n\nIn our open-source storyboard studio Frameiea, we solved it with two pure web standards:\n1. ComfyUI-style Remixable PNGs: embedding the open AUF v2 JSON inside PNG tEXt chunks so dragging any exported image back into the browser restores the entire editable project.\n2. Zero-server #share= Animatic Links: DEFLATE-compressed hash URLs that open a safe read-only preview + 1-click Remix without touching a database.\n\nTry it free (no login): {{URL}}\nRead the code on GitHub (MIT): {{GITHUB_URL}}\n\n#LocalFirst #OpenSource #TypeScript #WebEngineering #Frameiea"
+        }
+      }
+    },
+    {
+      "id": "mcp-agent-storyboard",
+      "title": "Turn Any Claude or Cursor Prompt into a Clickable Visual Storyboard via Frameiea MCP",
+      "campaign": "pillar_mcp_agents",
+      "pillar": "workflow",
+      "locale": "en",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://github.com/NickMoong/frameiea/tree/main/mcp",
+      "channels": [
+        "x",
+        "bluesky",
+        "reddit",
+        "discord",
+        "devto"
+      ],
+      "media": [
+        "social/showcase/mcp-shared-viewer.png",
+        "social/showcase/aivideo-kling-export.png"
+      ],
+      "tags": [
+        "mcp",
+        "claude",
+        "aiagents",
+        "opensource"
+      ],
+      "shareBoardSpec": {
+        "title": "MCP Agent Generated — Coffee Shop Sci-Fi Opener",
+        "format": "film",
+        "styleBible": {
+          "visualStyle": "Warm tungsten cafe interior vs cold indigo rain outside, 50mm cinema lens",
+          "genre": "Cozy Sci-Fi"
+        },
+        "cuts": [
+          {
+            "act": "intro",
+            "shotSize": "WS",
+            "durationSec": 3,
+            "action": "Tiny late-night coffee bar glowing on an orbital station corridor",
+            "narration": "Every station has one quiet corner."
+          },
+          {
+            "act": "event",
+            "shotSize": "MCU",
+            "durationSec": 2.5,
+            "action": "Barista slides a steaming mug across the brass counter toward a weary pilot",
+            "dialogue": "Long jump from Europa?"
+          },
+          {
+            "act": "climax",
+            "shotSize": "CU",
+            "durationSec": 3,
+            "action": "Pilot flips open a glowing brass compass; the needle points straight up toward the viewport",
+            "sfx": "Soft magnetic chime"
+          }
+        ]
+      },
+      "baseCopy": "AI agents are great at writing scripts—terrible at letting you *see* pacing and framing.\n\nFrameiea ships a **zero-dependency MCP server** (`mcp/server.mjs`) + Agent Skill so Claude Desktop, Cursor, or Windsurf can turn any script into a clickable `frameiea.com/#share=...` live animatic storyboard in one prompt.\n\nTry an agent-generated board right now: {{SHARE_URL}}\nMCP setup (0 npm installs): {{URL}}",
+      "variants": {
+        "threads": {
+          "text": "Claude·Cursor에 대본만 쓰게 하지 말고, 바로 클릭해서 보는 스토리보드 링크로 뽑아보세요. 🤖🎬\n\nFrameiea의 Zero-dep MCP 서버를 연결하면 에이전트가 만든 대본이 즉시 #share= 애니매틱 스토리보드로 열립니다.\n\nMCP 가이드 & 오픈소스:\n{{URL}}"
+        },
+        "x": {
+          "text": "Claude & Cursor can write scripts, but you still need to *see* pacing.\n\nFrameiea includes a zero-dependency MCP server that turns agent scripts into live clickable storyboards + Kling/Veo prompts.\n\nOpen an agent-built board: {{SHARE_URL}}"
+        },
+        "bluesky": {
+          "text": "Frameiea ships a zero-dep MCP server: Claude & Cursor turn scripts into clickable storyboards.\n\n{{URL}} #mcp #opensource"
+        },
+        "reddit": {
+          "subreddit": "SideProject",
+          "title": "I added a zero-dependency MCP server to my open-source storyboard app so Claude/Cursor can mint live clickable storyboards"
+        }
+      }
+    },
+    {
+      "id": "product-hunt-launch",
+      "title": "Frameiea — Free local-first storyboard, webtoon & AI video studio",
+      "campaign": "launch_ph",
+      "pillar": "launch",
+      "locale": "en",
+      "status": "draft",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/",
+      "channels": [
+        "producthunt",
+        "x",
+        "linkedin",
+        "threads",
+        "discord"
+      ],
+      "media": [
+        "social/brand/assets/card-og-promo-1200x630.png",
+        "docs/screenshots/demo.gif",
+        "docs/screenshots/board.png",
+        "docs/screenshots/canvas.png",
+        "social/showcase/aivideo-film-board.png",
+        "social/showcase/shorts-hud-safezone.png"
+      ],
+      "tags": [
+        "#ProductHunt",
+        "#Frameiea",
+        "#storyboard",
+        "#opensource",
+        "#aivideo"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "Frameiea is live on Product Hunt! 🚀\n\nTurn any story or script into a Webtoon (3:4), Shorts (9:16), Film (16:9), or AI video prompt storyboard — 100% free, local-first, no login, MIT open source.\n\nTry free: {{URL}}",
+      "variants": {
+        "producthunt": {
+          "title": "Frameiea",
+          "text": "Story First, Drawing Optional. Paste a script to auto-split cuts, preview Board/Canvas/Webtoon Scroll, and export Remixable PNGs, PDF, .srt & Kling/Veo/Runway prompts. 100% free, local-first, no login, MIT open source.",
+          "firstComment": "Hey Product Hunt! 👋\n\nI built Frameiea because great stories often stall before panel #2 when storyboard tools expect polished drawing skills or force logins and cloud subscriptions.\n\nFrameiea flips that with \"Story First, Drawing Optional\":\n• 100% local-first in your browser (IndexedDB, zero sign-up, MIT open source)\n• Paste a script → auto-split dialogue, narration & SFX into cuts\n• 3 live-synced views: Canvas, Board, and Vertical Webtoon Scroll\n• 5 formats in one project: Webtoon (3:4), Film (16:9), Shorts/Reels (9:16), SNS Carousel (1:1), Animation (4:3)\n• ComfyUI-style Remixable PNGs + zero-backend #share= links + MCP server\n• One-click exports for sliced PNGs, PDF, .srt subtitles, shotlists, and Kling/Veo/Runway/Midjourney prompts.\n\nTry it immediately (no login required): https://frameiea.com/\nWould love your honest feedback on what format or export you want next!"
+        }
+      }
+    },
+    {
+      "id": "korean-maker-log-weekly",
+      "title": "[메이커 로그] Frameiea 공식 SNS 채널 & 브랜드 허브 오픈 안내",
+      "campaign": "community_hub",
+      "pillar": "community",
+      "locale": "ko",
+      "status": "ready",
+      "scheduledAt": null,
+      "targetUrl": "https://frameiea.com/links",
+      "channels": [
+        "threads",
+        "disquiet",
+        "discord",
+        "x"
+      ],
+      "media": [
+        "social/brand/assets/card-square-1080x1080.png",
+        "social/showcase/webtoon-remixable-sheet-ko.png"
+      ],
+      "tags": [
+        "#Frameiea",
+        "#메이커로그",
+        "#오픈소스",
+        "#스토리보드"
+      ],
+      "shareBoardSpec": null,
+      "baseCopy": "Frameiea 공식 채널 허브를 열었습니다! 🎉\n앞으로 웹툰 콘티 템플릿, 쇼츠 3초 훅 스토리보드, Kling/Veo AI 영상 프롬프트 워크플로우, 오픈소스 업데이트를 각 채널에서 공유할 예정입니다.\n\n공식 링크 모음: {{URL}}\n무료 스튜디오 바로가기: https://frameiea.com/",
+      "variants": {
+        "threads": {
+          "text": "Frameiea 공식 채널 허브를 오픈했습니다! 🎉\n\n매주 실제 프로그램으로 만든 웹툰 콘티 템플릿, 쇼츠 3초 훅 보드, Kling·Veo AI 영상 프롬프트 워크플로우를 공유합니다.\n\n공식 링크 모음:\n{{URL}}"
+        },
+        "x": {
+          "text": "Frameiea's official community channels are now open! 🎉\nFollow for weekly Webtoon & Shorts templates, Kling/Veo AI storyboard workflows, and open-source updates.\n\nAll official links: {{URL}}"
+        }
+      }
+    }
+  ]
+}

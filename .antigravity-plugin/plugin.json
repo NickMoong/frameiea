@@ -1,0 +1,18 @@
+{
+  "name": "frameiea",
+  "displayName": "Frameiea Studio",
+  "version": "0.4.0",
+  "description": "Local-first AUF v3 storyboard studio, live #share= preview links, and 6-engine AI video production workflow (Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora) with closed-loop video take ingestion.",
+  "logo": "public/favicon.svg",
+  "suggestedPrompts": [
+    "Plan a 30-second YouTube Short storyboard with a locked Style Bible, save board.auf.json, and compile a Google Veo 3.1 execution manifest",
+    "Turn this webtoon episode script into a Frameiea vertical storyboard and mint a clickable live preview link",
+    "Read ./storyboard/board.auf.json, compile Kling 3.0 multi-shot passes, and attach rendered .mp4 takes back to each cut"
+  ],
+  "author": {
+    "name": "Frameiea Contributors",
+    "url": "https://frameiea.com/"
+  },
+  "homepage": "https://frameiea.com/",
+  "repository": "https://github.com/NickMoong/frameiea"
+}

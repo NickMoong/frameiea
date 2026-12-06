@@ -13,10 +13,17 @@ import {
   type CreateEmptyCutOverrides,
 } from '@/core/schema'
 import type {
+  AufAsset,
+  AufAudioClip,
+  AufAudioTrack,
+  AufAudioTrackRole,
+  AufScene,
+  CutFormatOverride,
   CutOverlay,
   CutSketch,
   CutVisualCandidate,
   FrameieaFormatId,
+  StoryboardAct,
   StoryboardCut,
   StoryboardCutDirection,
   StoryboardCutNarrative,
@@ -193,14 +200,30 @@ export function opDuplicateCut(doc: StoryboardDocument, cutId: string): Storyboa
       }
     : undefined
 
-  // A duplicated cut is independent, so clear v1 migration tracking IDs (sourceNodeId/sourceCellId).
-  const { sourceNodeId: _sn, sourceCellId: _sc, ...restOrig } = orig
+  // A duplicated cut is independent, so clear migration & external round-trip tracking IDs.
+  const { sourceNodeId: _sn, sourceCellId: _sc, externalIds: _extIds, ...restOrig } = orig
+  const clonedFormatOverrides = orig.formatOverrides
+    ? (Object.fromEntries(
+        Object.entries(orig.formatOverrides).map(([k, v]) => [
+          k,
+          v
+            ? {
+                ...v,
+                ...(v.focalPoint ? { focalPoint: { ...v.focalPoint } } : {}),
+                ...(v.hiddenOverlayIds ? { hiddenOverlayIds: [...v.hiddenOverlayIds] } : {}),
+              }
+            : v,
+        ]),
+      ) as StoryboardCut['formatOverrides'])
+    : undefined
+
   const copy: StoryboardCut = {
     ...restOrig,
     id: makeStoryboardId('cut'),
     order: idx + 1,
     narrative: { ...orig.narrative },
     direction: { ...orig.direction },
+    ...(clonedFormatOverrides ? { formatOverrides: clonedFormatOverrides } : {}),
     refs: orig.refs.map((r) => ({ ...r })),
     visuals: {
       ...orig.visuals,
@@ -275,6 +298,44 @@ export function opUpdateCutDirection(
     ...c,
     direction: { ...c.direction, ...patch },
   }))
+}
+
+export function opSetCutFormatOverride(
+  doc: StoryboardDocument,
+  cutId: string,
+  formatId: FrameieaFormatId,
+  patch: Partial<CutFormatOverride>,
+): StoryboardDocument {
+  return mapCut(doc, cutId, (c) => ({
+    ...c,
+    formatOverrides: {
+      ...(c.formatOverrides ?? {}),
+      [formatId]: {
+        ...(c.formatOverrides?.[formatId] ?? {}),
+        ...patch,
+      },
+    },
+  }))
+}
+
+export function opClearCutFormatOverride(
+  doc: StoryboardDocument,
+  cutId: string,
+  formatId: FrameieaFormatId,
+): StoryboardDocument {
+  return mapCut(doc, cutId, (c) => {
+    if (!c.formatOverrides?.[formatId]) return c
+    const nextOverrides = { ...c.formatOverrides }
+    delete nextOverrides[formatId]
+    const hasAny = Object.keys(nextOverrides).length > 0
+    const nextCut: StoryboardCut = { ...c }
+    if (hasAny) {
+      nextCut.formatOverrides = nextOverrides
+    } else {
+      delete nextCut.formatOverrides
+    }
+    return nextCut
+  })
 }
 
 export function opUpdateCutExternalBrief(
@@ -645,4 +706,353 @@ export function opUpdateCutsBulk(
     }
   })
   return changed ? withTimestamp(doc, nextCuts) : doc
+}
+
+export function opUpsertDocumentAsset(
+  doc: StoryboardDocument,
+  asset: AufAsset,
+): StoryboardDocument {
+  return {
+    ...doc,
+    assets: {
+      ...(doc.assets ?? {}),
+      [asset.id]: asset,
+    },
+    updatedAt: Date.now(),
+  }
+}
+
+export function opPruneUnusedDocumentAssets(doc: StoryboardDocument): StoryboardDocument {
+  if (!doc.assets || Object.keys(doc.assets).length === 0) return doc
+
+  const usedIds = new Set<string>()
+  const usedUris = new Set<string>()
+  for (const cut of doc.cuts) {
+    for (const cand of cut.visuals.candidates) {
+      if (cand.assetId) usedIds.add(cand.assetId)
+      if (cand.url) usedUris.add(cand.url)
+    }
+  }
+  for (const track of doc.audioTracks ?? []) {
+    for (const clip of track.clips) {
+      if (clip.assetId) usedIds.add(clip.assetId)
+      if (clip.uri) usedUris.add(clip.uri)
+    }
+  }
+
+  const nextAssets: Record<string, AufAsset> = {}
+  let changed = false
+  for (const [id, asset] of Object.entries(doc.assets)) {
+    if (usedIds.has(id) || usedUris.has(asset.uri)) {
+      nextAssets[id] = asset
+    } else {
+      changed = true
+    }
+  }
+
+  if (!changed) return doc
+  const nextDoc: StoryboardDocument = { ...doc, updatedAt: Date.now() }
+  if (Object.keys(nextAssets).length > 0) {
+    nextDoc.assets = nextAssets
+  } else {
+    delete nextDoc.assets
+  }
+  return nextDoc
+}
+
+export function opAddAudioClip(
+  doc: StoryboardDocument,
+  role: AufAudioTrackRole,
+  input: Omit<AufAudioClip, 'id'> & { id?: string },
+  options?: { trackName?: string; asset?: AufAsset; replaceTrackClips?: boolean },
+): { doc: StoryboardDocument; clipId: string; trackId: string } {
+  const existingTracks = doc.audioTracks ?? []
+  const clip: AufAudioClip = {
+    ...input,
+    id: input.id || makeStoryboardId('aclip'),
+    startMs: Math.max(0, Math.round(input.startMs)),
+    durationMs: Math.max(100, Math.round(input.durationMs)),
+  }
+
+  const existingIdx = existingTracks.findIndex((t) => t.role === role)
+  let trackId: string
+  let nextTracks: AufAudioTrack[]
+
+  if (existingIdx >= 0) {
+    const target = existingTracks[existingIdx]
+    trackId = target.id
+    const baseClips = options?.replaceTrackClips
+      ? []
+      : clip.cutId
+        ? target.clips.filter((c) => c.cutId !== clip.cutId)
+        : target.clips
+    const updatedTrack: AufAudioTrack = {
+      ...target,
+      muted: false,
+      clips: [...baseClips, clip].sort((a, b) => a.startMs - b.startMs),
+    }
+    nextTracks = [...existingTracks]
+    nextTracks[existingIdx] = updatedTrack
+  } else {
+    trackId = makeStoryboardId('atrk')
+    const defaultNames: Record<AufAudioTrackRole, string> = {
+      music: 'BGM',
+      dialogue: 'Dialogue',
+      narration: 'Narration',
+      sfx: 'SFX',
+      ambience: 'Ambience',
+    }
+    const newTrack: AufAudioTrack = {
+      id: trackId,
+      name: options?.trackName || defaultNames[role],
+      role,
+      muted: false,
+      clips: [clip],
+    }
+    nextTracks = [...existingTracks, newTrack]
+  }
+
+  const nextDoc: StoryboardDocument = {
+    ...doc,
+    audioTracks: nextTracks,
+    ...(options?.asset
+      ? {
+          assets: {
+            ...(doc.assets ?? {}),
+            [options.asset.id]: options.asset,
+          },
+        }
+      : {}),
+    updatedAt: Date.now(),
+  }
+
+  return { doc: nextDoc, clipId: clip.id, trackId }
+}
+
+export function opRemoveAudioClip(
+  doc: StoryboardDocument,
+  clipId: string,
+): StoryboardDocument {
+  const tracks = doc.audioTracks ?? []
+  if (tracks.length === 0) return doc
+  let changed = false
+  const nextTracks: AufAudioTrack[] = []
+  for (const track of tracks) {
+    const filtered = track.clips.filter((c) => c.id !== clipId)
+    if (filtered.length !== track.clips.length) {
+      changed = true
+    }
+    if (filtered.length > 0) {
+      nextTracks.push({ ...track, clips: filtered })
+    }
+  }
+  if (!changed) return doc
+  const nextDoc: StoryboardDocument = { ...doc, updatedAt: Date.now() }
+  if (nextTracks.length > 0) {
+    nextDoc.audioTracks = nextTracks
+  } else {
+    delete nextDoc.audioTracks
+  }
+  return opPruneUnusedDocumentAssets(nextDoc)
+}
+
+export function opToggleAudioTrackMute(
+  doc: StoryboardDocument,
+  trackId: string,
+): StoryboardDocument {
+  const tracks = doc.audioTracks ?? []
+  let changed = false
+  const nextTracks = tracks.map((track) => {
+    if (track.id !== trackId) return track
+    changed = true
+    return { ...track, muted: !track.muted }
+  })
+  return changed ? { ...doc, audioTracks: nextTracks, updatedAt: Date.now() } : doc
+}
+
+export function opToggleCutFormatHiddenOverlay(
+  doc: StoryboardDocument,
+  cutId: string,
+  formatId: FrameieaFormatId,
+  overlayId: string,
+): StoryboardDocument {
+  return mapCut(doc, cutId, (c) => {
+    const existing = c.formatOverrides?.[formatId] ?? {}
+    const currentHidden = new Set(existing.hiddenOverlayIds ?? [])
+    if (currentHidden.has(overlayId)) {
+      currentHidden.delete(overlayId)
+    } else {
+      currentHidden.add(overlayId)
+    }
+    const nextHidden = [...currentHidden]
+    const nextFmt: CutFormatOverride = { ...existing }
+    if (nextHidden.length > 0) {
+      nextFmt.hiddenOverlayIds = nextHidden
+    } else {
+      delete nextFmt.hiddenOverlayIds
+    }
+
+    const nextOverrides = { ...(c.formatOverrides ?? {}) }
+    if (Object.keys(nextFmt).length > 0) {
+      nextOverrides[formatId] = nextFmt
+    } else {
+      delete nextOverrides[formatId]
+    }
+
+    const nextCut: StoryboardCut = { ...c }
+    if (Object.keys(nextOverrides).length > 0) {
+      nextCut.formatOverrides = nextOverrides
+    } else {
+      delete nextCut.formatOverrides
+    }
+    return nextCut
+  })
+}
+
+function normalizeSceneCutLinks(
+  scenes: AufScene[],
+  cuts: StoryboardCut[],
+): { scenes: AufScene[]; cuts: StoryboardCut[] } {
+  const validCutIds = new Set(cuts.map((c) => c.id))
+  const seenCuts = new Set<string>()
+  const cutToScene = new Map<string, string>()
+
+  const normalizedScenes = scenes.map((scene) => {
+    const uniqueIds: string[] = []
+    for (const cid of scene.cutIds) {
+      if (validCutIds.has(cid) && !seenCuts.has(cid)) {
+        seenCuts.add(cid)
+        uniqueIds.push(cid)
+        cutToScene.set(cid, scene.id)
+      }
+    }
+    return { ...scene, cutIds: uniqueIds }
+  })
+
+  const normalizedCuts = cuts.map((cut) => {
+    const linked = cutToScene.get(cut.id)
+    if (linked === cut.sceneId) return cut
+    const nextCut: StoryboardCut = { ...cut }
+    if (linked) {
+      nextCut.sceneId = linked
+    } else {
+      delete nextCut.sceneId
+    }
+    return nextCut
+  })
+
+  return { scenes: normalizedScenes, cuts: normalizedCuts }
+}
+
+export function opAddScene(
+  doc: StoryboardDocument,
+  input: {
+    id?: string
+    heading: string
+    summary?: string
+    act?: StoryboardAct
+    cutIds?: string[]
+  },
+): { doc: StoryboardDocument; sceneId: string } {
+  const sceneId = input.id || makeStoryboardId('scene')
+  const requestedCutIds = input.cutIds ?? []
+  const requestedSet = new Set(requestedCutIds)
+
+  const existingScenes = (doc.scenes ?? []).map((s) => ({
+    ...s,
+    cutIds: s.cutIds.filter((cid) => !requestedSet.has(cid)),
+  }))
+
+  const newScene: AufScene = {
+    id: sceneId,
+    heading: input.heading.trim() || `SCENE ${existingScenes.length + 1}`,
+    ...(input.summary?.trim() ? { summary: input.summary.trim() } : {}),
+    ...(input.act ? { act: input.act } : {}),
+    cutIds: requestedCutIds,
+  }
+
+  const { scenes, cuts } = normalizeSceneCutLinks([...existingScenes, newScene], doc.cuts)
+  return {
+    doc: {
+      ...withTimestamp(doc, cuts),
+      scenes,
+    },
+    sceneId,
+  }
+}
+
+export function opUpdateScene(
+  doc: StoryboardDocument,
+  sceneId: string,
+  patch: Partial<Pick<AufScene, 'heading' | 'summary' | 'act' | 'locationRefId'>>,
+): StoryboardDocument {
+  const existing = doc.scenes ?? []
+  let changed = false
+  const nextScenes = existing.map((scene) => {
+    if (scene.id !== sceneId) return scene
+    changed = true
+    return {
+      ...scene,
+      ...patch,
+      heading: patch.heading !== undefined ? patch.heading : scene.heading,
+    }
+  })
+  return changed ? { ...doc, scenes: nextScenes, updatedAt: Date.now() } : doc
+}
+
+export function opRemoveScene(
+  doc: StoryboardDocument,
+  sceneId: string,
+): StoryboardDocument {
+  const existing = doc.scenes ?? []
+  const remaining = existing.filter((s) => s.id !== sceneId)
+  if (remaining.length === existing.length) return doc
+  const { scenes, cuts } = normalizeSceneCutLinks(remaining, doc.cuts)
+  const nextDoc: StoryboardDocument = { ...withTimestamp(doc, cuts) }
+  if (scenes.length > 0) {
+    nextDoc.scenes = scenes
+  } else {
+    delete nextDoc.scenes
+  }
+  return nextDoc
+}
+
+export function opAssignCutToScene(
+  doc: StoryboardDocument,
+  cutId: string,
+  targetSceneId: string | null,
+): StoryboardDocument {
+  if (!doc.cuts.some((c) => c.id === cutId)) return doc
+  const existing = doc.scenes ?? []
+  const nextScenes = existing.map((scene) => {
+    const filtered = scene.cutIds.filter((cid) => cid !== cutId)
+    if (targetSceneId && scene.id === targetSceneId) {
+      return { ...scene, cutIds: [...filtered, cutId] }
+    }
+    return { ...scene, cutIds: filtered }
+  })
+  const { scenes, cuts } = normalizeSceneCutLinks(nextScenes, doc.cuts)
+  return {
+    ...withTimestamp(doc, cuts),
+    ...(scenes.length > 0 ? { scenes } : {}),
+  }
+}
+
+export function opUpdateAudioClipGain(
+  doc: StoryboardDocument,
+  clipId: string,
+  gainDb: number,
+): StoryboardDocument {
+  const clamped = Math.max(-24, Math.min(12, Math.round(gainDb * 10) / 10))
+  const tracks = doc.audioTracks ?? []
+  let changed = false
+  const nextTracks = tracks.map((track) => ({
+    ...track,
+    clips: track.clips.map((clip) => {
+      if (clip.id !== clipId) return clip
+      changed = true
+      return { ...clip, gainDb: clamped }
+    }),
+  }))
+  return changed ? { ...doc, audioTracks: nextTracks, updatedAt: Date.now() } : doc
 }

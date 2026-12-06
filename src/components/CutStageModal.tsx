@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Eraser,
   GitMerge,
   Grid3X3,
@@ -20,15 +21,27 @@ import {
   Users,
   X,
 } from 'lucide-react'
-import { fileToDataUrl } from '@/adapters/browserStorage'
+import { exportCleanKeyframePng } from '@/adapters/browserExport'
+import { isSupportedVideoFile } from '@/adapters/browserStorage'
 import {
   aspectRatioHeightFactor,
   getAspectRatioClass,
   getFormatDisplay,
   getFormatMeta,
+  getVisibleOverlaysForFormat,
   projectStoryForFormat,
 } from '@/core/formats'
-import { formatCutForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
+import {
+  AI_VIDEO_ENGINE_SPECS,
+  CAMERA_MOVE_OPTIONS,
+  formatCutForExternalTool,
+  getAiVideoEngineSpec,
+  inferAiVideoEngineFromFilename,
+  isAiVideoEngine,
+  snapDurationForEngine,
+  type ExternalHandoffTarget,
+  type PromptOutputMode,
+} from '@/core/handoff'
 import { getActiveCutVisual } from '@/core/schema'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import type { StoryStampId } from '@/core/stamps'
@@ -37,6 +50,7 @@ import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import {
   useFrameieaStore,
@@ -49,7 +63,7 @@ type StageLevel = 0 | 1 | 2 | 3
 
 const SHOT_OPTIONS = ['EWS', 'WS', 'MS', 'CU', 'ECU']
 const ANGLE_OPTIONS = ['Eye', 'High', 'Low', 'Dutch', "Bird's Eye"]
-const MOVE_OPTIONS = ['Static', 'Pan', 'Tilt', 'Zoom In', 'Zoom Out', 'Tracking']
+const MOVE_OPTIONS: readonly string[] = CAMERA_MOVE_OPTIONS
 
 const STAMP_ITEMS: { id: StoryStampId; key: MessageKey; icon: typeof User }[] = [
   { id: 'bust', key: 'stamp.bust', icon: User },
@@ -83,10 +97,13 @@ const OVERLAY_ADD_TYPES: ('speech_bubble' | 'narration_box' | 'subtitle' | 'note
 ]
 
 const AI_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
+  { value: 'veo_video', label: 'Google Veo 3.1' },
+  { value: 'kling_video', label: 'Kling 3.0' },
+  { value: 'seedance_video', label: 'Seedance 2.5' },
+  { value: 'hailuo_video', label: 'Hailuo (MiniMax)' },
+  { value: 'runway_video', label: 'Runway Gen-4.5' },
+  { value: 'sora_video', label: 'OpenAI Sora' },
   { value: 'midjourney', label: 'Midjourney' },
-  { value: 'kling_video', label: 'Kling Video' },
-  { value: 'runway_video', label: 'Runway Gen-3/4' },
-  { value: 'veo_video', label: 'Google Veo' },
   { value: 'comfy_external', label: 'ComfyUI JSON' },
 ]
 
@@ -94,6 +111,8 @@ export function CutStageModal() {
   const {
     doc,
     activeFormat,
+    preferredAiTarget,
+    setPreferredAiTarget,
     focusCutId,
     setFocusCutId,
     selectCut,
@@ -113,7 +132,7 @@ export function CutStageModal() {
     updateExternalBrief,
     addOverlay,
     insertStampToCut,
-    attachImage,
+    attachImageFile,
     setActiveCandidate,
     removeCandidate,
     splitCut,
@@ -123,7 +142,9 @@ export function CutStageModal() {
   const { t, lang } = useT()
 
   const [level, setLevel] = useState<StageLevel>(0)
-  const [aiTarget, setAiTarget] = useState<ExternalHandoffTarget>('midjourney')
+  const [promptMode, setPromptMode] = useState<PromptOutputMode>('paste_ready')
+  const aiTarget = preferredAiTarget
+  const setAiTarget = setPreferredAiTarget
 
   const projection = useMemo(
     () => projectStoryForFormat(doc, activeFormat),
@@ -178,20 +199,36 @@ export function CutStageModal() {
   const prevSketch = cutIdx > 0 ? doc.cuts[cutIdx - 1]?.visuals.sketch : undefined
   const maxStageWidthPx = Math.round(320 / aspectRatioHeightFactor(effectiveRatio))
 
+  const effectiveDurationMs =
+    projected?.effectiveDurationMs ?? cut.direction.durationMs ?? formatMeta.defaultDurationMs
+  const engineSpec = getAiVideoEngineSpec(aiTarget)
+  const durationSnap = isAiVideoEngine(aiTarget)
+    ? snapDurationForEngine(effectiveDurationMs, aiTarget)
+    : null
+
   const aiPromptPreview = formatCutForExternalTool(cut, cutIdx, aiTarget, {
     defaultAspectRatio: doc.defaultAspectRatio,
     styleBible: doc.styleBible,
     characterAnchors: doc.characterAnchors,
     formatId: activeFormat,
     fps: doc.fps,
+    mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
   })
 
   const handleUploadImage = async (file?: File) => {
     if (!file) return
     try {
-      const url = await fileToDataUrl(file)
-      attachImage(cut.id, url)
-      showToast(t('inspector.takeAdded'))
+      const isVideo = isSupportedVideoFile(file)
+      const inferredEngine = isVideo ? inferAiVideoEngineFromFilename(file.name) : null
+      const inferredSpec = inferredEngine ? AI_VIDEO_ENGINE_SPECS[inferredEngine] : null
+      const kind = await attachImageFile(cut.id, file, {
+        source: inferredSpec ? 'cloud_ai' : 'upload',
+        ...(inferredEngine ? { adapterId: inferredEngine } : {}),
+        ...(isVideo
+          ? { label: inferredSpec ? inferredSpec.shortName : file.name.replace(/\.[^.]+$/, '') }
+          : {}),
+      })
+      showToast(t(kind === 'video' ? 'inspector.videoTakeAdded' : 'inspector.takeAdded'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
     }
@@ -200,9 +237,19 @@ export function CutStageModal() {
   const handleCopyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(aiPromptPreview)
-      showToast(t('inspector.promptCopied', { target: aiTarget }))
+      const label = AI_TARGETS.find((tgt) => tgt.value === aiTarget)?.label ?? aiTarget
+      showToast(t('inspector.promptCopied', { target: label }))
     } catch {
       showToast(t('inspector.clipboardError'), 'error')
+    }
+  }
+
+  const handleDownloadKeyframe = async () => {
+    try {
+      await exportCleanKeyframePng(doc, cutIdx, activeFormat, lang)
+      showToast(t('inspector.keyframeSaved'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
     }
   }
 
@@ -323,7 +370,13 @@ export function CutStageModal() {
               )}`}
             >
               {visual?.url ? (
-                <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                <CutVisualMedia
+                  visual={visual}
+                  focalPoint={projected?.focalPoint}
+                  cropZoom={projected?.cropZoom}
+                  className="h-full w-full object-cover"
+                  previewMode="controls"
+                />
               ) : (
                 <StoryBeatPlaceholder
                   cut={cut}
@@ -344,7 +397,10 @@ export function CutStageModal() {
                 onChange={(next) => updateSketch(cut.id, next)}
               />
 
-              <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} />
+              <CutOverlaysLayer
+                cutId={cut.id}
+                overlays={getVisibleOverlaysForFormat(cut, activeFormat)}
+              />
             </div>
           </div>
 
@@ -523,6 +579,12 @@ export function CutStageModal() {
                         onChange={(e) => updateDirection(cut.id, { cameraMove: e.target.value })}
                         className={selectCls}
                       >
+                        {cut.direction.cameraMove &&
+                          !MOVE_OPTIONS.includes(cut.direction.cameraMove) && (
+                            <option value={cut.direction.cameraMove}>
+                              {cut.direction.cameraMove}
+                            </option>
+                          )}
                         {MOVE_OPTIONS.map((m) => (
                           <option key={m} value={m}>
                             {m}
@@ -798,7 +860,7 @@ export function CutStageModal() {
                         {t('stage.uploadImage')}
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/*,video/mp4,video/webm,video/quicktime"
                           className="hidden"
                           onChange={(e) => {
                             void handleUploadImage(e.target.files?.[0])
@@ -824,9 +886,14 @@ export function CutStageModal() {
                                   : 'border-zinc-200 opacity-75 hover:opacity-100 dark:border-zinc-800'
                               }`}
                             >
-                              <img src={cand.url} alt="" className="h-16 w-full object-cover" />
-                              <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 text-[9px] font-semibold text-white">
-                                T{idx + 1}
+                              <CutVisualMedia
+                                visual={cand}
+                                className="h-16 w-full object-cover"
+                                previewMode="hover"
+                                showBadge={false}
+                              />
+                              <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 font-mono text-[9px] font-semibold text-white">
+                                {cand.kind === 'video' ? `V${idx + 1}` : `T${idx + 1}`}
                               </span>
                               <button
                                 type="button"
@@ -851,9 +918,17 @@ export function CutStageModal() {
                   </section>
 
                   <section className="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                    <h3 className="font-semibold text-zinc-700 dark:text-zinc-200">
-                      {t('stage.aiPromptTitle')}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold text-zinc-700 dark:text-zinc-200">
+                        {t('stage.aiPromptTitle')}
+                      </h3>
+                      {engineSpec && durationSnap && (
+                        <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
+                          {durationSnap.requestedSec.toFixed(1)}s → {engineSpec.shortName}{' '}
+                          {durationSnap.snappedSec}s
+                        </span>
+                      )}
+                    </div>
                     <textarea
                       rows={3}
                       value={cut.externalBrief ?? ''}
@@ -884,7 +959,44 @@ export function CutStageModal() {
                       </button>
                     </div>
 
-                    <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                    {isAiVideoEngine(aiTarget) && (
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                          <button
+                            type="button"
+                            onClick={() => setPromptMode('paste_ready')}
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                              promptMode === 'paste_ready'
+                                ? 'bg-brand text-white'
+                                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                            }`}
+                          >
+                            {t('export.modePasteReady')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPromptMode('structured')}
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                              promptMode === 'structured'
+                                ? 'bg-brand text-white'
+                                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                            }`}
+                          >
+                            {t('export.modeStructured')}
+                          </button>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadKeyframe()}
+                          className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                        >
+                          <Download className="h-3 w-3 text-brand" />
+                          {t('inspector.saveKeyframe')}
+                        </button>
+                      </div>
+                    )}
+
+                    <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
                       {aiPromptPreview}
                     </pre>
                   </section>

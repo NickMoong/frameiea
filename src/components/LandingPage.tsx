@@ -10,12 +10,14 @@ import {
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
 import { SITE_CONFIG } from '@/config/site'
+import { STARTER_TEMPLATES, type StarterTemplateId } from '@/core/templates'
 import { SUPPORTED_LANGS, type Lang } from '@/i18n'
 import type { FrameieaFormatId } from '@/types/storyboard'
 
 export interface LaunchOptions {
   format?: FrameieaFormatId
   mode?: 'canvas' | 'board' | 'scroll'
+  template?: StarterTemplateId
 }
 
 interface LandingPageProps {
@@ -49,7 +51,9 @@ interface LandingCopy {
   ctaHeading: string
   ctaSub: string
   footerTagline: string
-  footerLinks: { github: string; philosophy: string; issues: string; license: string }
+  footerGuidesLabel: string
+  footerGuides: { label: string; href: string }[]
+  footerLinks: { github: string; philosophy: string; issues: string; license: string; links: string }
   previewTabs: Record<PreviewTab, { label: string; caption: string }>
 }
 
@@ -100,7 +104,20 @@ const COPY: Record<Lang, LandingCopy> = {
     ctaHeading: 'Private, free, and open source.',
     ctaSub: 'No paywalls, no watermarks, no accounts. Your work stays on your device.',
     footerTagline: 'Frameiea — Story First, Drawing Optional.',
-    footerLinks: { github: 'GitHub', philosophy: 'Philosophy', issues: 'Feedback', license: 'MIT License' },
+    footerGuidesLabel: 'GUIDES',
+    footerGuides: [
+      { label: 'Free Storyboard Maker', href: '/free-storyboard-maker' },
+      { label: 'AI Video Prompts', href: '/ai-video-storyboard' },
+      { label: 'Webtoon Conti', href: '/webtoon-storyboard' },
+      { label: 'Shorts & Reels', href: '/shorts-storyboard' },
+    ],
+    footerLinks: {
+      github: 'GitHub',
+      philosophy: 'Philosophy',
+      issues: 'Feedback',
+      license: 'MIT License',
+      links: 'Links',
+    },
     previewTabs: {
       board: { label: 'Board', caption: 'Organize cuts like cards and edit dialogue inline.' },
       canvas: { label: 'Canvas', caption: 'Lay out scenes freely and connect your story flow.' },
@@ -153,7 +170,20 @@ const COPY: Record<Lang, LandingCopy> = {
     ctaHeading: '로그인 없이 무료, 내 기기에 안전하게.',
     ctaSub: '결제 유도도 워터마크도 없습니다. 원고와 이미지는 내 브라우저에만 보관됩니다.',
     footerTagline: 'Frameiea — 그림이 아닌, 이야기가 먼저입니다.',
-    footerLinks: { github: 'GitHub', philosophy: '만든 이유', issues: '의견 보내기', license: 'MIT 라이선스' },
+    footerGuidesLabel: '포맷 가이드',
+    footerGuides: [
+      { label: '무료 웹툰 콘티', href: '/ko/webtoon-conti' },
+      { label: 'AI 영상 스토리보드', href: '/ko/ai-video-storyboard' },
+      { label: '유튜브 쇼츠 · 릴스', href: '/ko/shorts-storyboard' },
+      { label: 'Storyboard Maker (EN)', href: '/free-storyboard-maker' },
+    ],
+    footerLinks: {
+      github: 'GitHub',
+      philosophy: '만든 이유',
+      issues: '의견 보내기',
+      license: 'MIT 라이선스',
+      links: '공식 링크',
+    },
     previewTabs: {
       board: { label: 'Board', caption: '카드처럼 컷 순서를 옮기고 대사를 빠르게 정리합니다.' },
       canvas: { label: 'Canvas', caption: '장면을 자유롭게 배치하고 이야기 흐름을 한눈에 봅니다.' },
@@ -206,7 +236,20 @@ const COPY: Record<Lang, LandingCopy> = {
     ctaHeading: '登録なし・制限なしのオープンソース。',
     ctaSub: '透かしも課金壁もありません。あなたの作品はあなたの端末だけに保存されます。',
     footerTagline: 'Frameiea — 物語ファースト、作画はオプション。',
-    footerLinks: { github: 'GitHub', philosophy: '設計思想', issues: 'フィードバック', license: 'MITライセンス' },
+    footerGuidesLabel: 'ガイド',
+    footerGuides: [
+      { label: '無料 漫画ネーム・Webtoon', href: '/ja/manga-name' },
+      { label: 'AI動画プロンプト', href: '/ai-video-storyboard' },
+      { label: 'ショート動画 (9:16)', href: '/shorts-storyboard' },
+      { label: 'Free Storyboard Maker', href: '/free-storyboard-maker' },
+    ],
+    footerLinks: {
+      github: 'GitHub',
+      philosophy: '設計思想',
+      issues: 'フィードバック',
+      license: 'MITライセンス',
+      links: '公式リンク',
+    },
     previewTabs: {
       board: { label: 'ボード', caption: 'カード感覚でカットを並べ替え、セリフを素早く編集。' },
       canvas: { label: 'キャンバス', caption: 'シーンを自由に配置して、物語の流れを俯瞰できます。' },
@@ -259,7 +302,20 @@ const COPY: Record<Lang, LandingCopy> = {
     ctaHeading: '完全免费，隐私本地保存。',
     ctaSub: '无账号限制，无水印，无付费墙。所有作品都安全留在你的设备里。',
     footerTagline: 'Frameiea — 故事优先，绘画可选。',
-    footerLinks: { github: 'GitHub', philosophy: '设计理念', issues: '问题反馈', license: 'MIT 协议' },
+    footerGuidesLabel: '使用指南',
+    footerGuides: [
+      { label: 'Free Storyboard Maker', href: '/free-storyboard-maker' },
+      { label: 'AI Video Prompts', href: '/ai-video-storyboard' },
+      { label: 'Webtoon Storyboard', href: '/webtoon-storyboard' },
+      { label: 'Shorts & Reels', href: '/shorts-storyboard' },
+    ],
+    footerLinks: {
+      github: 'GitHub',
+      philosophy: '设计理念',
+      issues: '问题反馈',
+      license: 'MIT 协议',
+      links: '官方链接',
+    },
     previewTabs: {
       board: { label: '看板', caption: '像整理卡片一样拖拽排序，快速修改台词。' },
       canvas: { label: '画布', caption: '自由摆放场景节点，理清整体故事脉络。' },
@@ -312,7 +368,20 @@ const COPY: Record<Lang, LandingCopy> = {
     ctaHeading: 'Privado, gratis y de código abierto.',
     ctaSub: 'Sin cuentas, sin marcas de agua y sin límites. Tus historias se quedan en tu dispositivo.',
     footerTagline: 'Frameiea — Primero la historia, dibujar es opcional.',
-    footerLinks: { github: 'GitHub', philosophy: 'Filosofía', issues: 'Comentarios', license: 'Licencia MIT' },
+    footerGuidesLabel: 'GUÍAS',
+    footerGuides: [
+      { label: 'Free Storyboard Maker', href: '/free-storyboard-maker' },
+      { label: 'AI Video Prompts', href: '/ai-video-storyboard' },
+      { label: 'Webtoon Storyboard', href: '/webtoon-storyboard' },
+      { label: 'Shorts & Reels', href: '/shorts-storyboard' },
+    ],
+    footerLinks: {
+      github: 'GitHub',
+      philosophy: 'Filosofía',
+      issues: 'Comentarios',
+      license: 'Licencia MIT',
+      links: 'Enlaces',
+    },
     previewTabs: {
       board: { label: 'Tablero', caption: 'Ordena escenas como tarjetas y edita diálogos al instante.' },
       canvas: { label: 'Lienzo', caption: 'Distribuye escenas libremente y conecta el flujo narrativo.' },
@@ -582,6 +651,9 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                 key={`${lang}-${previewTab}`}
                 data-testid="landing-preview-image"
                 src={`./previews/${lang}/${previewTab}.png`}
+                width={1440}
+                height={900}
+                decoding="async"
                 alt={`Frameiea ${previewTab} studio view (${activeLangMeta.nativeLabel})`}
                 className="block w-full object-cover"
               />
@@ -590,9 +662,62 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
             <div className="mt-2.5 flex items-center justify-between px-1 text-xs text-[#8b92a2]">
               <span>{c.previewTabs[previewTab].caption}</span>
               <span className="hidden font-mono text-[11px] tabular-nums text-[#525866] sm:inline">
-                1280 × 720
+                1440 × 900
               </span>
             </div>
+          </div>
+
+          {/* 1-Click Live Starter Templates Bar */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#23262f] bg-[#121419]/70 px-3.5 py-2.5">
+            <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[#6b7280]">
+              {lang === 'ko' ? '1클릭 라이브 템플릿' : '1-CLICK STARTERS'}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {STARTER_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() =>
+                    launch(`template_${tpl.id}`, { format: tpl.format, template: tpl.id })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#23262f] bg-[#0c0d10] px-2.5 py-1 text-xs text-[#d1d5db] transition-colors hover:border-[#3b82f6]/60 hover:text-white"
+                >
+                  <span className="font-mono text-[10px] text-[#60a5fa]">
+                    {lang === 'ko' ? tpl.badgeKo : tpl.badge}
+                  </span>
+                  <span>{lang === 'ko' ? tpl.titleKo : tpl.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Open Interop & Pro Pipeline Strip */}
+          <div className="mt-4 grid grid-cols-1 divide-y divide-[#23262f] rounded-xl border border-[#23262f] bg-[#0c0d10]/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+            {[
+              {
+                label: 'AI VIDEO & IMAGE',
+                value: 'Kling · Veo · Runway · Midjourney · ComfyUI',
+              },
+              {
+                label: 'NLE & ANIMATIC',
+                value: 'DaVinci · Premiere (.otio/.otioz) · WebM · SRT',
+              },
+              {
+                label: 'ART & SCREENPLAY',
+                value: 'Clip Studio & Photoshop (.psd) · Krita · Final Draft (.fdx)',
+              },
+              {
+                label: 'OPEN STANDARD & AGENTS',
+                value: 'Claude & Cursor MCP · Remix PNG · Obsidian Canvas · AUF v3',
+              },
+            ].map((item) => (
+              <div key={item.label} className="px-4 py-3">
+                <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#60a5fa]">
+                  {item.label}
+                </div>
+                <div className="mt-1 text-xs leading-relaxed text-[#9ca3af]">{item.value}</div>
+              </div>
+            ))}
           </div>
         </section>
 
@@ -699,24 +824,47 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
 
       {/* Minimal Footer */}
       <footer className="border-t border-[#23262f] py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#6b7280] sm:flex-row sm:px-6">
-          <div className="flex items-center gap-2">
-            <FrameieaLogoMark className="h-4 w-4" />
-            <span>{c.footerTagline}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <a href={SITE_CONFIG.repoUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
-              {c.footerLinks.github}
-            </a>
-            <a href={SITE_CONFIG.philosophyUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
-              {c.footerLinks.philosophy}
-            </a>
-            <a href={SITE_CONFIG.issuesUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
-              {c.footerLinks.issues}
-            </a>
-            <a href={SITE_CONFIG.licenseUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
-              {c.footerLinks.license}
-            </a>
+        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 text-xs text-[#6b7280] sm:px-6">
+          <nav
+            aria-label={c.footerGuidesLabel}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[#23262f]/80 pb-4"
+          >
+            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#525866]">
+              {c.footerGuidesLabel}
+            </span>
+            {c.footerGuides.map((guide) => (
+              <a
+                key={guide.href}
+                href={guide.href}
+                className="transition-colors hover:text-[#d1d5db]"
+              >
+                {guide.label}
+              </a>
+            ))}
+          </nav>
+
+          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="flex items-center gap-2">
+              <FrameieaLogoMark className="h-4 w-4" />
+              <span>{c.footerTagline}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-5">
+              <a href="/links" className="transition-colors hover:text-[#d1d5db]">
+                {c.footerLinks.links}
+              </a>
+              <a href={SITE_CONFIG.repoUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
+                {c.footerLinks.github}
+              </a>
+              <a href={SITE_CONFIG.philosophyUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
+                {c.footerLinks.philosophy}
+              </a>
+              <a href={SITE_CONFIG.issuesUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
+                {c.footerLinks.issues}
+              </a>
+              <a href={SITE_CONFIG.licenseUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
+                {c.footerLinks.license}
+              </a>
+            </div>
           </div>
         </div>
       </footer>

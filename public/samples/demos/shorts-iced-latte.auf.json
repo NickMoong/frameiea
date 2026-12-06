@@ -1,0 +1,204 @@
+{
+  "$schema": "https://frameiea.com/schemas/auf-v3.schema.json",
+  "formatVersion": 3,
+  "spec": "auf/3.0",
+  "id": "sb_b87df56e-4ccf-4ba9-b5e4-b93ae55f0cb1",
+  "projectId": "sb_a46f428e-8040-4940-b272-3d2d1231577a",
+  "title": "9:16 Shorts 3s Hook — Morning Iced Latte",
+  "preset": "shorts",
+  "fps": 30,
+  "timing": {
+    "fps": {
+      "num": 30,
+      "den": 1
+    }
+  },
+  "defaultAspectRatio": "9:16",
+  "defaultGutterPx": 32,
+  "activeFormat": "shorts",
+  "styleBible": {
+    "visualStyle": "35mm commercial cinema film still, Arri Alexa shallow DOF, natural golden morning sunlight, minimalist Seoul specialty cafe, warm walnut wood and brushed steel, subtle Kodak film grain",
+    "negativePrompt": "cartoon illustration, clip art, harsh flash, cluttered text, watermark",
+    "genre": "Editorial Brand Reel / Shorts (9:16)",
+    "continuityNotes": "Keep espresso glass and barista framing inside upper-center safe zone so YouTube Shorts / Reels bottom captions and right-rail buttons never overlap the focal subject."
+  },
+  "characterAnchors": [
+    {
+      "id": "ref_df72b96e-2e8c-4a78-9d9b-667b5484adf4",
+      "type": "Character",
+      "title": "HA-YUN (Barista)",
+      "summary": "Warm beige canvas apron over white rolled-sleeve shirt, friendly morning smile"
+    }
+  ],
+  "cuts": [
+    {
+      "id": "cut_42e68e80-aff3-4a85-9267-65bdc934a111",
+      "order": 0,
+      "narrative": {
+        "action": "3s Hook: Rich espresso pours in slow motion onto crystal ice cubes with crisp splash droplets.",
+        "dialogue": "",
+        "narration": "Wait for the pour — the 2-second sound hook that holds viewers.",
+        "sfx": "Splash— clink!",
+        "caption": "2.2s VISUAL HOOK ☕",
+        "act": "intro"
+      },
+      "direction": {
+        "shotSize": "ECU",
+        "cameraAngle": "High",
+        "cameraMove": "Slow Motion",
+        "durationMs": 2200,
+        "aspectRatio": "9:16"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_b0fe0cea-df98-434c-98ff-73fa0b419ae5",
+            "kind": "image",
+            "url": "./samples/shorts-01.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Shorts Cut 01"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_ef0154c1-6ee8-45a8-9cb4-a3dfd372de5c",
+            "type": "subtitle",
+            "x": 46,
+            "y": 15,
+            "text": "HOLD VIEWERS IN 2.2s ☕"
+          }
+        ],
+        "activeCandidateId": "vis_b0fe0cea-df98-434c-98ff-73fa0b419ae5"
+      }
+    },
+    {
+      "id": "cut_95296102-67e2-4023-9959-fbe10b9986ca",
+      "order": 1,
+      "narrative": {
+        "action": "Cold velvety milk cascades into dark espresso, swirling golden marble ribbons.",
+        "dialogue": "",
+        "narration": "Backlight the glass against morning sun so the swirl pops instantly.",
+        "sfx": "Pour—",
+        "caption": "MORNING RIM LIGHT",
+        "act": "event"
+      },
+      "direction": {
+        "shotSize": "CU",
+        "cameraAngle": "Eye",
+        "cameraMove": "Push In",
+        "durationMs": 2600,
+        "aspectRatio": "9:16"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_0da13387-0d37-4bce-baf6-838feeeace18",
+            "kind": "image",
+            "url": "./samples/shorts-02.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Shorts Cut 02"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_6eb4b3a8-1ce3-4412-a069-20543bee1f31",
+            "type": "subtitle",
+            "x": 46,
+            "y": 16,
+            "text": "STEP 1 · SWIRL CLOSE-UP"
+          }
+        ],
+        "activeCandidateId": "vis_0da13387-0d37-4bce-baf6-838feeeace18"
+      }
+    },
+    {
+      "id": "cut_0149e827-d4bc-4535-9b67-b2d922e2af57",
+      "order": 2,
+      "narrative": {
+        "action": "Smiling barista slides the freshly layered iced latte across a sunlit wooden bar.",
+        "dialogue": "Fresh iced latte, right on cue!",
+        "narration": "",
+        "sfx": "Slide— tap",
+        "caption": "HUMAN HANDOFF BEAT",
+        "act": "tension"
+      },
+      "direction": {
+        "shotSize": "MS",
+        "cameraAngle": "Eye",
+        "cameraMove": "Slide Left",
+        "durationMs": 2800,
+        "aspectRatio": "9:16"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_66453988-e5b6-4b03-9a0b-7ee54a3c6cbc",
+            "kind": "image",
+            "url": "./samples/shorts-03.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Shorts Cut 03"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_0b8eb33e-8e22-4f18-8a5a-4d451e1b5742",
+            "type": "speech_bubble",
+            "x": 46,
+            "y": 15,
+            "text": "Fresh iced latte,\nright on cue!"
+          }
+        ],
+        "activeCandidateId": "vis_66453988-e5b6-4b03-9a0b-7ee54a3c6cbc"
+      }
+    },
+    {
+      "id": "cut_3c14be68-77a8-4863-b011-6dfc11904af8",
+      "order": 3,
+      "narrative": {
+        "action": "Sunlit window seat with the finished iced latte beside an open sketchbook and pen.",
+        "dialogue": "",
+        "narration": "Remix this exact 9:16 template free at frameiea.com.",
+        "sfx": "Soft bell chime",
+        "caption": "SAVE THIS TEMPLATE → frameiea.com",
+        "act": "climax"
+      },
+      "direction": {
+        "shotSize": "WS",
+        "cameraAngle": "Eye",
+        "cameraMove": "Static",
+        "durationMs": 2400,
+        "aspectRatio": "9:16"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_4c80a670-38c9-4320-b5bc-38b73d4f85e7",
+            "kind": "image",
+            "url": "./samples/shorts-04.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Shorts Cut 04"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_ed2c0a6b-9bb0-44ff-9917-cecb213ab8c7",
+            "type": "narration_box",
+            "x": 46,
+            "y": 15,
+            "text": "4-CUT HOOK · 10.0s"
+          }
+        ],
+        "activeCandidateId": "vis_4c80a670-38c9-4320-b5bc-38b73d4f85e7"
+      }
+    }
+  ],
+  "updatedAt": 1796556074593
+}

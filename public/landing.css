@@ -173,6 +173,45 @@ h1 {
   color: var(--muted);
 }
 
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.breadcrumb a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.preview-figure {
+  margin: 0 0 40px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.preview-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.preview-figure figcaption {
+  margin-top: 10px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .section {
   padding: 40px 0;
   border-top: 1px solid var(--border);

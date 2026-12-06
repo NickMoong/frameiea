@@ -92,6 +92,18 @@ describe('i18n dictionary & 5-language support', () => {
     expect(getInitialLang()).toBe('en')
   })
 
+  it('prefers valid ?lang= query parameter over localStorage in getInitialLang()', () => {
+    const store = new Map<string, string>([['frameiea:lang', 'en']])
+    vi.stubGlobal('window', { location: { search: '?lang=ko' } })
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+    })
+    expect(getInitialLang()).toBe('ko')
+
+    vi.stubGlobal('window', { location: { search: '?lang=invalid' } })
+    expect(getInitialLang()).toBe('en')
+  })
+
   it('interpolates template variables via t() across locales', () => {
     expect(t('en', 'board.takeBadge', { current: 2, total: 5 })).toBe('Take 2/5')
     expect(t('ko', 'board.takeBadge', { current: 2, total: 5 })).toBe('시안 2/5')

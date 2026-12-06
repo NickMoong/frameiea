@@ -137,7 +137,7 @@ npm run build       # 本番用静的ビルド (dist/)
 npm run test:e2e    # Playwright E2Eテスト
 ```
 
-- **オープン標準：** プロジェクトはロスレスな **AUF v2 (`.auf.json`)** で入出力可能（[仕様書](../AUF_V2_SPEC.md)、[Aether AI](https://nickmoong.com) 互換）。
+- **オープン標準：** プロジェクトはロスレスな **AUF v2 (`.auf.json`)** オープン形式で入出力できます（[仕様書](../AUF_V2_SPEC.md)）。
 - **デプロイ：** 静的ビルド（`dist/`）は `.github/workflows/deploy.yml` 経由で自動デプロイされます。
 
 </details>

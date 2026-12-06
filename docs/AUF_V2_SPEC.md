@@ -1,6 +1,6 @@
 # AUF Storyboard v2 Specification (`.auf.json`)
 
-**AUF (Aether Unified Format) Storyboard v2** is the open, portable JSON file format used by Frameiea to persist and exchange model-agnostic storyboards.
+**AUF (Animation & Storyboard Unified Format) v2** is Frameiea's open, portable, vendor-neutral JSON file format to persist and exchange tool-agnostic storyboards.
 
 - **Canonical Source of Truth:** [`src/types/storyboard.ts`](../src/types/storyboard.ts) and [`src/core/schema.ts`](../src/core/schema.ts)
 - **File Extension:** `.auf.json`
@@ -11,7 +11,7 @@
 ## Design Guarantees
 
 1. **Strict Validation (`SB-INV-1`):** `parseStoryboardDocument(raw)` validates JSON syntax and schema constraints with `StoryboardDocumentSchema.safeParse(...)`. Invalid files return `{ ok: false, reason }` instead of silently discarding or overwriting data.
-2. **Lossless Passthrough Preservation:** Every Zod object schema in `src/core/schema.ts` calls `.passthrough()`. Unknown fields placed on the document, style bible, cuts, narrative, direction, visuals, candidates, sketches, strokes, overlays, or refs (for example by Aether AI or external pipelines) are preserved across parse and export cycles.
+2. **Lossless Passthrough Preservation:** Every Zod object schema in `src/core/schema.ts` calls `.passthrough()`. Unknown fields placed on the document, style bible, cuts, narrative, direction, visuals, candidates, sketches, strokes, overlays, or refs (for example by custom scripts, AI agents, or external pipelines) are preserved across parse and export cycles.
 3. **Deterministic Cut Reindexing:** On parse, `reindexCuts(cuts)` normalizes `cut.order` sequentially from `0` to `cuts.length - 1` and repairs dangling `visuals.activeCandidateId` references (falling back to `candidates[0]?.id`, or removing `activeCandidateId` if `candidates` is empty).
 
 ---

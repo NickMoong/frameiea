@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, Share2, X } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
-import { importAufJsonFile } from '@/adapters/browserExport'
-import { fileToDataUrl } from '@/adapters/browserStorage'
+import {
+  extractComfyMetadataFromFile,
+  extractStoryboardFromPngFile,
+  importUnifiedStoryboardFile,
+  isProjectImportFilename,
+  isZipFile,
+} from '@/adapters/browserExport'
+import {
+  isSupportedMediaFile,
+  isSupportedVideoFile,
+} from '@/adapters/browserStorage'
+import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
 import { AnimaticModal } from '@/components/AnimaticModal'
 import { BoardMode } from '@/components/BoardMode'
 import { CanvasMode } from '@/components/CanvasMode'
@@ -15,17 +24,22 @@ import { LandingPage, type LaunchOptions } from '@/components/LandingPage'
 import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
 import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
+import { SharedBoardViewer, type SharedPreviewPayload } from '@/components/SharedBoardViewer'
 import { ShortcutsModal } from '@/components/ShortcutsModal'
 import { StoryArcBar } from '@/components/StoryArcBar'
 import { StoryRail } from '@/components/StoryRail'
 import { TopBar } from '@/components/TopBar'
-import { matchFilenameToCutIndex } from '@/core/handoff'
-import { parseShareHash, SHARE_HASH_PREFIX } from '@/core/shareLink'
+import {
+  AI_VIDEO_ENGINE_SPECS,
+  inferAiVideoEngineFromFilename,
+  matchFilenameToCutIndex,
+} from '@/core/handoff'
+import { SHARE_HASH_PREFIX } from '@/core/shareLink'
 import { createTemplateDocument, isStarterTemplateId } from '@/core/templates'
 import { isSupportedLang } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
-import type { FrameieaFormatId, StoryboardDocument } from '@/types/storyboard'
+import type { FrameieaFormatId } from '@/types/storyboard'
 
 function shouldOpenStudioFromUrl(): boolean {
   if (typeof window === 'undefined') return true
@@ -57,7 +71,9 @@ export default function App() {
     if (options?.mode) setMode(options.mode)
     try {
       const basePath = window.location.pathname.replace(/\/+$/, '')
-      const targetUrl = basePath === '' || basePath === '/' ? '/app' : `${basePath}#app`
+      const query = options?.template ? `?template=${encodeURIComponent(options.template)}` : ''
+      const targetUrl =
+        basePath === '' || basePath === '/' ? `/app${query}` : `${basePath}${query}#app`
       window.history.pushState({ view: 'studio' }, '', targetUrl)
     } catch {
       // ignore history errors
@@ -113,7 +129,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     addCut,
     undo,
     redo,
-    attachImage,
+    attachImageFile,
     replaceDocument,
     showToast,
   } = useFrameieaStore()
@@ -125,7 +141,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
   const [scriptImportOpen, setScriptImportOpen] = useState(false)
   const [animaticOpen, setAnimaticOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
-  const [sharedDocPreview, setSharedDocPreview] = useState<StoryboardDocument | null>(null)
+  const [sharedDocPreview, setSharedDocPreview] = useState<SharedPreviewPayload | null>(null)
   const urlLaunchHandledRef = useRef(false)
 
   const anyModalOpen =
@@ -182,9 +198,10 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     if (typeof window === 'undefined') return
     const checkShareHash = async () => {
       if (!window.location.hash.startsWith(SHARE_HASH_PREFIX)) return
-      const decoded = await parseShareHash(window.location.hash)
-      if (decoded) {
-        setSharedDocPreview(decoded)
+      const resolved = await zeroServerShareAdapter.resolve(window.location.hash)
+      if (resolved) {
+        setSharedDocPreview({ doc: resolved.doc, source: 'link' })
+        trackEvent('share_viewer_opened', { source: 'link', cuts: resolved.doc.cuts.length })
       } else {
         showToast(t('share.invalidLink'), 'error')
       }
@@ -380,8 +397,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       if (!targetCutId) return
       e.preventDefault()
       try {
-        const url = await fileToDataUrl(file)
-        attachImage(targetCutId, url)
+        await attachImageFile(targetCutId, file, { kind: 'image' })
         showToast(t('app.clipboardPasted'))
       } catch (err) {
         showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
@@ -390,7 +406,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
 
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [anyModalOpen, attachImage, doc.cuts, selectedCutId, showToast, t])
+  }, [anyModalOpen, attachImageFile, doc.cuts, selectedCutId, showToast, t])
 
   useEffect(() => {
     const onDragOver = (e: DragEvent) => {
@@ -404,20 +420,87 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       if (files.length === 0) return
       e.preventDefault()
 
-      const jsonFile = files.find((f) => f.name.endsWith('.json'))
-      if (jsonFile) {
+      const nonImageProjectFile = files.find((f) => isProjectImportFilename(f.name))
+      const fallbackZipFile =
+        !nonImageProjectFile && files.length === 1 && !isSupportedMediaFile(files[0])
+          ? (await isZipFile(files[0]))
+            ? files[0]
+            : undefined
+          : undefined
+      const projectFile = nonImageProjectFile ?? fallbackZipFile
+
+      if (projectFile) {
         try {
-          const imported = await importAufJsonFile(jsonFile)
-          replaceDocument(imported)
-          showToast(t('app.docLoaded', { title: imported.title }))
+          const result = await importUnifiedStoryboardFile(projectFile, doc)
+          if (result.kind !== 'png_plain') {
+            replaceDocument(result.doc)
+            if (result.kind === 'aufz') {
+              showToast(
+                t('app.aufzLoaded', {
+                  title: result.doc.title,
+                  assets: result.restoredAssetsCount,
+                }),
+              )
+            } else if (result.kind === 'otio_conform') {
+              showToast(t('export.otioConformDone', { count: result.matchedCuts }))
+            } else if (result.kind === 'otio_import') {
+              showToast(
+                t('app.otioImported', { title: result.doc.title, count: result.doc.cuts.length }),
+              )
+            } else if (result.kind === 'fountain_conform') {
+              showToast(t('app.fountainConformed', { count: result.matchedCuts }))
+            } else if (result.kind === 'csv_conform') {
+              showToast(t('app.csvConformed', { count: result.matchedCuts }))
+            } else if (result.kind === 'storyboarder_import') {
+              showToast(
+                t('app.storyboarderImported', {
+                  title: result.doc.title,
+                  count: result.doc.cuts.length,
+                }),
+              )
+            } else if (result.kind === 'script_import') {
+              showToast(
+                t('app.scriptFileImported', {
+                  title: result.doc.title,
+                  count: result.doc.cuts.length,
+                }),
+              )
+            } else if (result.kind === 'canvas_import') {
+              showToast(
+                t('app.canvasImported', {
+                  title: result.doc.title,
+                  count: result.doc.cuts.length,
+                }),
+              )
+            } else {
+              showToast(t('app.docLoaded', { title: result.doc.title }))
+            }
+          }
         } catch (err) {
           showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
         }
         return
       }
 
-      const imageFiles = files.filter((f) => f.type.startsWith('image/'))
-      if (imageFiles.length === 0 || doc.cuts.length === 0) return
+      const mediaFiles = files.filter((f) => isSupportedMediaFile(f))
+      if (mediaFiles.length === 0) return
+
+      // ComfyUI-style Remix PNG detection: if a single Frameiea PNG with embedded AUF v2 is dropped,
+      // open the Read-Only Remix Viewer (still offering 1-click "Attach as Cut Image Instead").
+      if (mediaFiles.length === 1 && mediaFiles[0].type.startsWith('image/')) {
+        const embedded = await extractStoryboardFromPngFile(mediaFiles[0])
+        if (embedded) {
+          setSharedDocPreview({
+            doc: embedded,
+            source: 'png',
+            fallbackImageFile: mediaFiles[0],
+          })
+          trackEvent('share_viewer_opened', { source: 'png', cuts: embedded.cuts.length })
+          return
+        }
+      }
+
+      if (doc.cuts.length === 0) return
 
       const baseIdx = Math.max(
         0,
@@ -425,23 +508,71 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       )
 
       let attachedCount = 0
-      for (let i = 0; i < imageFiles.length; i += 1) {
-        const file = imageFiles[i]
+      let videoAttachedCount = 0
+      let comfyAttachedCount = 0
+      for (let i = 0; i < mediaFiles.length; i += 1) {
+        const file = mediaFiles[i]
         const matchedIdx = matchFilenameToCutIndex(file.name, doc.cuts.length)
         const targetIdx =
           matchedIdx !== null ? matchedIdx : Math.min(doc.cuts.length - 1, baseIdx + i)
         const targetCut = doc.cuts[targetIdx]
         if (!targetCut) continue
         try {
-          const url = await fileToDataUrl(file)
-          attachImage(targetCut.id, url)
+          if (isSupportedVideoFile(file)) {
+            const inferredEngine = inferAiVideoEngineFromFilename(file.name)
+            const engineSpec = inferredEngine ? AI_VIDEO_ENGINE_SPECS[inferredEngine] : null
+            await attachImageFile(targetCut.id, file, {
+              kind: 'video',
+              source: engineSpec ? 'cloud_ai' : 'upload',
+              ...(inferredEngine ? { adapterId: inferredEngine } : {}),
+              label: engineSpec ? engineSpec.shortName : file.name.replace(/\.[^.]+$/, ''),
+              ...(engineSpec
+                ? {
+                    provenance: {
+                      origin: 'ai_generated',
+                      generator: engineSpec.name,
+                      c2paDigitalSourceType: 'trainedAlgorithmicMedia',
+                      createdAt: Date.now(),
+                    },
+                  }
+                : {}),
+            })
+            videoAttachedCount += 1
+            attachedCount += 1
+            continue
+          }
+
+          const comfyMeta =
+            file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')
+              ? await extractComfyMetadataFromFile(file)
+              : null
+          if (comfyMeta) {
+            await attachImageFile(targetCut.id, file, {
+              kind: 'image',
+              source: 'local_ai',
+              adapterId: 'comfyui',
+              promptUsed: comfyMeta.positivePrompt,
+              negativeUsed: comfyMeta.negativePrompt,
+              seed: comfyMeta.seed,
+              provenance: comfyMeta.provenance,
+            })
+            comfyAttachedCount += 1
+          } else {
+            await attachImageFile(targetCut.id, file, { kind: 'image' })
+          }
           attachedCount += 1
         } catch (err) {
           showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
         }
       }
 
-      if (attachedCount > 0) {
+      if (videoAttachedCount > 0) {
+        trackEvent('video_take_attached', { count: videoAttachedCount })
+        showToast(t('app.videosAttached', { count: videoAttachedCount }))
+      } else if (comfyAttachedCount > 0) {
+        trackEvent('comfy_png_attached', { count: comfyAttachedCount })
+        showToast(t('app.comfyPngAttached', { count: comfyAttachedCount }))
+      } else if (attachedCount > 0) {
         showToast(t('app.imagesAttached', { count: attachedCount }))
       }
     }
@@ -452,7 +583,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       window.removeEventListener('dragover', onDragOver)
       window.removeEventListener('drop', onDrop)
     }
-  }, [attachImage, doc.cuts, replaceDocument, selectedCutId, showToast, t])
+  }, [attachImageFile, doc, replaceDocument, selectedCutId, showToast, t])
 
   return (
     <div className="studio-shell flex h-screen w-screen flex-col overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -526,98 +657,40 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       <AnimaticModal open={animaticOpen} onClose={() => setAnimaticOpen(false)} />
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
 
-      {sharedDocPreview && (
-        <div
-          onClick={() => {
-            setSharedDocPreview(null)
+      <SharedBoardViewer
+        payload={sharedDocPreview}
+        onDismiss={() => {
+          setSharedDocPreview(null)
+          if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
             window.history.replaceState(null, '', window.location.pathname + window.location.search)
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold">
-                <Share2 className="h-4 w-4 text-indigo-500" />
-                <span>{t('share.bannerTitle')}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSharedDocPreview(null)
-                  window.history.replaceState(
-                    null,
-                    '',
-                    window.location.pathname + window.location.search,
-                  )
-                }}
-                aria-label={t('share.dismissBtn')}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <p className="mb-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-              {t('share.bannerDesc', {
-                title: sharedDocPreview.title,
-                count: sharedDocPreview.cuts.length,
-              })}
-            </p>
-            <div className="mb-4 max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-              {sharedDocPreview.cuts.slice(0, 5).map((cut, idx) => (
-                <div
-                  key={cut.id}
-                  className="rounded-lg border border-zinc-200/80 bg-white px-2.5 py-1.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  <div className="font-semibold text-indigo-600 dark:text-indigo-400">
-                    CUT #{idx + 1}{' '}
-                    {cut.direction.shotSize ? `· ${cut.direction.shotSize}` : ''}
-                  </div>
-                  <div className="line-clamp-2 text-zinc-700 dark:text-zinc-300">
-                    {cut.narrative.action || cut.narrative.dialogue || cut.narrative.narration || '—'}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSharedDocPreview(null)
-                  window.history.replaceState(
-                    null,
-                    '',
-                    window.location.pathname + window.location.search,
-                  )
-                }}
-                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-              >
-                {t('share.dismissBtn')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  replaceDocument(sharedDocPreview)
-                  trackEvent('share_link_imported', { cuts: sharedDocPreview.cuts.length })
-                  showToast(t('share.importedToast', { title: sharedDocPreview.title }))
-                  setSharedDocPreview(null)
-                  window.history.replaceState(
-                    null,
-                    '',
-                    window.location.pathname + window.location.search,
-                  )
-                }}
-                className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {t('share.importBtn')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          }
+        }}
+        onRemix={(importedDoc, source) => {
+          replaceDocument(importedDoc)
+          if (source === 'png') {
+            trackEvent('png_remix_loaded', { cuts: importedDoc.cuts.length, source: 'drop' })
+          } else {
+            trackEvent('share_link_imported', { cuts: importedDoc.cuts.length })
+          }
+          showToast(t('share.importedToast', { title: importedDoc.title }))
+          setSharedDocPreview(null)
+          if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search)
+          }
+        }}
+        onAttachImageInstead={async (file) => {
+          setSharedDocPreview(null)
+          const targetCutId = selectedCutId ?? doc.cuts[0]?.id
+          if (!targetCutId) return
+          try {
+            await attachImageFile(targetCutId, file, { kind: 'image' })
+            showToast(t('app.imagesAttached', { count: 1 }))
+          } catch (err) {
+            showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+          }
+        }}
+        onToast={showToast}
+      />
     </div>
   )
 }

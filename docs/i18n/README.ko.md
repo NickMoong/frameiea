@@ -137,7 +137,7 @@ npm run build       # 정적 빌드 (dist/)
 npm run test:e2e    # Playwright E2E 테스트
 ```
 
-- **오픈 표준:** 프로젝트는 무손실 **AUF v2 (`.auf.json`)** 형식으로 가져오기/내보내기 됩니다 ([명세](../AUF_V2_SPEC.md), [Aether AI](https://nickmoong.com) 호환).
+- **오픈 표준:** 프로젝트는 무손실 **AUF v2 (`.auf.json`)** 오픈 포맷으로 가져오기/내보내기 됩니다 ([명세](../AUF_V2_SPEC.md)).
 - **배포:** 정적 빌드(`dist/`)는 `.github/workflows/deploy.yml`을 통해 GitHub Pages에 자동 배포됩니다.
 
 </details>

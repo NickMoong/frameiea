@@ -12,6 +12,13 @@ interface CutSketchCanvasProps {
   onChange: (next: CutSketch) => void
   showGuides?: boolean
   guideModeOverride?: GuideMode
+  darkSurface?: boolean
+}
+
+function isAdaptiveInkColor(color?: string): boolean {
+  if (!color) return true
+  const normalized = color.trim().toLowerCase()
+  return normalized === '#18181b' || normalized === '#09090b' || normalized === '#000000'
 }
 
 function interpolateSegment(a: SketchPoint, b: SketchPoint, steps = 8): SketchPoint[] {
@@ -82,6 +89,7 @@ export function CutSketchCanvas({
   onChange,
   showGuides = true,
   guideModeOverride,
+  darkSurface = false,
 }: CutSketchCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const sketchTool = useFrameieaStore((s) => s.sketchTool)
@@ -276,9 +284,16 @@ export function CutSketchCanvas({
 
       {visibleStrokes.map((stroke) => {
         const rendered = renderSketchStroke(stroke)
-        return rendered?.d ? (
-          <path key={stroke.id} d={rendered.d} fill={rendered.color || '#18181b'} />
-        ) : null
+        if (!rendered?.d) return null
+        const adaptive = isAdaptiveInkColor(rendered.color)
+        return (
+          <path
+            key={stroke.id}
+            d={rendered.d}
+            fill={adaptive ? (darkSurface ? '#e4e4e7' : undefined) : rendered.color}
+            className={adaptive && !darkSurface ? 'fill-zinc-900 dark:fill-zinc-200' : undefined}
+          />
+        )
       })}
       {draftPoints && draftPoints.length > 1 && (() => {
         const rendered = renderSketchStroke({
@@ -287,7 +302,16 @@ export function CutSketchCanvas({
           color: sketchTool.color,
           width: sketchTool.width,
         })
-        return rendered?.d ? <path d={rendered.d} fill={sketchTool.color} opacity={0.85} /> : null
+        if (!rendered?.d) return null
+        const adaptive = isAdaptiveInkColor(sketchTool.color)
+        return (
+          <path
+            d={rendered.d}
+            fill={adaptive ? (darkSurface ? '#e4e4e7' : undefined) : sketchTool.color}
+            className={adaptive && !darkSurface ? 'fill-zinc-900 dark:fill-zinc-200' : undefined}
+            opacity={0.85}
+          />
+        )
       })()}
     </svg>
   )

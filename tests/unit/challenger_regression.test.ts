@@ -40,7 +40,7 @@ describe('Gate 2 Challenger Regression Suite', () => {
         preset: 'standard',
         fps: 24,
         defaultAspectRatio: '16:9',
-        docCustomMeta: { producer: 'Aether', rev: 12 },
+        docCustomMeta: { producer: 'ExternalStudio', rev: 12 },
         cuts: [
           {
             id: 'cut_pt_1',
@@ -135,7 +135,7 @@ describe('Gate 2 Challenger Regression Suite', () => {
       if (!p2.ok) return
 
       const finalRaw = JSON.parse(serializeStoryboardDocument(p2.doc))
-      expect(finalRaw.docCustomMeta).toEqual({ producer: 'Aether', rev: 12 })
+      expect(finalRaw.docCustomMeta).toEqual({ producer: 'ExternalStudio', rev: 12 })
 
       const c0 = finalRaw.cuts[0]
       expect(c0.cutCustomTag).toBe('alpha-tag')

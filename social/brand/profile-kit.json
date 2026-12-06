@@ -1,0 +1,121 @@
+{
+  "brand": {
+    "name": "Frameiea",
+    "handle": "frameiea",
+    "domain": "frameiea.com",
+    "url": "https://frameiea.com/",
+    "linksUrl": "https://frameiea.com/links",
+    "githubUrl": "https://github.com/NickMoong/frameiea",
+    "philosophy": "Story First, Drawing Optional.",
+    "philosophyKo": "스토리를 먼저, 그림은 그다음.",
+    "palette": {
+      "bg": "#09090b",
+      "surface": "#18181b",
+      "border": "#27272a",
+      "accentStart": "#38BDF8",
+      "accentEnd": "#2563EB",
+      "accentLight": "#7DD3FC",
+      "textPrimary": "#F4F4F5",
+      "textMuted": "#A1A1AA"
+    }
+  },
+  "taglines": {
+    "tagline_en": "Free local-first storyboard, webtoon & AI video studio",
+    "tagline_ko": "그림 없이 브라우저에서 만드는 무료 스토리보드·웹툰·AI 영상 스튜디오",
+    "tagline_ja": "絵が描けなくても使える無料ストーリーボード・Webtoonスタジオ"
+  },
+  "bios": {
+    "micro_en": "Story first, drawing optional. Free browser storyboard & webtoon studio.",
+    "short_en": "Story first, drawing optional. Free, open-source browser storyboard studio for Webtoon, Shorts, Film & AI video prompts. No login.",
+    "medium_en": "Story first, drawing optional. 🎬 Free, 100% local-first open-source storyboard & webtoon studio in your browser. Paste a script → preview Canvas/Board/Scroll → export PNGs, PDF, SRT & Kling/Veo/Runway prompts. No sign-up.",
+    "long_en": "Frameiea is a free, open-source (MIT), 100% local-first storyboard & webtoon studio that runs directly in your browser with zero login.\n\nPhilosophy: Story First, Drawing Optional.\n• Paste a rough script → auto-split dialogue, narration, and SFX into structured cuts\n• Switch live between 3 synced views: Canvas (story flow), Board (cards), and Webtoon Scroll\n• One story, 5 formats: Webtoon (3:4), Film (16:9), Shorts/Reels (9:16), SNS Carousel (1:1), Animation (4:3)\n• Export Remixable PNGs, sliced webtoon PNGs, PDF, .srt subtitles, shotlists, and consistent AI prompts (Kling, Veo, Runway, Midjourney, ComfyUI)\n• Built-in zero-backend #share= animatic links & MCP server for Claude/Cursor.\n\nLaunch free: https://frameiea.com\nGitHub: https://github.com/NickMoong/frameiea",
+    "short_ko": "스토리를 먼저, 그림은 그다음. 로그인 없이 브라우저에서 바로 쓰는 무료 오픈소스 웹툰·쇼츠·AI 영상 스토리보드 스튜디오 ✨",
+    "medium_ko": "스토리를 먼저, 그림은 그다음. 🎬 설치·로그인 없이 브라우저에서 바로 쓰는 100% 무료 오픈소스 스토리보드 & 웹툰 콘티 스튜디오입니다. 대본 붙여넣기 → 컷 자동 분할 → 웹툰 PNG·PDF·SRT·Kling/Veo/Runway 프롬프트 원클릭 내보내기.",
+    "long_ko": "Frameiea(프레임이아)는 그림을 못 그려도 브라우저에서 바로 웹툰 콘티·유튜브 쇼츠·영상·AI 영상 스토리보드를 만들 수 있는 100% 무료 오픈소스(MIT) 스튜디오입니다.\n\n핵심 철학: 스토리를 먼저, 그림은 그다음.\n• 설치·회원가입 없음 (모든 원고는 내 기기 브라우저에 안전 저장)\n• 대본 붙여넣기만으로 대사·나레이션·효과음 컷 자동 분할\n• Canvas · Board · 웹툰 세로 스크롤 3가지 뷰 실시간 동기화\n• 웹툰(3:4), 영상(16:9), 쇼츠(9:16), 카드뉴스(1:1), 애니(4:3) 5가지 포맷 비파괴 전환\n• 리믹스 PNG, 분할 PNG, PDF, .srt 자막, Kling/Veo/Runway/Midjourney AI 프롬프트 원클릭 내보내기\n\n바로 시작하기: https://frameiea.com\n오픈소스 GitHub: https://github.com/NickMoong/frameiea",
+    "short_bilingual": "Story first, drawing optional. 🎬\n그림 없이 쓰는 무료 스토리보드·웹툰·AI 영상 스튜디오 (No Login · Open Source)",
+    "long_bilingual": "Frameiea — Story First, Drawing Optional.\nFree, no-login, open-source storyboard & webtoon studio in your browser.\n\n그림을 못 그려도 브라우저에서 바로 웹툰 콘티·쇼츠·AI 영상 스토리보드를 제작하세요.\n• Script → auto-split cuts & speech bubbles\n• Webtoon (3:4) · Shorts (9:16) · Film (16:9) · SNS (1:1)\n• Export PNGs, PDF, .srt & Kling/Veo/Runway/Midjourney prompts\n\nLaunch Free: https://frameiea.com/\nGitHub (MIT): https://github.com/NickMoong/frameiea"
+  },
+  "hashtags": {
+    "global_launch": ["#Frameiea", "#storyboard", "#opensource", "#localfirst", "#indiedev"],
+    "webtoon_en": ["#Frameiea", "#webtoon", "#comics", "#storyboard", "#webtooncanvas"],
+    "webtoon_ko": ["#Frameiea", "#웹툰콘티", "#웹툰제작", "#스토리보드", "#무료툴"],
+    "ai_video_en": ["#Frameiea", "#aivideo", "#klingai", "#veo", "#runwayml", "#storyboard"],
+    "ai_video_ko": ["#Frameiea", "#AI영상", "#스토리보드", "#쇼츠제작", "#프롬프트"],
+    "shorts_en": ["#Frameiea", "#youtubeshorts", "#reels", "#contentcreator", "#storyboard"],
+    "dev_en": ["#opensource", "#react", "#typescript", "#localfirst", "#mcp"]
+  },
+  "assetsManifest": [
+    {
+      "id": "avatar-square-1024",
+      "file": "social/brand/assets/avatar-square-1024.png",
+      "width": 1024,
+      "height": 1024,
+      "label": "Square Avatar (1024×1024)",
+      "usedFor": ["LinkedIn", "Discord", "Product Hunt", "Disquiet", "Naver Blog", "GitHub Org"]
+    },
+    {
+      "id": "avatar-circle-safe-1024",
+      "file": "social/brand/assets/avatar-circle-safe-1024.png",
+      "width": 1024,
+      "height": 1024,
+      "label": "Circle-Safe Avatar (1024×1024)",
+      "usedFor": ["X (Twitter)", "Bluesky", "Instagram", "Threads", "YouTube", "TikTok", "Reddit", "Dev.to", "Mastodon"]
+    },
+    {
+      "id": "banner-x-1500x500",
+      "file": "social/brand/assets/banner-x-1500x500.png",
+      "width": 1500,
+      "height": 500,
+      "label": "X / Bluesky / Mastodon Header (1500×500)",
+      "usedFor": ["X (Twitter)", "Bluesky", "Mastodon", "Reddit"]
+    },
+    {
+      "id": "banner-youtube-2560x1440",
+      "file": "social/brand/assets/banner-youtube-2560x1440.png",
+      "width": 2560,
+      "height": 1440,
+      "label": "YouTube Channel Banner (2560×1440, Safe Center)",
+      "usedFor": ["YouTube"]
+    },
+    {
+      "id": "banner-linkedin-1128x191",
+      "file": "social/brand/assets/banner-linkedin-1128x191.png",
+      "width": 1128,
+      "height": 191,
+      "label": "LinkedIn Company Banner (1128×191)",
+      "usedFor": ["LinkedIn"]
+    },
+    {
+      "id": "banner-discord-960x540",
+      "file": "social/brand/assets/banner-discord-960x540.png",
+      "width": 960,
+      "height": 540,
+      "label": "Discord Server Splash Banner (960×540)",
+      "usedFor": ["Discord"]
+    },
+    {
+      "id": "card-og-promo-1200x630",
+      "file": "social/brand/assets/card-og-promo-1200x630.png",
+      "width": 1200,
+      "height": 630,
+      "label": "Promo & Blog Cover Card (1200×630)",
+      "usedFor": ["Dev.to", "Hashnode", "LinkedIn", "Product Hunt", "Disquiet", "X Link Card"]
+    },
+    {
+      "id": "card-square-1080x1080",
+      "file": "social/brand/assets/card-square-1080x1080.png",
+      "width": 1080,
+      "height": 1080,
+      "label": "Square Launch Promo Card (1080×1080)",
+      "usedFor": ["Instagram", "Threads", "SNS Carousel Cover"]
+    },
+    {
+      "id": "card-vertical-1080x1920",
+      "file": "social/brand/assets/card-vertical-1080x1920.png",
+      "width": 1080,
+      "height": 1920,
+      "label": "Vertical Shorts / Reels Cover (1080×1920)",
+      "usedFor": ["YouTube Shorts", "TikTok", "Instagram Reels"]
+    }
+  ]
+}

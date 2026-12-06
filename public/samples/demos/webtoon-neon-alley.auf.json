@@ -1,0 +1,288 @@
+{
+  "$schema": "https://frameiea.com/schemas/auf-v3.schema.json",
+  "formatVersion": 3,
+  "spec": "auf/3.0",
+  "id": "sb_5feff829-5ab0-4fad-acbf-2ce52f795cf0",
+  "projectId": "sb_9e124794-6a34-49cb-b933-cf65ab41ae02",
+  "title": "Neon Alley — Ep.01 Conti",
+  "preset": "webtoon",
+  "fps": 24,
+  "timing": {
+    "fps": {
+      "num": 24,
+      "den": 1
+    }
+  },
+  "defaultAspectRatio": "webtoon",
+  "defaultGutterPx": 64,
+  "activeFormat": "webtoon",
+  "styleBible": {
+    "visualStyle": "Authentic Korean webtoon & anime studio rough conti on white paper, pale non-photo blue perspective construction lines, expressive graphite pencil linework, subtle vermilion director lighting wash",
+    "negativePrompt": "heavy crosshatching, glossy 3D render, cluttered text, watermark",
+    "genre": "Noir Mystery Webtoon Conti",
+    "continuityNotes": "Detective protagonist wears a loose trench coat with short messy dark hair and black umbrella across all 6 studio conti cuts."
+  },
+  "characterAnchors": [
+    {
+      "id": "ref_6419717c-c5ba-4b7b-9577-ee285a3400d2",
+      "type": "Character",
+      "title": "SEO-JIN (Detective)",
+      "summary": "Wet dark trench coat, short messy black hair, leather gloves, black umbrella"
+    }
+  ],
+  "cuts": [
+    {
+      "id": "cut_5fd14688-310e-4771-87ba-f5a22320774f",
+      "order": 0,
+      "narrative": {
+        "action": "Rain-soaked neon alley at night; a detective under a black umbrella stops.",
+        "dialogue": "So it really came to this.",
+        "narration": "",
+        "sfx": "Shhh—",
+        "caption": "",
+        "act": "intro"
+      },
+      "direction": {
+        "shotSize": "EWS",
+        "cameraAngle": "High",
+        "durationMs": 2500,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_223fd7c4-fcf0-4fdb-8644-ce52b070e3cb",
+            "kind": "image",
+            "url": "./samples/webtoon-01.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 01"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_22b5de16-6c5e-44e1-a6f1-b1e904bbc7f5",
+            "type": "speech_bubble",
+            "x": 68,
+            "y": 18,
+            "text": "So it really\ncame to this."
+          }
+        ],
+        "activeCandidateId": "vis_223fd7c4-fcf0-4fdb-8644-ce52b070e3cb"
+      }
+    },
+    {
+      "id": "cut_e582f3fc-14ca-4d7b-b889-d2e59e66f1d4",
+      "order": 1,
+      "narrative": {
+        "action": "A dark leather boot steps beside a puddle reflecting cyan and crimson neon.",
+        "dialogue": "",
+        "narration": "Three years of silence ended in this backstreet.",
+        "sfx": "Splash—",
+        "caption": "",
+        "act": "intro"
+      },
+      "direction": {
+        "shotSize": "CU",
+        "cameraAngle": "High",
+        "durationMs": 2200,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_1755ad11-9cca-4756-82bc-30c2e34193f8",
+            "kind": "image",
+            "url": "./samples/webtoon-02.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 02"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_6f7927e4-18b2-4cf9-b8cc-ba00d2b49cb1",
+            "type": "narration_box",
+            "x": 34,
+            "y": 15,
+            "text": "Three years of silence\nended right here."
+          }
+        ],
+        "activeCandidateId": "vis_1755ad11-9cca-4756-82bc-30c2e34193f8"
+      }
+    },
+    {
+      "id": "cut_bb4aa672-75b0-4839-a970-21cc88116d92",
+      "order": 2,
+      "narrative": {
+        "action": "Sharp eyes emerge beneath the tilted umbrella rim through falling rain.",
+        "dialogue": "Not letting go this time.",
+        "narration": "",
+        "sfx": "",
+        "caption": "",
+        "act": "event"
+      },
+      "direction": {
+        "shotSize": "ECU",
+        "cameraAngle": "Eye",
+        "durationMs": 2400,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_a1f96ec6-8c64-4a69-88fc-f13bdac0470a",
+            "kind": "image",
+            "url": "./samples/webtoon-03.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 03"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_76329bd5-fdfc-45ee-91f4-4f0969a759ed",
+            "type": "speech_bubble",
+            "x": 30,
+            "y": 80,
+            "text": "Not letting go\nthis time."
+          }
+        ],
+        "activeCandidateId": "vis_a1f96ec6-8c64-4a69-88fc-f13bdac0470a"
+      }
+    },
+    {
+      "id": "cut_cfb8398d-35b0-4cbe-894a-7b525a322707",
+      "order": 3,
+      "narrative": {
+        "action": "Gloved hand reaches for the rusted steel shutter handle glowing faintly red.",
+        "dialogue": "Still unlocked.",
+        "narration": "",
+        "sfx": "Clack—",
+        "caption": "",
+        "act": "tension"
+      },
+      "direction": {
+        "shotSize": "MS",
+        "cameraAngle": "Low",
+        "durationMs": 2400,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_4b65bf82-b449-420f-a969-3b5f03ef12d0",
+            "kind": "image",
+            "url": "./samples/webtoon-04.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 04"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_159e2cc2-a97d-4e46-a1b6-67370e224305",
+            "type": "speech_bubble",
+            "x": 68,
+            "y": 22,
+            "text": "Still unlocked."
+          }
+        ],
+        "activeCandidateId": "vis_4b65bf82-b449-420f-a969-3b5f03ef12d0"
+      }
+    },
+    {
+      "id": "cut_221aa596-322d-4a99-9e62-b859df800124",
+      "order": 4,
+      "narrative": {
+        "action": "The steel shutter rises halfway, flooding the wet alley with crimson light.",
+        "dialogue": "",
+        "narration": "Beyond that door lay every answer.",
+        "sfx": "Creeeak—",
+        "caption": "",
+        "act": "climax"
+      },
+      "direction": {
+        "shotSize": "WS",
+        "cameraAngle": "Low",
+        "durationMs": 2600,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_ed3f4322-77fe-4321-8d1d-50a882d8760b",
+            "kind": "image",
+            "url": "./samples/webtoon-05.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 05"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_26cbb954-966a-4ca5-85fa-5f9037ea6007",
+            "type": "narration_box",
+            "x": 50,
+            "y": 14,
+            "text": "Beyond that door lay every answer."
+          }
+        ],
+        "activeCandidateId": "vis_ed3f4322-77fe-4321-8d1d-50a882d8760b"
+      }
+    },
+    {
+      "id": "cut_9b2e5e05-7851-4cd7-84a8-54415788a491",
+      "order": 5,
+      "narrative": {
+        "action": "Backlit silhouette faces a cavernous crimson archive of floating storyboard frames.",
+        "dialogue": "Every missing reel… is still running.",
+        "narration": "",
+        "sfx": "Hummm—",
+        "caption": "",
+        "act": "climax"
+      },
+      "direction": {
+        "shotSize": "EWS",
+        "cameraAngle": "Low",
+        "durationMs": 2900,
+        "gutterAfterPx": 214,
+        "aspectRatio": "webtoon"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [
+          {
+            "id": "vis_036d1129-24ac-4924-ba64-98b55765952f",
+            "kind": "image",
+            "url": "./samples/webtoon-06.webp",
+            "source": "library",
+            "createdAt": 1733486400000,
+            "label": "Panel 06"
+          }
+        ],
+        "overlays": [
+          {
+            "id": "ov_e11079c0-31e5-48cd-bb14-cfc6d1944b63",
+            "type": "speech_bubble",
+            "x": 66,
+            "y": 82,
+            "text": "Every missing reel…\nis still running."
+          }
+        ],
+        "activeCandidateId": "vis_036d1129-24ac-4924-ba64-98b55765952f"
+      }
+    }
+  ],
+  "updatedAt": 1796556047286
+}

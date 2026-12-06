@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Maximize2, Moon, Plus, ShieldAlert, Sun } from 'lucide-react'
-import { fileToDataUrl } from '@/adapters/browserStorage'
+import { isSupportedMediaFile } from '@/adapters/browserStorage'
 import {
   aspectRatioHeightFactor,
   getAspectRatioClass,
   getFormatMeta,
+  getVisibleOverlaysForFormat,
   projectStoryForFormat,
 } from '@/core/formats'
+import { AI_VIDEO_ENGINE_SPECS, inferAiVideoEngineFromFilename } from '@/core/handoff'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
+import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -36,7 +39,7 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
     updateSketch,
     updateDirection,
     addOverlay,
-    attachImage,
+    attachImageFile,
     toggleWebtoonBg,
     showToast,
   } = useFrameieaStore()
@@ -61,14 +64,22 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
 
   const handleDropImage = async (cutId: string, e: React.DragEvent) => {
     const file = e.dataTransfer.files?.[0]
-    if (!file || !file.type.startsWith('image/')) return
+    if (!file || !isSupportedMediaFile(file)) return
     e.preventDefault()
     e.stopPropagation()
     try {
-      const url = await fileToDataUrl(file)
-      attachImage(cutId, url)
+      const isVideo = file.type.startsWith('video/')
+      const inferredEngine = isVideo ? inferAiVideoEngineFromFilename(file.name) : null
+      const inferredSpec = inferredEngine ? AI_VIDEO_ENGINE_SPECS[inferredEngine] : null
+      const kind = await attachImageFile(cutId, file, {
+        source: inferredSpec ? 'cloud_ai' : 'upload',
+        ...(inferredEngine ? { adapterId: inferredEngine } : {}),
+        ...(isVideo
+          ? { label: inferredSpec ? inferredSpec.shortName : file.name.replace(/\.[^.]+$/, '') }
+          : {}),
+      })
       selectCut(cutId)
-      showToast(t('scroll.imageAdded'))
+      showToast(t(kind === 'video' ? 'inspector.videoTakeAdded' : 'scroll.imageAdded'))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
     }
@@ -207,7 +218,13 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                 }`}
               >
                 {visual?.url ? (
-                  <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                  <CutVisualMedia
+                    visual={visual}
+                    focalPoint={projected?.focalPoint}
+                    cropZoom={projected?.cropZoom}
+                    className="h-full w-full object-cover"
+                    previewMode="hover"
+                  />
                 ) : (
                   <StoryBeatPlaceholder
                     cut={cut}
@@ -229,7 +246,10 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                   onChange={(next) => updateSketch(cut.id, next)}
                 />
 
-                <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} />
+                <CutOverlaysLayer
+                  cutId={cut.id}
+                  overlays={getVisibleOverlaysForFormat(cut, activeFormat)}
+                />
 
                 {/* SNS 1/N Slide Badge */}
                 {activeFormat === 'sns' && projected?.slideBadge && (

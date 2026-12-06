@@ -1,14 +1,79 @@
 import JSZip from 'jszip'
 import {
+  assetStore,
+  extractInlineAssetsFromDocument,
+  materializeDocumentWithDataUrls,
+  resolveAssetBytesForPack,
+  resolveRenderableMediaUrl,
+} from '@/adapters/assetStore'
+import { exportStoryboardToCapCutDraftZip } from '@/core/adapters/capcut'
+import {
+  compileComfyWorkflowBatch,
+  extractComfyMetadataFromPngBytes,
+  type ComfyPngMetadata,
+  type ComfyWorkflowPreset,
+} from '@/core/adapters/comfyui'
+import {
+  conformStoryboardFromCsv,
+  exportStoryboardToConformCsv,
+} from '@/core/adapters/csvConform'
+import { exportStoryboardToDivinaPackage } from '@/core/adapters/divina'
+import { exportStoryboardToFdx, importFdxToStoryboard } from '@/core/adapters/fdx'
+import {
+  conformStoryboardFromFountain,
+  exportStoryboardToFountain,
+  importFountainToStoryboard,
+} from '@/core/adapters/fountain'
+import {
+  exportStoryboardToJsonCanvas,
+  importJsonCanvasToStoryboard,
+  serializeJsonCanvas,
+} from '@/core/adapters/jsonCanvas'
+import {
+  exportStoryboardToOpenRaster,
+  type OraCutRenderedPngs,
+} from '@/core/adapters/openRaster'
+import {
+  conformStoryboardFromOtio,
+  exportStoryboardToOtio,
+  exportStoryboardToOtioz,
+  importOtioToStoryboard,
+  readOtioPayload,
+  serializeOtioTimeline,
+} from '@/core/adapters/otio'
+import { exportStoryboardToPsd, type PsdCutRenderedLayers } from '@/core/adapters/psd'
+import {
+  exportStoryboardToStoryboarder,
+  importStoryboarderToStoryboard,
+} from '@/core/adapters/storyboarder'
+import type { AdapterConformResult, AdapterLossReport } from '@/core/adapters/types'
+import {
+  AUFZ_MIME_TYPE,
+  isZipBytes,
+  packAufArchive,
+  unpackAufArchive,
+  type PackAufArchiveResult,
+} from '@/core/archive'
+import {
   formatTimecode,
   generateSnsCarouselCopy,
   generateSrtFromDoc,
   getFormatMeta,
+  getVisibleOverlaysForFormat,
   inferFormatFromDoc,
   projectStoryForFormat,
   type FrameieaFormatId,
 } from '@/core/formats'
-import { formatAllCutsForExternalTool, type ExternalHandoffTarget } from '@/core/handoff'
+import {
+  AI_VIDEO_ENGINE_SPECS,
+  compileUniversalAiVideoManifest,
+  formatAllCutsForExternalTool,
+  resolveEngineAspectRatio,
+  type AiVideoEngineId,
+  type ExternalHandoffTarget,
+  type PromptOutputMode,
+} from '@/core/handoff'
+import { embedStoryboardInPngBytes, extractStoryboardFromPngBytes, isPngBytes } from '@/core/pngMeta'
 import { getActiveCutVisual, parseStoryboardDocument, serializeStoryboardDocument } from '@/core/schema'
 import { parseSketchViewBox, renderSketchStroke } from '@/core/sketchSvg'
 import { getActLabel } from '@/core/storyArc'
@@ -29,7 +94,7 @@ function triggerDownload(blob: Blob, filename: string): void {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1500)
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 function safeFilenameBase(title: string | undefined, fallback: string): string {
@@ -37,11 +102,33 @@ function safeFilenameBase(title: string | undefined, fallback: string): string {
   return cleaned || fallback
 }
 
-export function exportAufJson(doc: StoryboardDocument): void {
-  const json = serializeStoryboardDocument(doc)
+export async function exportAufJson(doc: StoryboardDocument): Promise<void> {
+  const portable = await materializeDocumentWithDataUrls(doc)
+  const json = serializeStoryboardDocument(portable, { pretty: true })
   const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
   const safeTitle = safeFilenameBase(doc.title, 'frameiea-board')
   triggerDownload(blob, `${safeTitle}.auf.json`)
+}
+
+export async function exportAufzArchive(
+  doc: StoryboardDocument,
+): Promise<PackAufArchiveResult> {
+  const packed = await packAufArchive(doc, {
+    resolveAssetBytes: (uri) => resolveAssetBytesForPack(uri, assetStore),
+  })
+  const blob = new Blob([packed.bytes as BlobPart], { type: AUFZ_MIME_TYPE })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-board')
+  triggerDownload(blob, `${safeTitle}.aufz`)
+  return packed
+}
+
+export function isAufzFile(file: File): boolean {
+  return file.name.toLowerCase().endsWith('.aufz') || file.type === AUFZ_MIME_TYPE
+}
+
+export function isOtioFile(file: File): boolean {
+  const lower = file.name.toLowerCase()
+  return lower.endsWith('.otio') || lower.endsWith('.otioz')
 }
 
 export async function importAufJsonFile(file: File): Promise<StoryboardDocument> {
@@ -50,7 +137,531 @@ export async function importAufJsonFile(file: File): Promise<StoryboardDocument>
   if (!res.ok) {
     throw new Error(res.reason || 'Not a valid .auf.json storyboard file.')
   }
-  return res.doc
+  try {
+    const extracted = await extractInlineAssetsFromDocument(res.doc, assetStore, {
+      optimizeRaster: false,
+    })
+    return extracted.doc
+  } catch {
+    return res.doc
+  }
+}
+
+export async function importAufzFile(
+  file: File,
+): Promise<{ doc: StoryboardDocument; restoredAssetsCount: number; warnings: string[] }> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const res = await unpackAufArchive(bytes, {
+    storeAssetBytes: async (uri, assetBytes, mime) => {
+      const handle = await assetStore.putRawBytes(uri, assetBytes, mime)
+      return handle.asset.uri
+    },
+  })
+  if (!res.ok) {
+    throw new Error(res.reason || 'Not a valid .aufz archive.')
+  }
+  return {
+    doc: res.doc,
+    restoredAssetsCount: res.restoredAssetsCount,
+    warnings: res.warnings,
+  }
+}
+
+export function exportOtioFile(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+): AdapterLossReport {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const res = exportStoryboardToOtio(doc, { formatId: effectiveFormat })
+  const text = serializeOtioTimeline(res.output, true)
+  const blob = new Blob([text], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-timeline')
+  triggerDownload(blob, `${safeTitle}.otio`)
+  return res.report
+}
+
+export async function exportOtiozBundle(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<AdapterLossReport> {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const renderedPanelPngByCutId: Record<string, Uint8Array> = {}
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+        durationMs: view?.effectiveDurationMs ?? projection.meta.defaultDurationMs,
+      },
+    }
+    const canvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      1280,
+      bg,
+      effectiveFormat,
+      lang,
+    )
+    const pngBlob = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((b) => resolve(b!), 'image/png'),
+    )
+    renderedPanelPngByCutId[cut.id] = new Uint8Array(await pngBlob.arrayBuffer())
+  }
+
+  const res = await exportStoryboardToOtioz(doc, {
+    formatId: effectiveFormat,
+    renderedPanelPngByCutId,
+  })
+  const blob = new Blob([res.output as BlobPart], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-timeline')
+  triggerDownload(blob, `${safeTitle}.otioz`)
+  return res.report
+}
+
+export async function conformFromOtioFile(
+  existingDoc: StoryboardDocument,
+  file: File,
+  opts?: { formatId?: FrameieaFormatId },
+): Promise<AdapterConformResult> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const payload = await readOtioPayload(bytes)
+  if (!payload.ok) {
+    return { ok: false, reason: payload.reason }
+  }
+  return conformStoryboardFromOtio(existingDoc, payload.otioText, opts)
+}
+
+export async function isZipFile(file: File): Promise<boolean> {
+  try {
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    return isZipBytes(head)
+  } catch {
+    return false
+  }
+}
+
+export function isProjectImportFilename(filename: string): boolean {
+  const lower = filename.toLowerCase()
+  return (
+    lower.endsWith('.json') ||
+    lower.endsWith('.aufz') ||
+    lower.endsWith('.otio') ||
+    lower.endsWith('.otioz') ||
+    lower.endsWith('.fountain') ||
+    lower.endsWith('.fdx') ||
+    lower.endsWith('.canvas') ||
+    lower.endsWith('.storyboarder') ||
+    lower.endsWith('.csv')
+  )
+}
+
+export async function extractComfyMetadataFromFile(file: File): Promise<ComfyPngMetadata | null> {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    return extractComfyMetadataFromPngBytes(bytes)
+  } catch {
+    return null
+  }
+}
+
+export function exportFountainFile(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+): AdapterLossReport {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const res = exportStoryboardToFountain(doc, { formatId: effectiveFormat })
+  const blob = new Blob([res.output], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-script')
+  triggerDownload(blob, `${safeTitle}.fountain`)
+  return res.report
+}
+
+export function exportFdxFile(doc: StoryboardDocument): AdapterLossReport {
+  const res = exportStoryboardToFdx(doc)
+  const blob = new Blob([res.output], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-script')
+  triggerDownload(blob, `${safeTitle}.fdx`)
+  return res.report
+}
+
+export function exportJsonCanvasFile(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  canvasPositions?: Record<string, { x: number; y: number }>,
+): AdapterLossReport {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const res = exportStoryboardToJsonCanvas(doc, {
+    formatId: effectiveFormat,
+    canvasPositions,
+  })
+  const text = serializeJsonCanvas(res.output, true)
+  const blob = new Blob([text], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-canvas')
+  triggerDownload(blob, `${safeTitle}.canvas`)
+  return res.report
+}
+
+export function exportComfyWorkflowFile(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  preset: ComfyWorkflowPreset = 'flf2v_video',
+): AdapterLossReport {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const res = compileComfyWorkflowBatch(doc, { formatId: effectiveFormat, preset })
+  const blob = new Blob([JSON.stringify(res.output, null, 2)], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-comfy')
+  triggerDownload(blob, `${safeTitle}_comfy_${preset}.json`)
+  return res.report
+}
+
+export function exportStoryboarderFile(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+): AdapterLossReport {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const res = exportStoryboardToStoryboarder(doc, { formatId: effectiveFormat })
+  const blob = new Blob([JSON.stringify(res.output, null, 2)], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-board')
+  triggerDownload(blob, `${safeTitle}.storyboarder`)
+  return res.report
+}
+
+export async function exportCapCutDraftZip(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<AdapterLossReport> {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const renderedPanelPngByCutId: Record<string, Uint8Array> = {}
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+      },
+    }
+    const canvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      1080,
+      bg,
+      effectiveFormat,
+      lang,
+    )
+    renderedPanelPngByCutId[cut.id] = await canvasToPngBytes(canvas)
+  }
+
+  const res = await exportStoryboardToCapCutDraftZip(doc, {
+    formatId: effectiveFormat,
+    renderedPanelPngByCutId,
+  })
+  const blob = new Blob([res.output as BlobPart], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-capcut')
+  triggerDownload(blob, `${safeTitle}_capcut_draft.zip`)
+  return res.report
+}
+
+export async function exportDivinaArchive(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<AdapterLossReport> {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const widthPx = effectiveFormat === 'webtoon' ? 800 : 1280
+  const renderedPanelPngByCutId: Record<string, Uint8Array> = {}
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+      },
+    }
+    const canvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      widthPx,
+      bg,
+      effectiveFormat,
+      lang,
+    )
+    renderedPanelPngByCutId[cut.id] = await canvasToPngBytes(canvas)
+  }
+
+  const res = await exportStoryboardToDivinaPackage(doc, {
+    formatId: effectiveFormat,
+    language: lang,
+    widthPx,
+    renderedPanelPngByCutId,
+  })
+  const blob = new Blob([res.output as BlobPart], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-comic')
+  triggerDownload(blob, `${safeTitle}.divina`)
+  return res.report
+}
+
+export type UnifiedFileImportResult =
+  | { kind: 'auf'; doc: StoryboardDocument }
+  | { kind: 'aufz'; doc: StoryboardDocument; restoredAssetsCount: number; warnings: string[] }
+  | { kind: 'otio_conform'; doc: StoryboardDocument; matchedCuts: number; report: AdapterLossReport }
+  | { kind: 'otio_import'; doc: StoryboardDocument; report: AdapterLossReport }
+  | { kind: 'fountain_conform'; doc: StoryboardDocument; matchedCuts: number; report: AdapterLossReport }
+  | { kind: 'csv_conform'; doc: StoryboardDocument; matchedCuts: number; report: AdapterLossReport }
+  | { kind: 'storyboarder_import'; doc: StoryboardDocument; report: AdapterLossReport }
+  | { kind: 'script_import'; doc: StoryboardDocument; report: AdapterLossReport }
+  | { kind: 'canvas_import'; doc: StoryboardDocument; report: AdapterLossReport }
+  | { kind: 'png_remix'; doc: StoryboardDocument }
+  | { kind: 'png_plain' }
+
+/**
+ * Content-aware (magic-byte + schema sniff) universal importer for `.auf.json`, `.aufz`,
+ * `.otio`, `.otioz`, `.fountain`, `.fdx`, `.canvas`, and Frameiea Remix `.png` files —
+ * resilient to stripped extensions or OS MIME quirks.
+ */
+export async function importUnifiedStoryboardFile(
+  file: File,
+  existingDoc: StoryboardDocument,
+): Promise<UnifiedFileImportResult> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const lowerName = file.name.toLowerCase()
+
+  // 1. PNG binary (check embedded Frameiea Remix payload)
+  if (isPngBytes(bytes)) {
+    const embedded = await extractStoryboardFromPngBytes(bytes)
+    return embedded ? { kind: 'png_remix', doc: embedded } : { kind: 'png_plain' }
+  }
+
+  // 2. ZIP container (.aufz or .otioz)
+  if (isZipBytes(bytes)) {
+    const zip = await JSZip.loadAsync(bytes)
+    if (zip.file('content.otio')) {
+      const otioText = await zip.file('content.otio')!.async('string')
+      if (existingDoc.cuts.length > 0) {
+        const conformed = conformStoryboardFromOtio(existingDoc, otioText)
+        if (conformed.ok && conformed.matchedCuts > 0) {
+          return {
+            kind: 'otio_conform',
+            doc: conformed.doc,
+            matchedCuts: conformed.matchedCuts,
+            report: conformed.report,
+          }
+        }
+      }
+      const imported = importOtioToStoryboard(otioText)
+      if (!imported.ok) throw new Error(imported.reason)
+      return { kind: 'otio_import', doc: imported.doc, report: imported.report }
+    }
+
+    const unpacked = await unpackAufArchive(bytes)
+    if (!unpacked.ok) throw new Error(unpacked.reason)
+    return {
+      kind: 'aufz',
+      doc: unpacked.doc,
+      restoredAssetsCount: unpacked.restoredAssetsCount,
+      warnings: unpacked.warnings,
+    }
+  }
+
+  // 3. UTF-8 text payloads (.fdx XML, .fountain screenplay, .canvas JSON, .otio JSON, .auf.json)
+  const text = new TextDecoder().decode(bytes)
+  const trimmed = text.trim()
+
+  // 3a. Final Draft XML (.fdx)
+  if (lowerName.endsWith('.fdx') || /<FinalDraft\b/i.test(trimmed)) {
+    const imported = importFdxToStoryboard(text)
+    if (!imported.ok) throw new Error(imported.reason)
+    return { kind: 'script_import', doc: imported.doc, report: imported.report }
+  }
+
+  // 3b. JSON-based payloads (.otio, .canvas, .auf.json)
+  if (trimmed.startsWith('{')) {
+    let parsedObj: Record<string, unknown> | null = null
+    try {
+      const parsed = JSON.parse(text)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        parsedObj = parsed as Record<string, unknown>
+      }
+    } catch {
+      // Fall through to parseStoryboardDocument for clear JSON syntax error
+    }
+
+    if (
+      parsedObj &&
+      typeof parsedObj.OTIO_SCHEMA === 'string' &&
+      parsedObj.OTIO_SCHEMA.startsWith('Timeline.')
+    ) {
+      if (existingDoc.cuts.length > 0) {
+        const conformed = conformStoryboardFromOtio(existingDoc, text)
+        if (conformed.ok && conformed.matchedCuts > 0) {
+          return {
+            kind: 'otio_conform',
+            doc: conformed.doc,
+            matchedCuts: conformed.matchedCuts,
+            report: conformed.report,
+          }
+        }
+      }
+      const imported = importOtioToStoryboard(text)
+      if (!imported.ok) throw new Error(imported.reason)
+      return { kind: 'otio_import', doc: imported.doc, report: imported.report }
+    }
+
+    if (
+      parsedObj &&
+      Array.isArray(parsedObj.boards) &&
+      parsedObj.formatVersion === undefined
+    ) {
+      const baseTitle = file.name.replace(/\.[^.]+$/, '') || 'Imported Storyboarder Project'
+      const imported = importStoryboarderToStoryboard(text, baseTitle)
+      if (!imported.ok) throw new Error(imported.reason)
+      return { kind: 'storyboarder_import', doc: imported.doc, report: imported.report }
+    }
+
+    if (
+      parsedObj &&
+      Array.isArray(parsedObj.nodes) &&
+      parsedObj.formatVersion === undefined &&
+      (lowerName.endsWith('.canvas') || Array.isArray(parsedObj.edges))
+    ) {
+      const imported = importJsonCanvasToStoryboard(text)
+      if (!imported.ok) throw new Error(imported.reason)
+      return { kind: 'canvas_import', doc: imported.doc, report: imported.report }
+    }
+
+    const res = parseStoryboardDocument(text)
+    if (!res.ok) {
+      throw new Error(res.reason || 'Not a valid .auf.json storyboard file.')
+    }
+    return { kind: 'auf', doc: res.doc }
+  }
+
+  // 3b-2. Object-ID CSV round-trip conform (.csv)
+  if (lowerName.endsWith('.csv') || /^(?:\uFEFF)?(?:"?Cut"?),/i.test(trimmed)) {
+    const conformed = conformStoryboardFromCsv(existingDoc, text)
+    if (!conformed.ok) throw new Error(conformed.reason)
+    return {
+      kind: 'csv_conform',
+      doc: conformed.doc,
+      matchedCuts: conformed.matchedCuts,
+      report: conformed.report,
+    }
+  }
+
+  // 3c. Fountain plain-text screenplay (.fountain)
+  if (lowerName.endsWith('.fountain') || /\/\*\s*auf:cut=/i.test(text) || /^(?:INT|EXT)\./im.test(text)) {
+    if (existingDoc.cuts.length > 0 && /\/\*\s*auf:cut=/i.test(text)) {
+      const conformed = conformStoryboardFromFountain(existingDoc, text)
+      if (conformed.ok && conformed.matchedCuts > 0) {
+        return {
+          kind: 'fountain_conform',
+          doc: conformed.doc,
+          matchedCuts: conformed.matchedCuts,
+          report: conformed.report,
+        }
+      }
+    }
+    const imported = importFountainToStoryboard(text)
+    if (!imported.ok) throw new Error(imported.reason)
+    return { kind: 'script_import', doc: imported.doc, report: imported.report }
+  }
+
+  const res = parseStoryboardDocument(text)
+  if (!res.ok) {
+    throw new Error(res.reason || 'Unsupported or invalid storyboard file.')
+  }
+  return { kind: 'auf', doc: res.doc }
+}
+
+export async function importOrConformOtioFile(
+  existingDoc: StoryboardDocument,
+  file: File,
+): Promise<
+  | { mode: 'conform'; doc: StoryboardDocument; matchedCuts: number; report: AdapterLossReport }
+  | { mode: 'import'; doc: StoryboardDocument; report: AdapterLossReport }
+> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const payload = await readOtioPayload(bytes)
+  if (!payload.ok) {
+    throw new Error(payload.reason)
+  }
+
+  if (existingDoc.cuts.length > 0) {
+    const conformed = conformStoryboardFromOtio(existingDoc, payload.otioText)
+    if (conformed.ok && conformed.matchedCuts > 0) {
+      return {
+        mode: 'conform',
+        doc: conformed.doc,
+        matchedCuts: conformed.matchedCuts,
+        report: conformed.report,
+      }
+    }
+  }
+
+  const imported = importOtioToStoryboard(payload.otioText)
+  if (!imported.ok) {
+    throw new Error(imported.reason)
+  }
+  return {
+    mode: 'import',
+    doc: imported.doc,
+    report: imported.report,
+  }
+}
+
+export async function embedStoryboardIntoPngBlob(
+  blob: Blob,
+  doc: StoryboardDocument,
+): Promise<Blob> {
+  try {
+    const raw = new Uint8Array(await blob.arrayBuffer())
+    const injected = await embedStoryboardInPngBytes(raw, doc)
+    return new Blob([injected as BlobPart], { type: 'image/png' })
+  } catch {
+    return blob
+  }
+}
+
+export async function extractStoryboardFromPngFile(
+  file: File,
+): Promise<StoryboardDocument | null> {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (!isPngBytes(bytes)) return null
+    return await extractStoryboardFromPngBytes(bytes)
+  } catch {
+    return null
+  }
+}
+
+export async function isPngFile(file: File): Promise<boolean> {
+  if (file.type === 'image/png' || file.name.toLowerCase().endsWith('.png')) return true
+  try {
+    const head = new Uint8Array(await file.slice(0, 8).arrayBuffer())
+    return isPngBytes(head)
+  } catch {
+    return false
+  }
 }
 
 function aspectRatioHeightFactor(ratio?: StoryboardAspectRatio): number {
@@ -69,13 +680,44 @@ function aspectRatioHeightFactor(ratio?: StoryboardAspectRatio): number {
   }
 }
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+async function loadImage(src: string): Promise<HTMLImageElement> {
+  const resolvedSrc = await resolveRenderableMediaUrl(src)
   return new Promise((resolve, reject) => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
     img.onerror = () => reject(new Error('Image load failed'))
-    img.src = src
+    img.src = resolvedSrc
+  })
+}
+
+async function loadVideoPosterFrame(src: string): Promise<HTMLVideoElement> {
+  const resolvedSrc = await resolveRenderableMediaUrl(src)
+  return new Promise((resolve, reject) => {
+    if (typeof document === 'undefined') {
+      reject(new Error('Video frame capture requires DOM'))
+      return
+    }
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    video.crossOrigin = 'anonymous'
+    let settled = false
+    const done = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (ok && video.videoWidth > 0 && video.videoHeight > 0) {
+        resolve(video)
+      } else {
+        reject(new Error('Video frame load failed'))
+      }
+    }
+    const timer = setTimeout(() => done(false), 3000)
+    video.onloadeddata = () => done(true)
+    video.onerror = () => done(false)
+    video.src = resolvedSrc
   })
 }
 
@@ -504,7 +1146,9 @@ export async function renderCutToCanvas(
   bgColor: string,
   formatId?: FrameieaFormatId,
   lang: Lang = 'en',
+  opts?: { cleanKeyframe?: boolean },
 ): Promise<HTMLCanvasElement> {
+  const cleanKeyframe = opts?.cleanKeyframe === true
   const ratio =
     cut.direction.aspectRatio ?? (formatId ? getFormatMeta(formatId).targetAspectRatio : 'webtoon')
   const height = Math.round(width * aspectRatioHeightFactor(ratio))
@@ -517,40 +1161,82 @@ export async function renderCutToCanvas(
   ctx.fillStyle = bgColor
   ctx.fillRect(0, 0, width, height)
 
+  const fmtOverride = formatId ? cut.formatOverrides?.[formatId] : undefined
+  const focalX = fmtOverride?.focalPoint
+    ? Math.max(0, Math.min(1, fmtOverride.focalPoint.x))
+    : 0.5
+  const focalY = fmtOverride?.focalPoint
+    ? Math.max(0, Math.min(1, fmtOverride.focalPoint.y))
+    : 0.5
+  const cropZoom =
+    typeof fmtOverride?.cropZoom === 'number' && Number.isFinite(fmtOverride.cropZoom)
+      ? Math.max(1, fmtOverride.cropZoom)
+      : 1
+
+  const drawCoverWithFocal = (
+    media: HTMLImageElement | HTMLVideoElement,
+    mediaW: number,
+    mediaH: number,
+  ) => {
+    const baseScale = Math.max(width / mediaW, height / mediaH)
+    const scale = baseScale * cropZoom
+    const dw = mediaW * scale
+    const dh = mediaH * scale
+    const dx = Math.min(0, Math.max(width - dw, width * focalX - dw * focalX))
+    const dy = Math.min(0, Math.max(height - dh, height * focalY - dh * focalY))
+    ctx.drawImage(media, dx, dy, dw, dh)
+  }
+
   let imageDrawn = false
   const visual = getActiveCutVisual(cut)
   if (visual?.url && visual.kind === 'image') {
     try {
       const img = await loadImage(visual.url)
-      const scale = Math.max(width / img.width, height / img.height)
-      const dw = img.width * scale
-      const dh = img.height * scale
-      ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh)
+      drawCoverWithFocal(img, img.width, img.height)
+      imageDrawn = true
+    } catch {
+      imageDrawn = false
+    }
+  } else if (visual?.url && visual.kind === 'video') {
+    try {
+      const vid = await loadVideoPosterFrame(visual.url)
+      drawCoverWithFocal(vid, vid.videoWidth, vid.videoHeight)
       imageDrawn = true
     } catch {
       imageDrawn = false
     }
   }
 
-  if (!imageDrawn) {
+  const hasSketch = Boolean(cut.visuals.sketch?.strokes.length)
+  if (!imageDrawn && !(cleanKeyframe && hasSketch)) {
     drawStoryBeatCard(ctx, cut, index, total, width, height, bgColor, formatId, lang)
   }
 
-  if (cut.visuals.sketch?.strokes.length) {
+  if (hasSketch && cut.visuals.sketch) {
     const [, , vbW, vbH] = parseSketchViewBox(cut.visuals.sketch.viewBox)
     const sx = width / vbW
     const sy = height / vbH
+    const isDarkBg =
+      bgColor.toLowerCase() === '#09090b' ||
+      bgColor.toLowerCase() === '#18181b' ||
+      bgColor.toLowerCase() === '#121216'
     ctx.save()
     ctx.scale(sx, sy)
     for (const s of cut.visuals.sketch.strokes) {
       const rendered = renderSketchStroke(s)
       if (!rendered?.d) continue
+      const rawColor = rendered.color || '#18181b'
+      const isDarkInk =
+        rawColor.toLowerCase() === '#18181b' ||
+        rawColor.toLowerCase() === '#09090b' ||
+        rawColor.toLowerCase() === '#000000'
+      const strokeColor = isDarkBg && isDarkInk ? '#e4e4e7' : rawColor
       const path = new Path2D(rendered.d)
       if (rendered.isFilledPolygon) {
-        ctx.fillStyle = rendered.color || '#18181b'
+        ctx.fillStyle = strokeColor
         ctx.fill(path)
       } else {
-        ctx.strokeStyle = rendered.color || '#18181b'
+        ctx.strokeStyle = strokeColor
         ctx.lineWidth = rendered.strokeWidth || 3
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
@@ -560,11 +1246,224 @@ export async function renderCutToCanvas(
     ctx.restore()
   }
 
-  for (const ov of cut.visuals.overlays) {
-    drawOverlayToCanvas(ctx, ov, width, height)
+  if (!cleanKeyframe) {
+    const visibleOverlays = formatId
+      ? getVisibleOverlaysForFormat(cut, formatId)
+      : cut.visuals.overlays
+    for (const ov of visibleOverlays) {
+      drawOverlayToCanvas(ctx, ov, width, height)
+    }
   }
 
   return canvas
+}
+
+async function renderCutSeparatedLayers(
+  cut: StoryboardCut,
+  index: number,
+  total: number,
+  width: number,
+  bgColor: string,
+  formatId: FrameieaFormatId,
+  lang: Lang,
+): Promise<{
+  width: number
+  height: number
+  baseCanvas: HTMLCanvasElement
+  sketchCanvas?: HTMLCanvasElement
+  overlaysCanvas?: HTMLCanvasElement
+}> {
+  const ratio = cut.direction.aspectRatio ?? getFormatMeta(formatId).targetAspectRatio
+  const height = Math.round(width * aspectRatioHeightFactor(ratio))
+
+  const baseCanvas = document.createElement('canvas')
+  baseCanvas.width = width
+  baseCanvas.height = height
+  const bctx = baseCanvas.getContext('2d')!
+  bctx.fillStyle = bgColor
+  bctx.fillRect(0, 0, width, height)
+
+  let imageDrawn = false
+  const visual = getActiveCutVisual(cut)
+  if (visual?.url && visual.kind === 'image') {
+    try {
+      const img = await loadImage(visual.url)
+      const scale = Math.max(width / img.width, height / img.height)
+      const dw = img.width * scale
+      const dh = img.height * scale
+      bctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh)
+      imageDrawn = true
+    } catch {
+      imageDrawn = false
+    }
+  }
+  if (!imageDrawn) {
+    drawStoryBeatCard(bctx, cut, index, total, width, height, bgColor, formatId, lang)
+  }
+
+  let sketchCanvas: HTMLCanvasElement | undefined
+  if (cut.visuals.sketch?.strokes.length) {
+    sketchCanvas = document.createElement('canvas')
+    sketchCanvas.width = width
+    sketchCanvas.height = height
+    const sctx = sketchCanvas.getContext('2d')!
+    const [, , vbW, vbH] = parseSketchViewBox(cut.visuals.sketch.viewBox)
+    sctx.save()
+    sctx.scale(width / vbW, height / vbH)
+    for (const s of cut.visuals.sketch.strokes) {
+      const rendered = renderSketchStroke(s)
+      if (!rendered?.d) continue
+      const path = new Path2D(rendered.d)
+      if (rendered.isFilledPolygon) {
+        sctx.fillStyle = rendered.color || '#18181b'
+        sctx.fill(path)
+      } else {
+        sctx.strokeStyle = rendered.color || '#18181b'
+        sctx.lineWidth = rendered.strokeWidth || 3
+        sctx.lineCap = 'round'
+        sctx.lineJoin = 'round'
+        sctx.stroke(path)
+      }
+    }
+    sctx.restore()
+  }
+
+  let overlaysCanvas: HTMLCanvasElement | undefined
+  if (cut.visuals.overlays.some((ov) => ov.text?.trim())) {
+    overlaysCanvas = document.createElement('canvas')
+    overlaysCanvas.width = width
+    overlaysCanvas.height = height
+    const octx = overlaysCanvas.getContext('2d')!
+    for (const ov of cut.visuals.overlays) {
+      drawOverlayToCanvas(octx, ov, width, height)
+    }
+  }
+
+  return { width, height, baseCanvas, sketchCanvas, overlaysCanvas }
+}
+
+async function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+  const blob = await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/png'))
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+export async function exportLayeredPsd(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<AdapterLossReport> {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const widthPx = effectiveFormat === 'webtoon' ? 800 : 1280
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const renderedLayersByCutId: Record<string, PsdCutRenderedLayers> = {}
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+      },
+    }
+    const layers = await renderCutSeparatedLayers(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      widthPx,
+      bg,
+      effectiveFormat,
+      lang,
+    )
+    const baseImg = layers.baseCanvas.getContext('2d')!.getImageData(0, 0, layers.width, layers.height)
+    const sketchImg = layers.sketchCanvas
+      ? layers.sketchCanvas.getContext('2d')!.getImageData(0, 0, layers.width, layers.height)
+      : undefined
+    const overlaysImg = layers.overlaysCanvas
+      ? layers.overlaysCanvas.getContext('2d')!.getImageData(0, 0, layers.width, layers.height)
+      : undefined
+
+    renderedLayersByCutId[cut.id] = {
+      width: layers.width,
+      height: layers.height,
+      baseImageData: { width: baseImg.width, height: baseImg.height, data: baseImg.data },
+      ...(sketchImg
+        ? { sketchImageData: { width: sketchImg.width, height: sketchImg.height, data: sketchImg.data } }
+        : {}),
+      ...(overlaysImg
+        ? {
+            overlaysImageData: {
+              width: overlaysImg.width,
+              height: overlaysImg.height,
+              data: overlaysImg.data,
+            },
+          }
+        : {}),
+    }
+  }
+
+  const res = exportStoryboardToPsd(doc, {
+    formatId: effectiveFormat,
+    widthPx,
+    renderedLayersByCutId,
+  })
+  const blob = new Blob([res.output as BlobPart], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-layered')
+  triggerDownload(blob, `${safeTitle}${res.suggestedExtension}`)
+  return res.report
+}
+
+export async function exportOpenRasterOra(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<AdapterLossReport> {
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const widthPx = effectiveFormat === 'webtoon' ? 800 : 1280
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const renderedPngsByCutId: Record<string, OraCutRenderedPngs> = {}
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+      },
+    }
+    const layers = await renderCutSeparatedLayers(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      widthPx,
+      bg,
+      effectiveFormat,
+      lang,
+    )
+    renderedPngsByCutId[cut.id] = {
+      height: layers.height,
+      basePng: await canvasToPngBytes(layers.baseCanvas),
+      ...(layers.sketchCanvas ? { sketchPng: await canvasToPngBytes(layers.sketchCanvas) } : {}),
+      ...(layers.overlaysCanvas
+        ? { overlaysPng: await canvasToPngBytes(layers.overlaysCanvas) }
+        : {}),
+    }
+  }
+
+  const res = await exportStoryboardToOpenRaster(doc, {
+    formatId: effectiveFormat,
+    widthPx,
+    renderedPngsByCutId,
+  })
+  const blob = new Blob([res.output as BlobPart], { type: res.mimeType })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-layered')
+  triggerDownload(blob, `${safeTitle}.ora`)
+  return res.report
 }
 
 export async function exportWebtoonZip(
@@ -626,7 +1525,8 @@ export async function exportWebtoonZip(
     slice.width = sliceWidth
     slice.height = sh
     slice.getContext('2d')!.drawImage(master, 0, sy, sliceWidth, sh, 0, 0, sliceWidth, sh)
-    const blob = await new Promise<Blob>((res) => slice.toBlob((b) => res(b!), 'image/png'))
+    const rawBlob = await new Promise<Blob>((res) => slice.toBlob((b) => res(b!), 'image/png'))
+    const blob = idx === 1 ? await embedStoryboardIntoPngBlob(rawBlob, doc) : rawBlob
     zip.file(`cut_slice_${String(idx).padStart(3, '0')}.png`, blob)
     idx += 1
   }
@@ -669,13 +1569,199 @@ export async function exportCutsPngZip(
       effectiveFormat,
       lang,
     )
-    const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'))
+    const rawBlob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'))
+    const blob = i === 0 ? await embedStoryboardIntoPngBlob(rawBlob, doc) : rawBlob
     zip.file(`CUT_${String(i + 1).padStart(3, '0')}.png`, blob)
   }
 
   const zipBlob = await zip.generateAsync({ type: 'blob' })
   const safeTitle = safeFilenameBase(doc.title, 'frameiea-cuts')
   triggerDownload(zipBlob, `${safeTitle}_cuts.zip`)
+}
+
+/**
+ * Exports a single shareable storyboard contact-sheet PNG with the full AUF v2 storyboard
+ * embedded inside its PNG `tEXt` chunk (ComfyUI-style drag-and-drop remix).
+ */
+export async function exportStoryboardSheetPng(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<void> {
+  if (doc.cuts.length === 0) return
+
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const dark = doc.webtoonBackground === 'dark'
+  const sheetBg = dark ? '#09090b' : '#f8fafc'
+  const cardBg = dark ? '#18181b' : '#ffffff'
+  const borderCol = dark ? '#27272a' : '#e2e8f0'
+  const titleCol = dark ? '#f4f4f5' : '#0f172a'
+  const mutedCol = dark ? '#a1a1aa' : '#64748b'
+
+  const cols = doc.cuts.length === 1 ? 1 : 2
+  const padding = 44
+  const gap = 28
+  const cardWidth = cols === 1 ? 820 : 580
+  const sheetWidth = padding * 2 + cardWidth * cols + gap * (cols - 1)
+  const headerHeight = doc.styleBible?.visualStyle ? 132 : 104
+  const footerHeight = 62
+  const captionHeight = 86
+
+  const renderedPanels: { canvas: HTMLCanvasElement; cut: StoryboardCut; idx: number }[] = []
+  const panelRenderWidth = cardWidth - 24
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+        durationMs: view?.effectiveDurationMs ?? projection.meta.defaultDurationMs,
+      },
+    }
+    const panelCanvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      panelRenderWidth,
+      dark ? '#09090b' : '#ffffff',
+      effectiveFormat,
+      lang,
+    )
+    renderedPanels.push({ canvas: panelCanvas, cut: cutForRender, idx: i })
+  }
+
+  const rowHeights: number[] = []
+  for (let r = 0; r < Math.ceil(renderedPanels.length / cols); r += 1) {
+    let maxH = 0
+    for (let c = 0; c < cols; c += 1) {
+      const item = renderedPanels[r * cols + c]
+      if (!item) continue
+      const cappedPanelH = Math.min(item.canvas.height, 640)
+      maxH = Math.max(maxH, cappedPanelH + captionHeight + 24)
+    }
+    rowHeights.push(maxH)
+  }
+
+  const totalBodyHeight =
+    rowHeights.reduce((sum, h) => sum + h, 0) + Math.max(0, rowHeights.length - 1) * gap
+  const sheetHeight = padding + headerHeight + totalBodyHeight + footerHeight + padding
+
+  const sheet = document.createElement('canvas')
+  sheet.width = sheetWidth
+  sheet.height = sheetHeight
+  const ctx = sheet.getContext('2d')!
+
+  ctx.fillStyle = sheetBg
+  ctx.fillRect(0, 0, sheetWidth, sheetHeight)
+
+  // Header
+  ctx.fillStyle = titleCol
+  ctx.font = '700 30px system-ui, -apple-system, sans-serif'
+  ctx.fillText(doc.title || 'Untitled Storyboard', padding, padding + 32, sheetWidth - padding * 2)
+
+  ctx.fillStyle = '#4f46e5'
+  ctx.font = '600 14px system-ui, -apple-system, sans-serif'
+  const metaLine = `${effectiveFormat.toUpperCase()} · ${projection.meta.targetAspectRatio} · ${doc.cuts.length} CUTS · ${formatTimecode(projection.totalDurationMs)}`
+  ctx.fillText(metaLine, padding, padding + 64)
+
+  if (doc.styleBible?.visualStyle) {
+    ctx.fillStyle = mutedCol
+    ctx.font = '400 13px system-ui, -apple-system, sans-serif'
+    const styleText = `Style Bible: ${doc.styleBible.visualStyle}`
+    ctx.fillText(styleText.slice(0, 140), padding, padding + 92, sheetWidth - padding * 2)
+  }
+
+  // Divider
+  ctx.strokeStyle = borderCol
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(padding, padding + headerHeight - 16)
+  ctx.lineTo(sheetWidth - padding, padding + headerHeight - 16)
+  ctx.stroke()
+
+  // Cards grid
+  let cursorY = padding + headerHeight
+  for (let r = 0; r < rowHeights.length; r += 1) {
+    const rowH = rowHeights[r]
+    for (let c = 0; c < cols; c += 1) {
+      const item = renderedPanels[r * cols + c]
+      if (!item) continue
+      const x = padding + c * (cardWidth + gap)
+      const y = cursorY
+
+      drawRoundRect(ctx, x, y, cardWidth, rowH, 16)
+      ctx.fillStyle = cardBg
+      ctx.fill()
+      ctx.strokeStyle = borderCol
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+
+      const panelMaxH = rowH - captionHeight - 24
+      const scale = Math.min(1, panelMaxH / item.canvas.height)
+      const drawW = Math.round(item.canvas.width * scale)
+      const drawH = Math.round(item.canvas.height * scale)
+      const imgX = x + Math.round((cardWidth - drawW) / 2)
+      const imgY = y + 12
+
+      ctx.save()
+      drawRoundRect(ctx, imgX, imgY, drawW, drawH, 10)
+      ctx.clip()
+      ctx.drawImage(item.canvas, imgX, imgY, drawW, drawH)
+      ctx.restore()
+
+      // Cut metadata & beat caption
+      const textY = y + rowH - captionHeight + 14
+      const shotLabel = [
+        `CUT ${String(item.idx + 1).padStart(2, '0')}`,
+        item.cut.direction.shotSize,
+        item.cut.direction.cameraMove,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+
+      ctx.fillStyle = '#4f46e5'
+      ctx.font = '700 13px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.fillText(shotLabel, x + 16, textY)
+
+      const beatSummary =
+        item.cut.narrative.action.trim() ||
+        item.cut.narrative.dialogue.trim() ||
+        item.cut.narrative.narration.trim() ||
+        '—'
+      ctx.fillStyle = titleCol
+      ctx.font = '500 13px system-ui, -apple-system, sans-serif'
+      const lines = wrapCanvasText(ctx, beatSummary, cardWidth - 32, 2)
+      lines.forEach((line, lineIdx) => {
+        ctx.fillText(line, x + 16, textY + 22 + lineIdx * 18)
+      })
+
+      if (item.cut.narrative.dialogue.trim()) {
+        ctx.fillStyle = mutedCol
+        ctx.font = 'italic 12px system-ui, -apple-system, sans-serif'
+        const dialLine = `"${item.cut.narrative.dialogue.trim()}"`.slice(0, 72)
+        ctx.fillText(dialLine, x + 16, textY + 60, cardWidth - 32)
+      }
+    }
+    cursorY += rowH + gap
+  }
+
+  // Viral Remix Footer
+  const footerY = sheetHeight - padding - 12
+  ctx.fillStyle = mutedCol
+  ctx.font = '600 13px system-ui, -apple-system, sans-serif'
+  ctx.fillText(
+    'Made with Frameiea (frameiea.com) · Drop this PNG into Frameiea to edit & remix',
+    padding,
+    footerY,
+  )
+
+  const rawBlob = await new Promise<Blob>((res) => sheet.toBlob((b) => res(b!), 'image/png'))
+  const remixBlob = await embedStoryboardIntoPngBlob(rawBlob, doc)
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-storyboard')
+  triggerDownload(remixBlob, `${safeTitle}_remix_sheet.png`)
 }
 
 export function exportSrtSubtitles(
@@ -754,11 +1840,6 @@ export function exportMarkdownShotlist(
   triggerDownload(blob, `${safeTitle}_shotlist.md`)
 }
 
-function escapeCsvCell(value: string): string {
-  const safe = value.replace(/"/g, '""')
-  return `"${safe}"`
-}
-
 export function exportCsvShotlist(
   doc: StoryboardDocument,
   formatId?: FrameieaFormatId,
@@ -766,45 +1847,7 @@ export function exportCsvShotlist(
   if (doc.cuts.length === 0) return
 
   const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
-  const projection = projectStoryForFormat(doc, effectiveFormat)
-
-  const header = [
-    'Cut',
-    'Timecode',
-    'Act',
-    'Shot',
-    'Angle',
-    'Move',
-    'Aspect',
-    'Duration(s)',
-    'Action',
-    'Dialogue',
-    'Narration',
-    'SFX',
-    'ExternalBrief',
-  ]
-  const rows = doc.cuts.map((cut, idx) => {
-    const view = projection.cuts[idx]
-    return [
-      `CUT_${String(idx + 1).padStart(3, '0')}`,
-      view ? formatTimecode(view.timecodeStartMs) : '00:00.0',
-      cut.narrative.act || '',
-      cut.direction.shotSize || 'MS',
-      cut.direction.cameraAngle || '',
-      cut.direction.cameraMove || '',
-      view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
-      ((view?.effectiveDurationMs ?? 2500) / 1000).toFixed(1),
-      cut.narrative.action || '',
-      cut.narrative.dialogue || '',
-      cut.narrative.narration || '',
-      cut.narrative.sfx || '',
-      cut.externalBrief || '',
-    ]
-      .map(escapeCsvCell)
-      .join(',')
-  })
-
-  const csv = `\uFEFF${[header.join(','), ...rows].join('\r\n')}`
+  const { output: csv } = exportStoryboardToConformCsv(doc, { formatId: effectiveFormat })
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
   const safeTitle = safeFilenameBase(doc.title, 'frameiea-shotlist')
   triggerDownload(blob, `${safeTitle}_shotlist.csv`)
@@ -814,14 +1857,462 @@ export function exportBatchPrompts(
   doc: StoryboardDocument,
   target: ExternalHandoffTarget,
   formatId?: FrameieaFormatId,
+  mode: PromptOutputMode = 'structured',
 ): void {
   if (doc.cuts.length === 0) return
   const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
-  const content = formatAllCutsForExternalTool(doc, target, { formatId: effectiveFormat })
+  const content = formatAllCutsForExternalTool(doc, target, { formatId: effectiveFormat, mode })
   const isJson = target === 'comfy_external'
   const ext = isJson ? 'json' : 'txt'
   const mime = isJson ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8'
   const blob = new Blob([content], { type: mime })
   const safeTitle = safeFilenameBase(doc.title, 'frameiea-prompts')
-  triggerDownload(blob, `${safeTitle}_${target}.${ext}`)
+  const modeSuffix = !isJson && mode !== 'structured' ? `_${mode}` : ''
+  triggerDownload(blob, `${safeTitle}_${target}${modeSuffix}.${ext}`)
+}
+
+/**
+ * Exports a single cut's clean reference keyframe PNG (omitting speech bubbles & subtitle chrome)
+ * for direct Image-to-Video / First-Last-Frame upload into Veo 3.1, Kling 3.0, Seedance 2.5,
+ * Hailuo, Runway Gen-4.5, or Sora.
+ */
+export async function exportCleanKeyframePng(
+  doc: StoryboardDocument,
+  cutIndex: number,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<void> {
+  const cut = doc.cuts[cutIndex]
+  if (!cut) return
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const view = projection.cuts[cutIndex]
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+  const cutForRender: StoryboardCut = {
+    ...cut,
+    direction: {
+      ...cut.direction,
+      aspectRatio: view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio,
+      durationMs: view?.effectiveDurationMs ?? projection.meta.defaultDurationMs,
+    },
+  }
+  const canvas = await renderCutToCanvas(
+    cutForRender,
+    cutIndex,
+    doc.cuts.length,
+    1280,
+    bg,
+    effectiveFormat,
+    lang,
+    { cleanKeyframe: true },
+  )
+  const blob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'))
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea')
+  const code = `CUT_${String(cutIndex + 1).padStart(3, '0')}`
+  triggerDownload(blob, `${safeTitle}_${code}_keyframe.png`)
+}
+
+/**
+ * Exports a complete Universal AI Video Production Pack (.zip) tailored to any of the 6 engines:
+ * Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo (MiniMax), Runway Gen-4.5, or OpenAI Sora.
+ * Bundles clean keyframe PNGs (I2V / FLF2V / Ingredients), paste-ready prompts, multi-shot
+ * sequences, universal `manifest.json`, and lossless `board.auf.json`.
+ */
+export async function exportAiVideoPackZip(
+  doc: StoryboardDocument,
+  engineId: AiVideoEngineId,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+): Promise<void> {
+  if (doc.cuts.length === 0) return
+
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const spec = AI_VIDEO_ENGINE_SPECS[engineId]
+  const manifest = compileUniversalAiVideoManifest(doc, engineId, { formatId: effectiveFormat })
+  const pastePrompts = formatAllCutsForExternalTool(doc, engineId, {
+    formatId: effectiveFormat,
+    mode: 'paste_ready',
+  })
+  const multiShotPrompts = formatAllCutsForExternalTool(doc, engineId, {
+    formatId: effectiveFormat,
+    mode: 'multishot',
+  })
+
+  const zip = new JSZip()
+  const bg = doc.webtoonBackground === 'dark' ? '#09090b' : '#ffffff'
+
+  const readmeLines = [
+    `Frameiea Universal AI Video Production Pack — ${spec.name}`,
+    '================================================================',
+    `Project: ${doc.title || 'Untitled Storyboard'}`,
+    `Engine: ${spec.name} (${spec.vendor})`,
+    `Syntax: ${spec.syntaxHighlight}`,
+    `Clip Buckets: ${spec.durationBucketsSec.map((s) => `${s}s`).join(' / ')}`,
+    `Supported Ratios: ${spec.supportedRatios.join(' / ')}`,
+    `Native Audio: ${spec.nativeAudio ? 'Yes' : 'No (pair with .srt / external audio)'}`,
+    `First/Last Frame (FLF2V): ${spec.firstLastFrame ? 'Supported' : 'No'}`,
+    `Multi-Shot / Storyboard: ${spec.multiShot ? `Up to ${spec.maxMultiShotCuts} shots / ${spec.maxMultiShotSec}s per pass (${manifest.multiShotPasses.length} pass(es))` : 'Single-shot / Scene Extension chain'}`,
+    '',
+    'Files included:',
+    `  1. prompts_${engineId}_paste.txt      — Clean 1-click copy-paste prompts per cut`,
+    `  2. prompts_${engineId}_multishot.txt  — Multi-Shot / Storyboard / FLF2V pass prompts`,
+    '  3. manifest.json                      — Machine-readable AUF AI Video Pack JSON (for API/batch scripts)',
+    '  4. keyframes/CUT_001.png ...          — Clean reference keyframes (no speech bubbles/HUD) for I2V / FLF2V',
+    '  5. board.auf.json                     — Lossless AUF v3 storyboard backup',
+    ...(manifest.compatibility.warnings.length > 0
+      ? ['', 'Compatibility Notes:', ...manifest.compatibility.warnings.map((w) => `  - ${w}`)]
+      : []),
+    '',
+    'Round-trip tip: Drop generated MP4/WebM clips named CUT_001.mp4, CUT_002.mp4, ... back into Frameiea to preview the full animatic!',
+  ]
+
+  zip.file('README.txt', `${readmeLines.join('\n')}\n`)
+  zip.file(`prompts_${engineId}_paste.txt`, `${pastePrompts}\n`)
+  zip.file(`prompts_${engineId}_multishot.txt`, `${multiShotPrompts}\n`)
+  zip.file('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`)
+  zip.file('board.auf.json', `${serializeStoryboardDocument(doc, { pretty: true })}\n`)
+
+  const keyframesFolder = zip.folder('keyframes')!
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const entry = manifest.cuts[i]
+    const engineRatio = resolveEngineAspectRatio(entry.aspectRatio, engineId).resolved
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: engineRatio,
+        durationMs: entry.durationMs,
+      },
+    }
+    const canvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      1280,
+      bg,
+      effectiveFormat,
+      lang,
+      { cleanKeyframe: true },
+    )
+    const pngBlob = await new Promise<Blob>((res) => canvas.toBlob((b) => res(b!), 'image/png'))
+    keyframesFolder.file(`${entry.cutCode}.png`, pngBlob)
+  }
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-ai-video')
+  triggerDownload(zipBlob, `${safeTitle}_${engineId}_pack.zip`)
+}
+
+export interface AnimaticVideoProgress {
+  currentCut: number
+  totalCuts: number
+  percent: number
+}
+
+function getAnimaticVideoSize(ratio: StoryboardAspectRatio): { width: number; height: number } {
+  switch (ratio) {
+    case '16:9':
+      return { width: 1280, height: 720 }
+    case '9:16':
+      return { width: 720, height: 1280 }
+    case '1:1':
+      return { width: 1080, height: 1080 }
+    case '4:3':
+      return { width: 960, height: 720 }
+    case 'webtoon':
+    default:
+      return { width: 810, height: 1080 }
+  }
+}
+
+export function isAnimaticVideoSupported(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return false
+  if (typeof MediaRecorder === 'undefined') return false
+  const probe = document.createElement('canvas')
+  return typeof probe.captureStream === 'function'
+}
+
+export async function exportAnimaticWebm(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+  onProgress?: (p: AnimaticVideoProgress) => void,
+): Promise<{ bytes: number; durationMs: number; mimeType: string }> {
+  if (doc.cuts.length === 0) {
+    throw new Error(t(lang, 'export.noCutsError'))
+  }
+  if (!isAnimaticVideoSupported()) {
+    throw new Error(t(lang, 'animatic.exportUnsupported'))
+  }
+
+  const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
+  const projection = projectStoryForFormat(doc, effectiveFormat)
+  const { width, height } = getAnimaticVideoSize(projection.meta.targetAspectRatio)
+
+  // Pre-render every cut onto offscreen canvases so recording stays silky-smooth
+  const renderedFrames: Array<{
+    canvas: HTMLCanvasElement
+    durationMs: number
+    startMs: number
+    cutIndex: number
+  }> = []
+
+  for (let i = 0; i < doc.cuts.length; i += 1) {
+    const cut = doc.cuts[i]
+    const view = projection.cuts[i]
+    const ratio = view?.effectiveAspectRatio ?? projection.meta.targetAspectRatio
+    const durationMs = Math.max(300, view?.effectiveDurationMs ?? projection.meta.defaultDurationMs)
+    const cutForRender: StoryboardCut = {
+      ...cut,
+      direction: {
+        ...cut.direction,
+        aspectRatio: ratio,
+        durationMs,
+      },
+    }
+    const frameCanvas = await renderCutToCanvas(
+      cutForRender,
+      i,
+      doc.cuts.length,
+      width,
+      '#09090b',
+      effectiveFormat,
+      lang,
+    )
+    renderedFrames.push({
+      canvas: frameCanvas,
+      durationMs,
+      startMs: view?.timecodeStartMs ?? 0,
+      cutIndex: i,
+    })
+    onProgress?.({
+      currentCut: i + 1,
+      totalCuts: doc.cuts.length,
+      percent: Math.round(((i + 1) / doc.cuts.length) * 20),
+    })
+  }
+
+  const totalDurationMs = renderedFrames.reduce((sum, f) => sum + f.durationMs, 0)
+  const stage = document.createElement('canvas')
+  stage.width = width
+  stage.height = height
+  const ctx = stage.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D context unavailable')
+
+  // Optionally decode & schedule non-muted AUF v3 audioTracks via Web Audio API
+  let audioCtx: AudioContext | null = null
+  const activeAudioClips: Array<{
+    buffer: AudioBuffer
+    offsetSec: number
+    gainLinear: number
+    loop: boolean
+  }> = []
+
+  const nonMutedTracks = (doc.audioTracks ?? []).filter(
+    (tr) => !tr.muted && tr.clips.length > 0,
+  )
+  const AudioCtxCtor =
+    typeof window !== 'undefined'
+      ? (window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)
+      : undefined
+
+  if (nonMutedTracks.length > 0 && AudioCtxCtor) {
+    try {
+      audioCtx = new AudioCtxCtor()
+      const cutStartSecById = new Map<string, number>()
+      for (let i = 0; i < doc.cuts.length; i += 1) {
+        cutStartSecById.set(doc.cuts[i].id, (renderedFrames[i]?.startMs ?? 0) / 1000)
+      }
+
+      for (const track of nonMutedTracks) {
+        for (const clip of track.clips) {
+          if (!clip.uri) continue
+          try {
+            let arrBuf: ArrayBuffer | null = null
+            const assetBytes = await resolveAssetBytesForPack(clip.uri, assetStore)
+            if (assetBytes) {
+              const copy = new Uint8Array(assetBytes.bytes.byteLength)
+              copy.set(assetBytes.bytes)
+              arrBuf = copy.buffer
+            } else {
+              const resolvedUrl = await resolveRenderableMediaUrl(clip.uri, assetStore)
+              const resp = await fetch(resolvedUrl)
+              if (resp.ok) arrBuf = await resp.arrayBuffer()
+            }
+            if (!arrBuf) continue
+            const decoded = await audioCtx.decodeAudioData(arrBuf.slice(0))
+            const offsetSec =
+              clip.cutId && cutStartSecById.has(clip.cutId)
+                ? cutStartSecById.get(clip.cutId)!
+                : Math.max(0, clip.startMs / 1000)
+            const gainDb = typeof clip.gainDb === 'number' ? clip.gainDb : 0
+            const gainLinear = Math.pow(10, gainDb / 20)
+            activeAudioClips.push({
+              buffer: decoded,
+              offsetSec,
+              gainLinear,
+              loop: track.role === 'music',
+            })
+          } catch {
+            // Skip unreadable or unsupported audio clips gracefully
+          }
+        }
+      }
+    } catch {
+      audioCtx?.close().catch(() => {})
+      audioCtx = null
+    }
+  }
+
+  const hasAudioMix = Boolean(audioCtx && activeAudioClips.length > 0)
+  const preferredMimes = hasAudioMix
+    ? [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ]
+    : [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ]
+  const mimeType =
+    preferredMimes.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ??
+    'video/webm'
+
+  const videoStream = stage.captureStream(30)
+  const audioSources: AudioBufferSourceNode[] = []
+  let stream: MediaStream = videoStream
+
+  if (hasAudioMix && audioCtx) {
+    const dest = audioCtx.createMediaStreamDestination()
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume().catch(() => {})
+    }
+    const baseTime = audioCtx.currentTime + 0.05
+    const totalSec = totalDurationMs / 1000
+    for (const item of activeAudioClips) {
+      const srcNode = audioCtx.createBufferSource()
+      srcNode.buffer = item.buffer
+      srcNode.loop = item.loop
+      const gainNode = audioCtx.createGain()
+      gainNode.gain.value = item.gainLinear
+      srcNode.connect(gainNode)
+      gainNode.connect(dest)
+      srcNode.start(baseTime + item.offsetSec)
+      srcNode.stop(baseTime + totalSec + 0.1)
+      audioSources.push(srcNode)
+    }
+    stream = new MediaStream([
+      ...videoStream.getVideoTracks(),
+      ...dest.stream.getAudioTracks(),
+    ])
+  }
+
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 4_500_000,
+  })
+  const chunks: BlobPart[] = []
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data)
+  }
+
+  const drawAt = (frame: (typeof renderedFrames)[number], elapsedMs: number) => {
+    ctx.fillStyle = '#09090b'
+    ctx.fillRect(0, 0, width, height)
+
+    const scale = Math.min(width / frame.canvas.width, height / frame.canvas.height)
+    const dw = frame.canvas.width * scale
+    const dh = frame.canvas.height * scale
+    ctx.drawImage(frame.canvas, (width - dw) / 2, (height - dh) / 2, dw, dh)
+
+    // Subtle top-right timecode pill
+    const tcText = `CUT ${String(frame.cutIndex + 1).padStart(2, '0')}/${String(renderedFrames.length).padStart(2, '0')} · ${formatTimecode(elapsedMs)}`
+    const pillFontPx = Math.max(14, Math.round(Math.min(width, height) * 0.02))
+    ctx.save()
+    ctx.font = `600 ${pillFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`
+    const tw = ctx.measureText(tcText).width
+    const padX = Math.round(pillFontPx * 0.8)
+    const pillH = Math.round(pillFontPx * 1.9)
+    const pillW = tw + padX * 2
+    const pillX = width - pillW - 20
+    const pillY = 18
+    drawRoundRect(ctx, pillX, pillY, pillW, pillH, 999)
+    ctx.fillStyle = 'rgba(9, 9, 11, 0.72)'
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = '#e4e4e7'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(tcText, pillX + pillW / 2, pillY + pillH / 2)
+
+    // Crisp bottom progress bar
+    const progress = totalDurationMs > 0 ? Math.min(1, elapsedMs / totalDurationMs) : 1
+    const barH = Math.max(6, Math.round(height * 0.007))
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
+    ctx.fillRect(0, height - barH, width, barH)
+    const grad = ctx.createLinearGradient(0, 0, width, 0)
+    grad.addColorStop(0, '#38bdf8')
+    grad.addColorStop(1, '#2563eb')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, height - barH, Math.round(width * progress), barH)
+    ctx.restore()
+  }
+
+  const recordingDone = new Promise<Blob>((resolve, reject) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
+    recorder.onerror = () => reject(new Error('Animatic video recording failed.'))
+  })
+
+  // Draw initial frame before starting so frame 0 is crisp
+  drawAt(renderedFrames[0], 0)
+  recorder.start(250)
+
+  let elapsed = 0
+  const tickMs = 1000 / 30
+
+  for (const frame of renderedFrames) {
+    const segStart = performance.now()
+    while (true) {
+      const localElapsed = performance.now() - segStart
+      const clampedLocal = Math.min(frame.durationMs, localElapsed)
+      drawAt(frame, elapsed + clampedLocal)
+      onProgress?.({
+        currentCut: frame.cutIndex + 1,
+        totalCuts: renderedFrames.length,
+        percent: Math.min(99, 20 + Math.round(((elapsed + clampedLocal) / Math.max(1, totalDurationMs)) * 79)),
+      })
+      if (localElapsed >= frame.durationMs) break
+      await new Promise((r) => setTimeout(r, Math.min(tickMs, frame.durationMs - localElapsed)))
+    }
+    elapsed += frame.durationMs
+  }
+
+  drawAt(renderedFrames[renderedFrames.length - 1], totalDurationMs)
+  recorder.stop()
+  const blob = await recordingDone
+  for (const srcNode of audioSources) {
+    try {
+      srcNode.stop()
+    } catch {
+      // ignore already-stopped audio nodes
+    }
+  }
+  if (audioCtx) {
+    await audioCtx.close().catch(() => {})
+  }
+  for (const track of stream.getTracks()) track.stop()
+
+  onProgress?.({ currentCut: renderedFrames.length, totalCuts: renderedFrames.length, percent: 100 })
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-animatic')
+  triggerDownload(blob, `${safeTitle}_${effectiveFormat}_animatic.webm`)
+
+  return { bytes: blob.size, durationMs: totalDurationMs, mimeType }
 }

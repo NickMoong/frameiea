@@ -45,7 +45,7 @@ Write your scenes and dialogue first, drop in reference images or simple framing
 | :---: | :--- | :--- |
 | **1. Write** | Paste a script or add cuts one by one | Auto-splits dialogue, narration, and SFX into structured cuts & speech bubbles |
 | **2. Frame** | Paste images (`Ctrl+V`), drop framing stamps, or sketch lightly | Live **Canvas**, **Board**, and **Webtoon Scroll** views + video-style timing preview |
-| **3. Export** | Pick your format and export in one click | **Webtoon Sliced PNGs**, **PDF**, **`.srt` Subtitles**, **Shotlists (CSV/MD)**, or **AI Prompts** (Midjourney, Kling, Runway, Veo, ComfyUI) |
+| **3. Export & Share** | Pick your format and export or share in one click | **Remixable Storyboard PNG** *(drag back to edit)*, **Webtoon Sliced PNGs**, **Zero-Server Share Links**, **PDF**, **`.srt` Subtitles**, **Shotlists**, or **Universal AI Video Packs** (Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora, Midjourney, ComfyUI) |
 
 ---
 
@@ -76,6 +76,22 @@ Write your story once, then switch formats anytime. Built-in checks catch common
 | **Animation** | `4:3` | Classic storyboard framing and timing preview |
 
 *Creating with AI?* Set a shared **Style Guide** and **Character Notes** once to keep every cut consistent across AI image and video tools.
+
+---
+
+## 🔗 Zero-Server Remix & AI Agent Integration (Claude Code + Antigravity)
+
+- **Remixable PNGs (ComfyUI-style):** Export a single **Remixable Storyboard Sheet PNG** (or Webtoon/Cut PNG ZIP). The full `.auf.json` storyboard is embedded inside the PNG metadata—drag any Frameiea PNG back into the browser to preview, play, and remix it instantly.
+- **Read-Only Animatic Share Links (`#share=`):** Share compressed, zero-backend URLs. Recipients can play the animatic, inspect cuts, copy AI prompts, and click **Open & Remix** without overwriting their local workspace.
+- **Official Claude Code & Antigravity Plugin + Zero-Dependency MCP Server:** Connect your coding or creative agent directly to local `board.auf.json` folders, compile 6-engine AI video manifests (**Google Veo 3.1, Kling 3.0, Seedance 2.5, Hailuo, Runway Gen-4.5, OpenAI Sora**), attach rendered `.mp4` takes back onto cuts, and export OpenTimelineIO (`.otio`) / `.srt` — see [`mcp/README.md`](mcp/README.md).
+
+```bash
+# Claude Code (installs MCP server + Storyboard & 6-Engine AI Video skills)
+/plugin install frameiea --marketplace NickMoong/frameiea
+
+# Google Antigravity (installs MCP server + Skills directly from GitHub)
+agy plugin install https://github.com/NickMoong/frameiea
+```
 
 ---
 
@@ -137,7 +153,7 @@ npm run build       # Production static bundle (dist/)
 npm run test:e2e    # Playwright E2E tests
 ```
 
-- **Open Standard:** Projects import/export as lossless **AUF v2 (`.auf.json`)** ([spec](docs/AUF_V2_SPEC.md), compatible with [Aether AI](https://nickmoong.com)).
+- **Open Standard:** Projects import/export as lossless **AUF v2 (`.auf.json`)** ([spec](docs/AUF_V2_SPEC.md)) — portable, vendor-neutral JSON for any storyboard or AI pipeline.
 - **Deployment:** Static builds (`dist/`) auto-deploy to GitHub Pages via `.github/workflows/deploy.yml`.
 
 </details>

@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frameiea Social Command Center</title>
+    <link rel="icon" type="image/svg+xml" href="/public-assets/favicon.svg" />
+    <style>
+      :root {
+        --bg: #09090b;
+        --surface: #121216;
+        --surface-2: #18181f;
+        --border: #27272f;
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --sky: #38bdf8;
+        --blue: #2563eb;
+        --green: #10b981;
+        --amber: #f59e0b;
+        --red: #ef4444;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "Noto Sans KR", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      button, input, select, textarea {
+        font: inherit;
+        color: inherit;
+      }
+      .shell {
+        max-width: 1420px;
+        margin: 0 auto;
+        padding: 20px 24px 64px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 18px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .brand img {
+        width: 38px;
+        height: 38px;
+        border-radius: 10px;
+        padding: 5px;
+        background: var(--surface-2);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+      }
+      .brand h1 {
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .brand p {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 13px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+      }
+      .btn:hover { border-color: var(--sky); background: #1e2433; }
+      .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .btn-primary {
+        background: linear-gradient(135deg, var(--sky), var(--blue));
+        border-color: transparent;
+        color: #fff;
+      }
+      .btn-primary:hover { filter: brightness(1.08); background: linear-gradient(135deg, var(--sky), var(--blue)); }
+      .btn-success {
+        background: rgba(16, 185, 129, 0.18);
+        border-color: rgba(16, 185, 129, 0.45);
+        color: #6ee7b7;
+      }
+      .btn-danger {
+        background: rgba(239, 68, 68, 0.14);
+        border-color: rgba(239, 68, 68, 0.4);
+        color: #fca5a5;
+      }
+      .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+      .kpi-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .kpi {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px 16px;
+      }
+      .kpi-label { font-size: 12px; color: var(--muted); }
+      .kpi-val { font-size: 24px; font-weight: 800; margin-top: 2px; }
+      .kpi-sub { font-size: 11px; color: var(--sky); margin-top: 2px; }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+      .tab {
+        padding: 9px 16px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--muted);
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .tab.active {
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.55);
+        color: #e0f2fe;
+      }
+
+      .filter-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--muted);
+      }
+      .pill.green { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); color: #6ee7b7; }
+      .pill.sky { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.4); color: #7dd3fc; }
+      .pill.amber { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.4); color: #fcd34d; }
+      .pill.red { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.4); color: #fca5a5; }
+
+      .grid-channels {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(410px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .card-title { font-size: 16px; font-weight: 800; }
+      .card-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+      .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .field { display: flex; flex-direction: column; gap: 4px; }
+      .field.full { grid-column: 1 / -1; }
+      .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+      input[type="text"], input[type="password"], input[type="url"], input[type="datetime-local"], select, textarea {
+        width: 100%;
+        padding: 7px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #0c0c10;
+        color: var(--text);
+        font-size: 13px;
+      }
+      textarea { resize: vertical; min-height: 90px; }
+      input:focus, select:focus, textarea:focus {
+        outline: none;
+        border-color: var(--sky);
+      }
+
+      .bio-box {
+        background: #0c0c10;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+        font-size: 12px;
+        color: #d4d4d8;
+        white-space: pre-wrap;
+      }
+      .checklist {
+        font-size: 12px;
+        color: var(--muted);
+        padding-left: 16px;
+      }
+      .checklist li { margin-bottom: 4px; }
+
+      .assets-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 14px;
+      }
+      .asset-thumb {
+        width: 100%;
+        height: 190px;
+        background: #050507;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .asset-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+      .content-layout {
+        display: grid;
+        grid-template-columns: 330px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      @media (max-width: 980px) {
+        .content-layout { grid-template-columns: 1fr; }
+      }
+      .post-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-height: 75vh;
+        overflow-y: auto;
+      }
+      .post-item {
+        text-align: left;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .post-item.selected {
+        border-color: var(--sky);
+        background: #131c2e;
+      }
+      .post-item-title { font-weight: 700; font-size: 13px; }
+      .channel-checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .ch-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 9999px;
+        border: 1px solid var(--border);
+        background: #0c0c10;
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .ch-toggle.on {
+        border-color: var(--sky);
+        background: rgba(56, 189, 248, 0.16);
+        color: #e0f2fe;
+      }
+      .preview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 10px;
+      }
+      .preview-card {
+        background: #0c0c10;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .preview-text {
+        font-size: 12px;
+        color: #e4e4e7;
+        white-space: pre-wrap;
+        word-break: break-word;
+        max-height: 220px;
+        overflow-y: auto;
+      }
+      .toast {
+        position: fixed;
+        right: 22px;
+        bottom: 22px;
+        z-index: 99;
+        padding: 11px 16px;
+        border-radius: 12px;
+        background: #111827;
+        border: 1px solid rgba(56, 189, 248, 0.55);
+        color: #f4f4f5;
+        font-weight: 600;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+        max-width: 440px;
+      }
+      .log-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      .log-table th, .log-table td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .log-table th { color: var(--muted); font-weight: 700; }
+      .hidden { display: none !important; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <div class="brand">
+          <img src="/public-assets/favicon.svg" alt="Frameiea" />
+          <div>
+            <h1>Frameiea Social Command Center</h1>
+            <p>계정 생성 · 브랜드 키트 · 다채널 자동/보조 발행 허브 (로컬 전용 · 시크릿 Git 격리)</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="btn" id="btn-check-handles">🔍 핸들 가용성 일괄 점검</button>
+          <button class="btn" id="btn-gen-assets">🎨 브랜드 에셋 재생성</button>
+          <button class="btn btn-primary" id="btn-sync-site">🌐 frameiea.com/links &amp; SEO 동기화</button>
+        </div>
+      </header>
+
+      <section class="kpi-row" id="kpi-row"></section>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="accounts">1. 계정 생성 · 관리</button>
+        <button class="tab" data-tab="brand">2. 브랜드 키트 · 에셋</button>
+        <button class="tab" data-tab="content">3. 콘텐츠 큐 · 다채널 발행</button>
+        <button class="tab" data-tab="api">4. API 키 연동 · 발행 로그</button>
+      </nav>
+
+      <section id="tab-accounts"></section>
+      <section id="tab-brand" class="hidden"></section>
+      <section id="tab-content" class="hidden"></section>
+      <section id="tab-api" class="hidden"></section>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script>
+      const STATUS_LABELS = {
+        not_created: '미생성',
+        reserved: '핸들 선점',
+        profile_ready: '프로필 완료',
+        api_connected: 'API 연동',
+        active: '운영중',
+        paused: '일시중지',
+      }
+
+      const ENV_GROUPS = [
+        { channel: 'bluesky', title: 'Bluesky (AT Protocol — 무료 즉시 연동)', docs: 'https://bsky.app/settings/app-passwords', keys: ['BSKY_IDENTIFIER', 'BSKY_APP_PASSWORD'] },
+        { channel: 'x', title: 'X / Twitter (API v2 + OAuth 1.0a)', docs: 'https://developer.x.com/en/portal/dashboard', keys: ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'] },
+        { channel: 'threads', title: 'Threads (Meta Graph API)', docs: 'https://developers.facebook.com/docs/threads', keys: ['THREADS_USER_ID', 'THREADS_ACCESS_TOKEN'] },
+        { channel: 'instagram', title: 'Instagram (Graph API)', docs: 'https://developers.facebook.com/docs/instagram-platform', keys: ['INSTAGRAM_USER_ID', 'INSTAGRAM_ACCESS_TOKEN'] },
+        { channel: 'linkedin', title: 'LinkedIn (REST Posts API)', docs: 'https://www.linkedin.com/developers/apps', keys: ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_AUTHOR_URN'] },
+        { channel: 'discord', title: 'Discord (공식 Webhook)', docs: 'https://discord.com/developers/docs/resources/webhook', keys: ['DISCORD_WEBHOOK_URL'] },
+        { channel: 'devto', title: 'Dev.to (Forem API — 무료)', docs: 'https://dev.to/settings/extensions', keys: ['DEVTO_API_KEY'] },
+        { channel: 'hashnode', title: 'Hashnode (GraphQL API — 무료)', docs: 'https://hashnode.com/settings/developer', keys: ['HASHNODE_TOKEN', 'HASHNODE_PUBLICATION_ID'] },
+        { channel: 'mastodon', title: 'Mastodon (REST API — 무료)', docs: 'https://mastodon.social/settings/applications', keys: ['MASTODON_INSTANCE_URL', 'MASTODON_ACCESS_TOKEN'] },
+        { channel: 'reddit', title: 'Reddit (OAuth2 Script App)', docs: 'https://www.reddit.com/prefs/apps', keys: ['REDDIT_CLIENT_ID', 'REDDIT_CLIENT_SECRET', 'REDDIT_USERNAME', 'REDDIT_PASSWORD', 'REDDIT_USER_AGENT'] },
+      ]
+
+      let STATE = null
+      let ACTIVE_TAB = 'accounts'
+      let TIER_FILTER = 'all'
+      let SELECTED_POST_ID = null
+      let LAST_PUBLISH_RESULT = null
+
+      function esc(str) {
+        return String(str ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+      }
+
+      let toastTimer = null
+      function showToast(msg) {
+        const el = document.getElementById('toast')
+        el.textContent = msg
+        el.classList.remove('hidden')
+        clearTimeout(toastTimer)
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 4200)
+      }
+
+      async function copyText(text, label = '복사됨') {
+        try {
+          await navigator.clipboard.writeText(text)
+          showToast(`✅ ${label}`)
+        } catch {
+          showToast('클립보드 복사 실패 — 텍스트를 직접 선택해주세요.')
+        }
+      }
+
+      async function api(path, options = {}) {
+        const res = await fetch(path, {
+          headers: { 'Content-Type': 'application/json' },
+          ...options,
+        })
+        const json = await res.json()
+        if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`)
+        return json
+      }
+
+      async function refresh() {
+        STATE = await api('/api/bootstrap')
+        if (!SELECTED_POST_ID && STATE.posts.length > 0) {
+          SELECTED_POST_ID = STATE.posts[0].id
+        }
+        renderAll()
+      }
+
+      function renderAll() {
+        renderKpis()
+        renderAccounts()
+        renderBrand()
+        renderContent()
+        renderApiTab()
+      }
+
+      function renderKpis() {
+        const channels = STATE.channels
+        const created = channels.filter((c) => c.state.status !== 'not_created').length
+        const active = channels.filter((c) => ['profile_ready', 'api_connected', 'active'].includes(c.state.status)).length
+        const apiTotal = channels.filter((c) => c.publishMode === 'api').length
+        const apiConfigured = channels.filter((c) => c.credentials.configured).length
+        const assetsReady = STATE.assets.filter((a) => a.exists).length
+        const livePublished = STATE.publishLog.filter((l) => l.status === 'published').length
+
+        document.getElementById('kpi-row').innerHTML = `
+          <div class="kpi">
+            <div class="kpi-label">SNS · 홍보 채널 계정</div>
+            <div class="kpi-val">${created} / ${channels.length}</div>
+            <div class="kpi-sub">프로필/운영 준비 완료: ${active}개</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">공식 API 자동 발행 연동</div>
+            <div class="kpi-val">${apiConfigured} / ${apiTotal}</div>
+            <div class="kpi-sub">수동 패킷 지원 채널: ${channels.length - apiTotal}개</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">브랜드 프로필 · 배너 에셋</div>
+            <div class="kpi-val">${assetsReady} / ${STATE.assets.length}</div>
+            <div class="kpi-sub">social/brand/assets/ PNG 규격</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">준비된 콘텐츠 / 누적 발행</div>
+            <div class="kpi-val">${STATE.posts.length}건 · ${livePublished}회</div>
+            <div class="kpi-sub">라이브 #share= 스토리보드 내장</div>
+          </div>
+        `
+      }
+
+      function renderAccounts() {
+        const container = document.getElementById('tab-accounts')
+        const channels = STATE.channels.filter((c) => TIER_FILTER === 'all' || String(c.tier) === TIER_FILTER)
+
+        const cards = channels.map((ch) => {
+          const st = ch.state
+          const hc = st.handleCheck
+          const hcPill = !hc
+            ? '<span class="pill">미점검</span>'
+            : hc.status === 'available'
+              ? '<span class="pill green">핸들 사용가능</span>'
+              : hc.status === 'taken'
+                ? '<span class="pill red">선점됨 확인필요</span>'
+                : '<span class="pill amber">가입화면 직접확인</span>'
+
+          const modePill =
+            ch.publishMode === 'api'
+              ? ch.credentials.configured
+                ? '<span class="pill green">API 연결준비</span>'
+                : '<span class="pill sky">API 지원 (키 미입력)</span>'
+              : '<span class="pill">복사/패킷 발행</span>'
+
+          const statusClass = ['active', 'api_connected'].includes(st.status)
+            ? 'green'
+            : st.status === 'not_created'
+              ? ''
+              : 'amber'
+
+          return `
+            <article class="card" data-channel="${esc(ch.id)}">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">[Tier ${ch.tier}] ${esc(ch.name)}</div>
+                  <div class="card-meta">${esc(ch.audience)}</div>
+                </div>
+                <div class="badges">
+                  <span class="pill ${statusClass}">${esc(STATUS_LABELS[st.status] || st.status)}</span>
+                  ${hcPill}
+                  ${modePill}
+                </div>
+              </div>
+
+              <div class="badges">
+                <a class="btn btn-sm btn-primary" href="${esc(ch.signupUrl)}" target="_blank" rel="noopener">↗ 계정 생성 / 열기</a>
+                <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(st.handle || ch.desiredHandle))}, '핸들 복사됨')">@핸들 복사</button>
+                <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(ch.profileKit.bio))}, '${esc(ch.name)} 소개글 복사됨')">소개글 복사 (${ch.profileKit.bioLength}자)</button>
+                <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(ch.profileKit.utmWebsiteUrl))}, 'UTM 링크 복사됨')">UTM 링크 복사</button>
+                ${ch.publishMode === 'api' ? `<button class="btn btn-sm" onclick="testConn('${esc(ch.id)}')">API 테스트</button>` : ''}
+              </div>
+
+              <div class="form-grid">
+                <div class="field">
+                  <label>계정 상태</label>
+                  <select data-field="status">
+                    ${Object.entries(STATUS_LABELS).map(([k, v]) => `<option value="${k}" ${st.status === k ? 'selected' : ''}>${v}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field">
+                  <label>확정 핸들</label>
+                  <input type="text" data-field="handle" value="${esc(st.handle)}" />
+                </div>
+                <div class="field full">
+                  <label>공식 프로필 URL (운영중/프로필완료 시 frameiea.com/links &amp; SEO 자동 반영)</label>
+                  <input type="url" data-field="profileUrl" value="${esc(st.profileUrl)}" />
+                </div>
+                <div class="field">
+                  <label>가입 이메일 / 계정 메모</label>
+                  <input type="text" data-field="emailUsed" placeholder="예: official@frameiea.com" value="${esc(st.emailUsed)}" />
+                </div>
+                <div class="field">
+                  <label>운영 메모 / 2FA</label>
+                  <input type="text" data-field="notes" placeholder="2FA 백업코드 보관 위치 등" value="${esc(st.notes)}" />
+                </div>
+              </div>
+
+              <details>
+                <summary style="cursor:pointer;color:var(--sky);font-size:12px;font-weight:600;">가입 체크리스트 &amp; 권장 소개글 보기</summary>
+                <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+                  <div class="bio-box">${esc(ch.profileKit.bio)}</div>
+                  <ul class="checklist">
+                    ${(ch.checklist || []).map((item) => `<li>${esc(item)}</li>`).join('')}
+                  </ul>
+                </div>
+              </details>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="card-meta">주기: ${esc(ch.cadence)}</span>
+                <button class="btn btn-sm btn-success" onclick="saveAccount('${esc(ch.id)}')">상태 저장</button>
+              </div>
+            </article>
+          `
+        }).join('')
+
+        container.innerHTML = `
+          <div class="filter-bar">
+            <span style="color:var(--muted);font-weight:700;">티어 필터:</span>
+            ${[
+              ['all', '전체 (17)'],
+              ['1', 'Tier 1 핵심 SNS (7)'],
+              ['2', 'Tier 2 커뮤니티·개발자 (5)'],
+              ['3', 'Tier 3 런칭·한국 SEO (5)'],
+            ].map(([val, label]) => `<button class="btn btn-sm ${TIER_FILTER === val ? 'btn-primary' : ''}" onclick="setTierFilter('${val}')">${label}</button>`).join('')}
+          </div>
+          <div class="grid-channels">${cards}</div>
+        `
+      }
+
+      function renderBrand() {
+        const kit = STATE.profileKit
+        const assetsMarkup = STATE.assets.map((a) => `
+          <article class="card">
+            <div class="asset-thumb">
+              ${a.exists ? `<img src="${esc(a.url)}?t=${Date.now()}" alt="${esc(a.label)}" />` : `<span style="color:var(--muted)">미생성 (상단 재생성 클릭)</span>`}
+            </div>
+            <div>
+              <div class="card-title" style="font-size:14px;">${esc(a.label)}</div>
+              <div class="card-meta">${a.width}×${a.height}px · ${a.exists ? `${(a.bytes / 1024).toFixed(1)} KB` : '없음'}</div>
+            </div>
+            <div class="badges">
+              ${(a.usedFor || []).map((u) => `<span class="pill">${esc(u)}</span>`).join('')}
+            </div>
+            <div class="badges">
+              ${a.exists ? `<a class="btn btn-sm btn-primary" href="${esc(a.url)}" download="${esc(a.id)}.png">PNG 다운로드</a>` : ''}
+              <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(a.file))}, '파일 경로 복사됨')">경로 복사</button>
+            </div>
+          </article>
+        `).join('')
+
+        const biosMarkup = Object.entries(kit.bios || {}).map(([key, text]) => `
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title" style="font-size:14px;">${esc(key)} (${text.length}자)</div>
+              <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(text))}, '${esc(key)} 복사됨')">복사</button>
+            </div>
+            <div class="bio-box">${esc(text)}</div>
+          </div>
+        `).join('')
+
+        document.getElementById('tab-brand').innerHTML = `
+          <h2 style="font-size:16px;margin-bottom:12px;">프로필 아이콘 · 배너 · 프로모션 카드 (자동 생성 PNG)</h2>
+          <div class="assets-grid" style="margin-bottom:24px;">${assetsMarkup}</div>
+          <h2 style="font-size:16px;margin-bottom:12px;">다국어 공식 소개글 (Bio) 키트</h2>
+          <div class="grid-channels">${biosMarkup}</div>
+        `
+      }
+
+      function renderContent() {
+        const container = document.getElementById('tab-content')
+        const posts = STATE.posts
+        const selected = posts.find((p) => p.id === SELECTED_POST_ID) || posts[0]
+        if (selected) SELECTED_POST_ID = selected.id
+
+        const listHtml = posts.map((p) => `
+          <button class="post-item ${selected && p.id === selected.id ? 'selected' : ''}" onclick="selectPost('${esc(p.id)}')">
+            <div class="badges">
+              <span class="pill ${p.status === 'published' ? 'green' : p.status === 'ready' ? 'sky' : 'amber'}">${esc(p.status)}</span>
+              <span class="pill">${esc(p.locale.toUpperCase())}</span>
+              <span class="pill">${esc(p.pillar)}</span>
+              ${p.shareBoardSpec ? '<span class="pill sky">#share 라이브보드</span>' : ''}
+            </div>
+            <div class="post-item-title">${esc(p.title)}</div>
+            <div class="card-meta">${(p.channels || []).join(' · ')}</div>
+          </button>
+        `).join('')
+
+        const editorHtml = selected
+          ? `
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">${esc(selected.title)}</div>
+                <div class="card-meta mono">ID: ${esc(selected.id)} · Campaign: ${esc(selected.campaign)}</div>
+              </div>
+              <div class="badges">
+                <button class="btn btn-sm btn-success" onclick="saveCurrentPost()">💾 변경사항 저장</button>
+                <button class="btn btn-sm" onclick="runPublish('${esc(selected.id)}', true)">🧪 Dry-Run 미리보기</button>
+                <button class="btn btn-sm btn-primary" onclick="runPublish('${esc(selected.id)}', false)">🚀 선택 채널 발행</button>
+                <button class="btn btn-sm btn-danger" onclick="removePost('${esc(selected.id)}')">삭제</button>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field full">
+                <label>제목 (Title)</label>
+                <input type="text" id="ed-title" value="${esc(selected.title)}" />
+              </div>
+              <div class="field">
+                <label>캠페인 (UTM utm_campaign)</label>
+                <input type="text" id="ed-campaign" value="${esc(selected.campaign)}" />
+              </div>
+              <div class="field">
+                <label>상태 (Status)</label>
+                <select id="ed-status">
+                  ${['draft', 'ready', 'scheduled', 'published', 'partial'].map((s) => `<option value="${s}" ${selected.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field">
+                <label>타겟 URL ({{URL}})</label>
+                <input type="url" id="ed-url" value="${esc(selected.targetUrl)}" />
+              </div>
+              <div class="field">
+                <label>예약 발행 시각 (선택 · scheduled 상태 시 자동 실행 대상)</label>
+                <input type="datetime-local" id="ed-scheduled" value="${selected.scheduledAt ? esc(selected.scheduledAt.slice(0, 16)) : ''}" />
+              </div>
+              <div class="field full">
+                <label>대상 채널 선택</label>
+                <div class="channel-checks" id="ed-channels">
+                  ${STATE.channels.map((c) => {
+                    const checked = (selected.channels || []).includes(c.id)
+                    return `<label class="ch-toggle ${checked ? 'on' : ''}">
+                      <input type="checkbox" value="${esc(c.id)}" ${checked ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on', this.checked)" />
+                      ${esc(c.name)}
+                    </label>`
+                  }).join('')}
+                </div>
+              </div>
+              <div class="field full">
+                <label>기본 본문 (토큰 지원: {{URL}}, {{SHARE_URL}}, {{GITHUB_URL}})</label>
+                <textarea id="ed-copy" rows="6">${esc(selected.baseCopy)}</textarea>
+              </div>
+              <div class="field full">
+                <label>첨부 미디어 경로 (쉼표 구분)</label>
+                <input type="text" id="ed-media" value="${esc((selected.media || []).join(', '))}" />
+              </div>
+            </div>
+
+            <details>
+              <summary style="cursor:pointer;color:var(--sky);font-size:12px;font-weight:700;">⚡ Frameiea 라이브 스토리보드(#share=) 즉석 생성기</summary>
+              <div class="form-grid" style="margin-top:10px;">
+                <div class="field">
+                  <label>스토리보드 제목</label>
+                  <input type="text" id="mint-title" placeholder="예: 3초 훅 쇼츠 샘플" />
+                </div>
+                <div class="field">
+                  <label>포맷</label>
+                  <select id="mint-format">
+                    <option value="shorts">Shorts 9:16</option>
+                    <option value="webtoon">Webtoon 3:4</option>
+                    <option value="film">Film 16:9</option>
+                    <option value="sns">SNS 1:1</option>
+                    <option value="animation">Animation 4:3</option>
+                  </select>
+                </div>
+                <div class="field full">
+                  <label>대본 입력 (빈 줄로 컷 구분)</label>
+                  <textarea id="mint-script" rows="3" placeholder="네온 골목에 선 주인공&#10;&quot;결국 여기까지 왔군.&quot;&#10;&#10;철제 셔터가 열린다."></textarea>
+                </div>
+                <div class="field full">
+                  <button class="btn btn-sm btn-primary" onclick="mintBoardUrl()">라이브 #share= URL 생성 &amp; 복사</button>
+                </div>
+              </div>
+            </details>
+
+            ${LAST_PUBLISH_RESULT && LAST_PUBLISH_RESULT.postId === selected.id ? `
+              <div class="bio-box" style="border-color:rgba(56,189,248,0.5);">
+                <div style="font-weight:700;color:var(--sky);margin-bottom:6px;">
+                  최근 실행 결과 (${LAST_PUBLISH_RESULT.dryRun ? 'DRY-RUN 시뮬레이션' : '실제 발행 / 패킷 생성'})
+                </div>
+                <pre class="mono" style="white-space:pre-wrap;max-height:240px;overflow:auto;">${esc(JSON.stringify(LAST_PUBLISH_RESULT.results, null, 2))}</pre>
+              </div>
+            ` : ''}
+
+            <h3 style="font-size:14px;margin-top:6px;">채널별 렌더링 &amp; 사전 검증 미리보기</h3>
+            <div class="preview-grid">
+              ${Object.entries(selected.previews || {}).map(([chId, pv]) => {
+                const v = pv.validation
+                const bodyDisplay = pv.thread && pv.thread.length > 0
+                  ? pv.thread.map((seg, i) => `[${i + 1}/${pv.thread.length}] (${seg.length}자)\n${seg}`).join('\n\n---\n\n')
+                  : pv.text
+                return `
+                  <div class="preview-card">
+                    <div class="card-head">
+                      <div style="font-weight:700;">${esc(pv.channelName)}</div>
+                      <div class="badges">
+                        <span class="pill ${v.ok ? 'green' : 'red'}">${v.ok ? '검증 통과' : '수정 필요'}</span>
+                        <button class="btn btn-sm" onclick="copyText(${esc(JSON.stringify(bodyDisplay))}, '${esc(pv.channelName)} 본문 복사됨')">복사</button>
+                      </div>
+                    </div>
+                    ${v.errors.length ? `<div style="color:#fca5a5;font-size:12px;">❌ ${esc(v.errors.join(' / '))}</div>` : ''}
+                    ${v.warnings.length ? `<div style="color:#fcd34d;font-size:12px;">⚠️ ${esc(v.warnings.join(' / '))}</div>` : ''}
+                    ${pv.shareUrl ? `<a class="mono" style="color:var(--sky);" href="${esc(pv.shareUrl)}" target="_blank" rel="noopener">🔗 라이브 #share= 스토리보드 열기</a>` : ''}
+                    <div class="preview-text">${esc(bodyDisplay)}</div>
+                  </div>
+                `
+              }).join('')}
+            </div>
+          </div>
+          `
+          : '<div class="card">콘텐츠를 선택하거나 새로 작성하세요.</div>'
+
+        container.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <span style="color:var(--muted);">총 ${posts.length}개의 다채널 캠페인 콘텐츠</span>
+            <button class="btn btn-sm btn-primary" onclick="createNewPost()">+ 새 콘텐츠 작성</button>
+          </div>
+          <div class="content-layout">
+            <div class="post-list">${listHtml}</div>
+            <div>${editorHtml}</div>
+          </div>
+        `
+      }
+
+      function renderApiTab() {
+        const envGroupsHtml = ENV_GROUPS.map((g) => `
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title" style="font-size:14px;">${esc(g.title)}</div>
+                <a class="card-meta" style="color:var(--sky);" href="${esc(g.docs)}" target="_blank" rel="noopener">↗ API 발급 페이지 열기</a>
+              </div>
+              <button class="btn btn-sm" onclick="testConn('${esc(g.channel)}')">연결 테스트</button>
+            </div>
+            <div class="form-grid">
+              ${g.keys.map((k) => {
+                const st = STATE.envStatus[k] || { configured: false, masked: '' }
+                return `
+                  <div class="field full">
+                    <label>${esc(k)} ${st.configured ? `<span style="color:var(--green)">(설정됨: ${esc(st.masked)})</span>` : '<span style="color:var(--muted)">(미설정)</span>'}</label>
+                    <input type="password" data-env-key="${esc(k)}" placeholder="${st.configured ? '변경 시에만 새 값 입력' : '값 입력'}" />
+                  </div>
+                `
+              }).join('')}
+            </div>
+          </article>
+        `).join('')
+
+        const logsHtml = STATE.publishLog.length
+          ? `<table class="log-table">
+              <thead><tr><th>시각</th><th>포스트 ID</th><th>채널</th><th>상태</th><th>결과 / 링크</th></tr></thead>
+              <tbody>
+                ${STATE.publishLog.map((l) => `
+                  <tr>
+                    <td class="mono">${esc((l.timestamp || '').slice(0, 19).replace('T', ' '))}</td>
+                    <td class="mono">${esc(l.postId)}</td>
+                    <td>${esc(l.channelId)}</td>
+                    <td><span class="pill ${l.status === 'published' ? 'green' : l.status === 'failed' ? 'red' : 'sky'}">${esc(l.status)}</span></td>
+                    <td class="mono">${l.remoteUrl ? `<a style="color:var(--sky);" href="${esc(l.remoteUrl)}" target="_blank">${esc(l.remoteUrl)}</a>` : esc(l.outboxFile || l.error || '-')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>`
+          : '<div class="card-meta">아직 발행 이력이 없습니다.</div>'
+
+        document.getElementById('tab-api').innerHTML = `
+          <div class="card" style="margin-bottom:16px;border-color:rgba(16,185,129,0.4);">
+            <div class="card-head">
+              <div>
+                <div class="card-title">🔐 로컬 시크릿 안전 보관 (.env.social.local)</div>
+                <div class="card-meta">여기에 저장하는 모든 API 키와 토큰은 프로젝트 루트의 <span class="mono">.env.social.local</span> 에만 기록되며 <span class="mono">.gitignore</span>로 GitHub에 절대 업로드되지 않습니다.</div>
+              </div>
+              <button class="btn btn-primary" onclick="saveEnvVars()">입력한 키 로컬 저장</button>
+            </div>
+          </div>
+          <div class="grid-channels" style="margin-bottom:24px;">${envGroupsHtml}</div>
+          <div class="card">
+            <div class="card-title" style="margin-bottom:8px;">최근 발행 이력 (social/.local/publish-log.json)</div>
+            ${logsHtml}
+          </div>
+        `
+      }
+
+      // Interactive actions
+      window.setTierFilter = (val) => { TIER_FILTER = val; renderAccounts() }
+      window.selectPost = (id) => { SELECTED_POST_ID = id; renderContent() }
+      window.copyText = copyText
+
+      window.saveAccount = async (channelId) => {
+        const card = document.querySelector(`[data-channel="${channelId}"]`)
+        const payload = {}
+        card.querySelectorAll('[data-field]').forEach((el) => {
+          payload[el.dataset.field] = el.value
+        })
+        await api(`/api/accounts/${encodeURIComponent(channelId)}`, {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+        showToast(`✅ ${channelId} 계정 상태 저장 완료`)
+        await refresh()
+      }
+
+      window.testConn = async (channelId) => {
+        showToast(`⏳ ${channelId} API 연결 테스트 중...`)
+        try {
+          const res = await api(`/api/channels/${encodeURIComponent(channelId)}/test`, { method: 'POST' })
+          showToast(`${res.ok ? '✅' : '❌'} ${channelId}: ${res.message}`)
+        } catch (err) {
+          showToast(`❌ ${channelId}: ${err.message}`)
+        }
+      }
+
+      window.saveCurrentPost = async () => {
+        const selected = STATE.posts.find((p) => p.id === SELECTED_POST_ID)
+        if (!selected) return
+        const channels = Array.from(document.querySelectorAll('#ed-channels input:checked')).map((el) => el.value)
+        const media = document.getElementById('ed-media').value.split(',').map((s) => s.trim()).filter(Boolean)
+        const schedRaw = document.getElementById('ed-scheduled').value
+        await api('/api/posts', {
+          method: 'POST',
+          body: JSON.stringify({
+            ...selected,
+            title: document.getElementById('ed-title').value,
+            campaign: document.getElementById('ed-campaign').value,
+            status: document.getElementById('ed-status').value,
+            targetUrl: document.getElementById('ed-url').value,
+            scheduledAt: schedRaw ? new Date(schedRaw).toISOString() : null,
+            channels,
+            baseCopy: document.getElementById('ed-copy').value,
+            media,
+          }),
+        })
+        showToast('✅ 콘텐츠 저장 완료')
+        await refresh()
+      }
+
+      window.createNewPost = async () => {
+        const id = `post-${Date.now().toString(36)}`
+        await api('/api/posts', {
+          method: 'POST',
+          body: JSON.stringify({
+            id,
+            title: '새 Frameiea 홍보 콘텐츠',
+            campaign: 'evergreen',
+            pillar: 'demo',
+            locale: 'ko',
+            status: 'draft',
+            targetUrl: 'https://frameiea.com/',
+            channels: ['x', 'bluesky', 'threads'],
+            media: ['social/brand/assets/card-og-promo-1200x630.png'],
+            baseCopy: '스토리를 먼저, 그림은 그다음. Frameiea로 무료 스토리보드를 만들어보세요: {{URL}}',
+          }),
+        })
+        SELECTED_POST_ID = id
+        showToast('✅ 새 초안이 추가되었습니다.')
+        await refresh()
+      }
+
+      window.removePost = async (postId) => {
+        if (!confirm(`정말 "${postId}" 포스트를 삭제할까요?`)) return
+        await api(`/api/posts/${encodeURIComponent(postId)}`, { method: 'DELETE' })
+        SELECTED_POST_ID = null
+        showToast('🗑️ 삭제 완료')
+        await refresh()
+      }
+
+      window.runPublish = async (postId, dryRun) => {
+        if (!dryRun && !confirm('선택된 채널로 실제 발행(API 연동 채널) 또는 수동 발행 패킷 생성을 진행할까요?')) return
+        showToast(dryRun ? '🧪 Dry-Run 시뮬레이션 실행 중...' : '🚀 발행 실행 중...')
+        const channels = Array.from(document.querySelectorAll('#ed-channels input:checked')).map((el) => el.value)
+        const res = await api(`/api/posts/${encodeURIComponent(postId)}/publish`, {
+          method: 'POST',
+          body: JSON.stringify({ channelIds: channels, dryRun }),
+        })
+        LAST_PUBLISH_RESULT = res.outcome
+        showToast(dryRun ? '✅ Dry-Run 완료! 아래 결과를 확인하세요.' : '✅ 발행 작업 완료! 결과와 발행 로그를 확인하세요.')
+        await refresh()
+      }
+
+      window.mintBoardUrl = async () => {
+        const res = await api('/api/storyboard/mint', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: document.getElementById('mint-title').value || 'Frameiea Demo',
+            format: document.getElementById('mint-format').value,
+            script: document.getElementById('mint-script').value,
+          }),
+        })
+        if (res.ok && res.minted?.url) {
+          await copyText(res.minted.url, `라이브 #share= URL 생성 & 복사됨 (${res.minted.cutCount}컷)`)
+        } else {
+          showToast('대본을 한 줄 이상 입력해주세요.')
+        }
+      }
+
+      window.saveEnvVars = async () => {
+        const updates = {}
+        document.querySelectorAll('[data-env-key]').forEach((input) => {
+          if (input.value.trim()) updates[input.dataset.envKey] = input.value.trim()
+        })
+        if (Object.keys(updates).length === 0) {
+          showToast('입력된 새 키 값이 없습니다.')
+          return
+        }
+        await api('/api/env', { method: 'POST', body: JSON.stringify({ updates }) })
+        showToast(`🔐 ${Object.keys(updates).length}개 키를 .env.social.local 에 안전하게 저장했습니다.`)
+        await refresh()
+      }
+
+      // Tabs & top actions
+      document.querySelectorAll('.tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          ACTIVE_TAB = btn.dataset.tab
+          document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b === btn))
+          ;['accounts', 'brand', 'content', 'api'].forEach((t) => {
+            document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== ACTIVE_TAB)
+          })
+        })
+      })
+
+      document.getElementById('btn-check-handles').addEventListener('click', async () => {
+        showToast('🔍 주요 플랫폼에서 frameiea 핸들 가용성을 점검 중입니다...')
+        const res = await api('/api/handles/check', { method: 'POST', body: JSON.stringify({ handle: 'frameiea' }) })
+        const avail = res.results.filter((r) => r.status === 'available').length
+        showToast(`✅ 점검 완료! 즉시 사용가능 확인: ${avail}곳 (나머지는 가입 페이지에서 확인)`)
+        await refresh()
+      })
+
+      document.getElementById('btn-gen-assets').addEventListener('click', async () => {
+        showToast('🎨 9종 규격 브랜드 프로필·배너 PNG를 생성 중입니다...')
+        const res = await api('/api/assets/generate', { method: 'POST' })
+        showToast(`✅ 브랜드 에셋 ${res.generated.length}종 생성 완료!`)
+        await refresh()
+      })
+
+      document.getElementById('btn-sync-site').addEventListener('click', async () => {
+        const res = await api('/api/site/sync', { method: 'POST' })
+        showToast(`🌐 동기화 완료! 활성 채널 ${res.synced.activeChannelCount}개 → frameiea.com/links & index.html SEO 반영`)
+      })
+
+      refresh().catch((err) => showToast(`초기 로딩 실패: ${err.message}`))
+    </script>
+  </body>
+</html>

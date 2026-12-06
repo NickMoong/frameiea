@@ -1,5 +1,5 @@
 /**
- * Pure CellRef helpers for Frameiea (AUF v2 compatible without Aether Encyclopedia coupling).
+ * Pure CellRef helpers for Frameiea (AUF v2 standalone character/location reference utilities).
  */
 export interface CellRef {
   id: string

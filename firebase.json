@@ -36,6 +36,15 @@
         ]
       },
       {
+        "source": "/{sitemap.xml,robots.txt}",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      },
+      {
         "source": "/manifest.webmanifest",
         "headers": [
           {
@@ -43,11 +52,36 @@
             "value": "application/manifest+json; charset=utf-8"
           }
         ]
+      },
+      {
+        "source": "/sw.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          },
+          {
+            "key": "Service-Worker-Allowed",
+            "value": "/"
+          }
+        ]
       }
     ],
     "rewrites": [
       {
-        "source": "**",
+        "source": "/app",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/app/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/studio",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/studio/**",
         "destination": "/index.html"
       }
     ]

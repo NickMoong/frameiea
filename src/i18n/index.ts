@@ -31,6 +31,15 @@ export function isSupportedLang(value: string | null | undefined): value is Lang
 export function getInitialLang(): Lang {
   if (typeof window === 'undefined') return 'en'
   try {
+    const search = window.location?.search
+    if (typeof search === 'string' && search.length > 1) {
+      const urlLang = new URLSearchParams(search).get('lang')
+      if (isSupportedLang(urlLang)) return urlLang
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+  try {
     const saved = localStorage.getItem(LANG_STORAGE_KEY)
     if (isSupportedLang(saved)) return saved
   } catch {

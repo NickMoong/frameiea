@@ -1,6 +1,8 @@
 import { stripOuterDialogueQuotes } from '@/core/dialogue'
 import { t, type Lang, type MessageKey } from '@/i18n'
 import type {
+  CutFocalPoint,
+  CutOverlay,
   FrameieaFormatId,
   StoryboardAspectRatio,
   StoryboardCut,
@@ -64,6 +66,10 @@ export interface ProjectedCutView {
   safeZone: FormatSafeZoneType
   slideBadge?: string
   hasCustomRatioOverride: boolean
+  hasFormatOverride: boolean
+  focalPoint?: CutFocalPoint
+  cropZoom?: number
+  hiddenOverlayIds?: string[]
   warnings: FormatDiagnosticCode[]
 }
 
@@ -271,8 +277,20 @@ const SHORTS_HOOK_MAX_MS = 3000
 const SHORTS_TOTAL_MAX_MS = 60000
 const SNS_TEXT_DENSE_THRESHOLD = 140
 
-function hasShortsHudCollision(cut: StoryboardCut): boolean {
+export function getVisibleOverlaysForFormat(
+  cut: StoryboardCut,
+  formatId: FrameieaFormatId,
+): CutOverlay[] {
+  const hidden = cut.formatOverrides?.[formatId]?.hiddenOverlayIds
+  if (!hidden || hidden.length === 0) return cut.visuals.overlays
+  const hiddenSet = new Set(hidden)
+  return cut.visuals.overlays.filter((ov) => !hiddenSet.has(ov.id))
+}
+
+function hasShortsHudCollision(cut: StoryboardCut, hiddenOverlayIds?: string[]): boolean {
+  const hiddenSet = hiddenOverlayIds?.length ? new Set(hiddenOverlayIds) : null
   return cut.visuals.overlays.some((ov) => {
+    if (hiddenSet?.has(ov.id)) return false
     const inBottomHud = ov.y >= 72
     const inRightEngagementRail = ov.x >= 78 && ov.y >= 40
     return inBottomHud || inRightEngagementRail
@@ -310,21 +328,30 @@ export function projectStoryForFormat(
 
   for (let i = 0; i < doc.cuts.length; i += 1) {
     const cut = doc.cuts[i]
+    const fmtOverride = cut.formatOverrides?.[formatId]
+    const hasFormatOverride = Boolean(fmtOverride && Object.keys(fmtOverride).length > 0)
+
+    // OpenUSD LIVRPS cascade: per-format override > explicit cut override > format default
     const hasCustomRatioOverride =
-      cut.direction.aspectRatio !== undefined &&
+      fmtOverride?.aspectRatio !== undefined ||
+      (cut.direction.aspectRatio !== undefined &&
+        cut.direction.aspectRatio !== doc.defaultAspectRatio)
+    const effectiveAspectRatio =
+      fmtOverride?.aspectRatio ??
+      (cut.direction.aspectRatio !== undefined &&
       cut.direction.aspectRatio !== doc.defaultAspectRatio
-    const effectiveAspectRatio = hasCustomRatioOverride
-      ? cut.direction.aspectRatio!
-      : meta.targetAspectRatio
+        ? cut.direction.aspectRatio
+        : meta.targetAspectRatio)
 
     const hasCustomGutterOverride =
       cut.direction.gutterAfterPx !== undefined &&
       cut.direction.gutterAfterPx !== doc.defaultGutterPx
-    const effectiveGutterPx = hasCustomGutterOverride
-      ? cut.direction.gutterAfterPx!
-      : meta.defaultGutterPx
+    const effectiveGutterPx =
+      fmtOverride?.gutterAfterPx ??
+      (hasCustomGutterOverride ? cut.direction.gutterAfterPx! : meta.defaultGutterPx)
 
-    const effectiveDurationMs = cut.direction.durationMs ?? meta.defaultDurationMs
+    const effectiveDurationMs =
+      fmtOverride?.durationMs ?? cut.direction.durationMs ?? meta.defaultDurationMs
     const timecodeStartMs = runningMs
     const timecodeEndMs = runningMs + effectiveDurationMs
     runningMs = timecodeEndMs
@@ -364,7 +391,7 @@ export function projectStoryForFormat(
           detail: `${(effectiveDurationMs / 1000).toFixed(1)}s`,
         })
       }
-      if (hasShortsHudCollision(cut)) {
+      if (hasShortsHudCollision(cut, fmtOverride?.hiddenOverlayIds)) {
         warnings.push('shorts_hud_collision')
         diagnostics.push({
           code: 'shorts_hud_collision',
@@ -420,6 +447,12 @@ export function projectStoryForFormat(
       safeZone: meta.safeZone,
       ...(formatId === 'sns' ? { slideBadge: `${i + 1}/${doc.cuts.length}` } : {}),
       hasCustomRatioOverride,
+      hasFormatOverride,
+      ...(fmtOverride?.focalPoint ? { focalPoint: fmtOverride.focalPoint } : {}),
+      ...(fmtOverride?.cropZoom !== undefined ? { cropZoom: fmtOverride.cropZoom } : {}),
+      ...(fmtOverride?.hiddenOverlayIds?.length
+        ? { hiddenOverlayIds: fmtOverride.hiddenOverlayIds }
+        : {}),
       warnings,
     })
   }

@@ -2,12 +2,12 @@
   "formatVersion": 2,
   "id": "sb_legacy_v2_001",
   "projectId": "legacy-proj-2025",
-  "title": "Legacy Aether Neon Episode",
+  "title": "Legacy External Neon Episode",
   "preset": "standard",
   "fps": 24,
   "defaultAspectRatio": "16:9",
   "updatedAt": 1735689600000,
-  "aetherMeta": {
+  "externalMeta": {
     "pipeline": "legacy-v2",
     "customTag": "keep-me"
   },
@@ -35,7 +35,7 @@
         "candidates": [],
         "overlays": []
       },
-      "aetherMeta": {
+      "externalMeta": {
         "nodeRef": "node-1",
         "customTag": "keep-cut-meta"
       }
