@@ -184,7 +184,7 @@ export function TopBar({
           aria-label={t('rail.outline')}
           className={`shrink-0 rounded-lg border p-1.5 transition ${
             leftRailOpen
-              ? 'border-indigo-500/60 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
+              ? 'border-brand/50 bg-brand-subtle text-brand'
               : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900'
           }`}
         >
@@ -289,7 +289,7 @@ export function TopBar({
             aria-label={t('format.projectionLabel')}
             aria-expanded={formatMenuOpen}
             aria-haspopup="menu"
-            className="flex items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-50/70 px-1.5 py-1 text-[11px] font-semibold text-indigo-700 transition hover:border-indigo-500/60 hover:bg-indigo-100/70 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70 sm:px-2 lg:px-2.5"
+            className="flex items-center gap-1 rounded-lg border border-brand/35 bg-brand-subtle px-1.5 py-1 text-[11px] font-semibold text-brand transition hover:border-brand/60 sm:px-2 lg:px-2.5"
           >
             <Ratio className="h-3.5 w-3.5 shrink-0" />
             <span className="lg:hidden">{activeMeta.shortBadge}</span>
@@ -306,7 +306,7 @@ export function TopBar({
             >
               <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 <span>{t('format.projectionLabel')}</span>
-                <span className="font-mono text-indigo-500">{activeMeta.shortBadge}</span>
+                <span className="font-mono text-brand">{activeMeta.shortBadge}</span>
               </div>
               <div className="space-y-0.5">
                 {FRAMEIEA_FORMATS.map((fmt) => {

@@ -2,16 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --surface-canvas: #f7f7f5;
+  --surface-panel: #ffffff;
+  --surface-elevated: #efefe9;
+  --border-hairline: #e4e4e0;
+  --border-strong: #cfcfc9;
+  --ink-primary: #111216;
+  --ink-secondary: #4b505c;
+  --ink-muted: #787e8c;
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-subtle: rgba(37, 99, 235, 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-canvas: #0c0d10;
+  --surface-panel: #121419;
+  --surface-elevated: #191c23;
+  --border-hairline: #23262f;
+  --border-strong: #343946;
+  --ink-primary: #f3f4f6;
+  --ink-secondary: #9ca3af;
+  --ink-muted: #6b7280;
+  --brand: #3b82f6;
+  --brand-hover: #2563eb;
+  --brand-subtle: rgba(59, 130, 246, 0.14);
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   padding: 0;
-}
-
-.dark {
-  color-scheme: dark;
 }
 
 /* Excalidraw-inspired subtle studio dot grid */

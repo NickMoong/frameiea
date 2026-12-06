@@ -2,18 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   ChevronDown,
-  Download,
-  Film,
   Globe,
   LayoutGrid,
   Network,
-  PenLine,
   ScrollText,
-  Smartphone,
-  Sparkles,
-  Square,
   Star,
-  Tv,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
 import { SITE_CONFIG } from '@/config/site'
@@ -34,6 +27,7 @@ interface LandingPageProps {
 type PreviewTab = 'board' | 'canvas' | 'scroll'
 
 interface LandingCopy {
+  metaTag: string
   navHow: string
   navFormats: string
   navGithub: string
@@ -45,9 +39,10 @@ interface LandingCopy {
   heroPrimary: string
   heroMicro: string
   tryViewLive: string
+  stepsLabel: string
   stepsHeading: string
-  stepsSub: string
   steps: { num: string; title: string; desc: string }[]
+  formatsLabel: string
   formatsHeading: string
   formatsSub: string
   formatCards: { id: FrameieaFormatId; badge: string; title: string; desc: string }[]
@@ -60,71 +55,74 @@ interface LandingCopy {
 
 const COPY: Record<Lang, LandingCopy> = {
   en: {
-    navHow: 'How it works',
+    metaTag: 'STORYBOARD & WEBTOON STUDIO · LOCAL-FIRST · MIT',
+    navHow: 'Workflow',
     navFormats: 'Formats',
     navGithub: 'GitHub',
-    startCta: 'Start Free',
+    startCta: 'Open Studio',
     starCta: 'Star',
     heroTitle1: 'Story first.',
     heroTitle2: 'Drawing optional.',
     heroSub:
-      'Turn any idea or script into a clean storyboard, webtoon, or short video plan — right in your browser.',
-    heroPrimary: 'Start for Free',
-    heroMicro: 'No sign-up · Free forever · Saved privately on your device',
-    tryViewLive: 'Try this view',
-    stepsHeading: 'From idea to ready-to-share in 3 simple steps.',
-    stepsSub: 'No complicated setup. Just open the studio and start creating.',
+      'Turn any idea or script into a structured storyboard, webtoon, or short video plan right in your browser — no sign-up, saved privately on your device.',
+    heroPrimary: 'Open Frameiea Studio',
+    heroMicro: 'No account · Free forever · Offline ready',
+    tryViewLive: 'Open this view',
+    stepsLabel: 'WORKFLOW',
+    stepsHeading: 'Three steps from rough draft to export.',
     steps: [
       {
         num: '01',
         title: 'Write or paste your story',
-        desc: 'Type scenes or paste a script. Dialogue, narration, and sound effects are organized into neat cuts automatically.',
+        desc: 'Type scenes or paste a script. Dialogue, narration, and sound effects are split into structured cuts and bubbles automatically.',
       },
       {
         num: '02',
-        title: 'Arrange scenes your way',
-        desc: 'Drop in images, quick framing stamps, or simple sketches. Switch anytime between Board, Canvas, and Webtoon Scroll.',
+        title: 'Frame scenes your way',
+        desc: 'Drop in reference images, framing stamps, or quick sketches. Switch live between Board, Canvas, and vertical Webtoon Scroll.',
       },
       {
         num: '03',
-        title: 'Export in one click',
-        desc: 'Download sliced Webtoon PNGs, PDFs, subtitles (.srt), shotlists, or consistent prompts for AI video tools.',
+        title: 'Export ready-to-use files',
+        desc: 'Download sliced Webtoon PNGs, PDFs, subtitles (.srt), shotlists, or consistent prompt batches for AI video tools.',
       },
     ],
-    formatsHeading: 'Pick a format and start right away.',
-    formatsSub: 'Switch formats anytime without redoing your work. Click a card to open the studio.',
+    formatsLabel: 'FORMATS',
+    formatsHeading: 'One story, five delivery formats.',
+    formatsSub: 'Switch aspect ratios anytime without redoing your cuts. Select a format to start directly.',
     formatCards: [
-      { id: 'webtoon', badge: '3:4', title: 'Webtoon', desc: 'Mobile scroll preview & clean vertical PNG slices.' },
-      { id: 'film', badge: '16:9', title: 'Video & Film', desc: 'Widescreen scenes, timing, and shotlists.' },
-      { id: 'shorts', badge: '9:16', title: 'Shorts & Reels', desc: '3-second hook, 60s length & button-area guides.' },
-      { id: 'sns', badge: '1:1', title: 'SNS Cards', desc: 'Square slide flow & ready-to-post captions.' },
-      { id: 'animation', badge: '4:3', title: 'Animation', desc: 'Classic storyboard ratio with live playback.' },
+      { id: 'webtoon', badge: '3:4', title: 'Webtoon / Comic', desc: 'Mobile vertical scroll preview with cut-line warnings and 800/1600px PNG slices.' },
+      { id: 'film', badge: '16:9', title: 'Video & Film', desc: 'Widescreen shotlists, cumulative timecodes, and pacing rhythm checks.' },
+      { id: 'shorts', badge: '9:16', title: 'Shorts & Reels', desc: '3-second hook check, 60-second runtime guide, and mobile button safe areas.' },
+      { id: 'sns', badge: '1:1', title: 'SNS Carousel', desc: 'Square slide structure, copy density checks, and caption pack export.' },
+      { id: 'animation', badge: '4:3', title: 'Animation Board', desc: 'Classic 4:3 storyboard ratio with live timing playback and framing stamps.' },
     ],
     ctaHeading: 'Private, free, and open source.',
-    ctaSub: 'No accounts, no paywalls, no watermarks. Your stories stay safely on your device.',
+    ctaSub: 'No paywalls, no watermarks, no accounts. Your work stays on your device.',
     footerTagline: 'Frameiea — Story First, Drawing Optional.',
     footerLinks: { github: 'GitHub', philosophy: 'Philosophy', issues: 'Feedback', license: 'MIT License' },
     previewTabs: {
-      board: { label: 'Board', caption: 'Organize cuts like cards and edit dialogue in seconds.' },
+      board: { label: 'Board', caption: 'Organize cuts like cards and edit dialogue inline.' },
       canvas: { label: 'Canvas', caption: 'Lay out scenes freely and connect your story flow.' },
-      scroll: { label: 'Scroll', caption: 'Preview your webtoon vertically just like on a phone.' },
+      scroll: { label: 'Scroll', caption: 'Preview vertical webtoon pacing just like on a phone.' },
     },
   },
   ko: {
-    navHow: '사용 방법',
+    metaTag: '스토리보드 & 웹툰 스튜디오 · 내 기기 저장 · MIT 오픈소스',
+    navHow: '작업 흐름',
     navFormats: '포맷',
     navGithub: 'GitHub',
-    startCta: '무료로 시작',
+    startCta: '스튜디오 열기',
     starCta: 'Star',
     heroTitle1: '스토리를 먼저.',
     heroTitle2: '그림은 그다음.',
     heroSub:
-      '그림을 못 그려도 괜찮습니다. 브라우저에서 바로 웹툰·쇼츠·영상 스토리보드를 쉽고 빠르게 만들어보세요.',
-    heroPrimary: '무료로 바로 시작하기',
-    heroMicro: '회원가입 없음 · 100% 무료 · 내 기기에 안전하게 저장',
+      '그림을 못 그려도 괜찮습니다. 대본과 아이디어만으로 웹툰·쇼츠·영상 스토리보드를 브라우저에서 바로 완성하세요.',
+    heroPrimary: 'Frameiea 스튜디오 열기',
+    heroMicro: '회원가입 없음 · 100% 무료 · 오프라인 동작',
     tryViewLive: '이 화면으로 열기',
-    stepsHeading: '아이디어에서 완성까지, 딱 3단계.',
-    stepsSub: '복잡한 설치나 학습 없이 열자마자 바로 시작할 수 있습니다.',
+    stepsLabel: 'WORKFLOW',
+    stepsHeading: '아이디어에서 내보내기까지, 딱 3단계.',
     steps: [
       {
         num: '01',
@@ -142,17 +140,18 @@ const COPY: Record<Lang, LandingCopy> = {
         desc: '웹툰 분할 PNG, PDF, 자막(.srt), 샷리스트, AI 영상용 프롬프트까지 클릭 한 번으로 저장합니다.',
       },
     ],
-    formatsHeading: '원하는 포맷을 눌러 바로 시작하세요.',
-    formatsSub: '한 번 쓴 스토리를 언제든 다른 포맷으로 바꿀 수 있습니다.',
+    formatsLabel: 'FORMATS',
+    formatsHeading: '하나의 스토리, 다섯 가지 포맷.',
+    formatsSub: '한 번 쓴 스토리를 언제든 다른 포맷으로 바꿀 수 있습니다. 원하는 포맷을 눌러 바로 시작하세요.',
     formatCards: [
-      { id: 'webtoon', badge: '3:4', title: '웹툰', desc: '모바일 세로 미리보기 & 컷 잘림 자동 확인.' },
-      { id: 'film', badge: '16:9', title: '영상 / 유튜브', desc: '와이드 화면 비율과 장면별 시간·샷리스트.' },
-      { id: 'shorts', badge: '9:16', title: '쇼츠 / 릴스', desc: '3초 훅, 60초 길이, 버튼 가림 영역 자동 안내.' },
-      { id: 'sns', badge: '1:1', title: 'SNS 카드뉴스', desc: '정방형 슬라이드 정리 & 게시용 문구 저장.' },
-      { id: 'animation', badge: '4:3', title: '애니메이션', desc: '클래식 콘티 비율과 영상처럼 흐름 미리보기.' },
+      { id: 'webtoon', badge: '3:4', title: '웹툰 / 만화', desc: '모바일 세로 미리보기, 컷 잘림 경고, 800/1600px 분할 PNG 저장.' },
+      { id: 'film', badge: '16:9', title: '영상 / 유튜브', desc: '와이드 화면 비율, 누적 타임코드, 장면별 샷리스트 정리.' },
+      { id: 'shorts', badge: '9:16', title: '쇼츠 / 릴스', desc: '3초 훅 점검, 60초 길이 확인, 모바일 버튼 가림 영역 안내.' },
+      { id: 'sns', badge: '1:1', title: 'SNS 카드뉴스', desc: '정방형 슬라이드 정리, 글자 밀도 점검, 게시용 문구 저장.' },
+      { id: 'animation', badge: '4:3', title: '애니메이션 콘티', desc: '클래식 4:3 콘티 비율과 영상처럼 실시간 호흡 미리보기.' },
     ],
     ctaHeading: '로그인 없이 무료, 내 기기에 안전하게.',
-    ctaSub: '결제 유도도 워터마크도 없습니다. 지금 바로 스튜디오를 열어 첫 컷을 만들어보세요.',
+    ctaSub: '결제 유도도 워터마크도 없습니다. 원고와 이미지는 내 브라우저에만 보관됩니다.',
     footerTagline: 'Frameiea — 그림이 아닌, 이야기가 먼저입니다.',
     footerLinks: { github: 'GitHub', philosophy: '만든 이유', issues: '의견 보내기', license: 'MIT 라이선스' },
     previewTabs: {
@@ -162,20 +161,21 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   ja: {
-    navHow: '使い方',
+    metaTag: '絵コンテ & WEBTOON スタジオ · ローカル保存 · MIT',
+    navHow: 'ワークフロー',
     navFormats: 'フォーマット',
     navGithub: 'GitHub',
-    startCta: '無料で始める',
+    startCta: 'スタジオを開く',
     starCta: 'Star',
     heroTitle1: 'まず物語を。',
     heroTitle2: '絵はあとから。',
     heroSub:
       '絵が描けなくても大丈夫。ブラウザだけでWebtoon・ショート動画・映像の絵コンテを直感的に作れます。',
-    heroPrimary: '無料で今すぐ始める',
-    heroMicro: '登録不要 · 完全無料 · 端末内に安全保存',
+    heroPrimary: 'Frameiea スタジオを開く',
+    heroMicro: '登録不要 · 完全無料 · オフライン対応',
     tryViewLive: 'この画面で開く',
-    stepsHeading: 'アイデアから書き出しまで、たった3ステップ。',
-    stepsSub: 'インストール不要。開いた瞬間からすぐに制作を始められます。',
+    stepsLabel: 'WORKFLOW',
+    stepsHeading: 'アイデアから書き出しまで、3ステップ。',
     steps: [
       {
         num: '01',
@@ -193,13 +193,14 @@ const COPY: Record<Lang, LandingCopy> = {
         desc: 'Webtoon分割PNG、PDF、字幕(.srt)、ショットリスト、AI動画プロンプトまで一括で出力できます。',
       },
     ],
-    formatsHeading: 'フォーマットを選んで今すぐ開始。',
+    formatsLabel: 'FORMATS',
+    formatsHeading: '1つの物語を、5つのフォーマットへ。',
     formatsSub: '作った物語はいつでも別フォーマットへ切り替えられます。',
     formatCards: [
-      { id: 'webtoon', badge: '3:4', title: 'Webtoon', desc: 'スマホ縦読みプレビュー＆分割ライン確認。' },
-      { id: 'film', badge: '16:9', title: '映像 / 映画', desc: 'ワイド比率・タイムコード・ショットリスト。' },
+      { id: 'webtoon', badge: '3:4', title: 'Webtoon / マンガ', desc: 'スマホ縦読みプレビュー＆分割ライン確認、800/1600px PNG書き出し。' },
+      { id: 'film', badge: '16:9', title: '映像 / 映画', desc: 'ワイド比率・タイムコード・ショットリスト整理。' },
       { id: 'shorts', badge: '9:16', title: 'ショート動画', desc: '冒頭3秒フック・60秒尺・UI安全領域ガイド。' },
-      { id: 'sns', badge: '1:1', title: 'SNSスライド', desc: '正方形スライド構成＆投稿テキスト出力。' },
+      { id: 'sns', badge: '1:1', title: 'SNSスライド', desc: '正方形スライド構成・文字量チェック＆投稿テキスト出力。' },
       { id: 'animation', badge: '4:3', title: 'アニメコンテ', desc: '定番4:3比率とリアルタイム再生プレビュー。' },
     ],
     ctaHeading: '登録なし・制限なしのオープンソース。',
@@ -213,20 +214,21 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   zh: {
-    navHow: '使用步骤',
+    metaTag: '分镜 & 条漫工作室 · 本地保存 · MIT 开源',
+    navHow: '工作流程',
     navFormats: '格式',
     navGithub: 'GitHub',
-    startCta: '免费开始',
+    startCta: '打开工作室',
     starCta: 'Star',
     heroTitle1: '故事先行。',
     heroTitle2: '不会画画也能做。',
     heroSub:
       '无需安装，无需注册。直接在浏览器里把灵感和剧本变成清晰的分镜、条漫或短视频脚本。',
-    heroPrimary: '立即免费开始',
-    heroMicro: '免登录 · 永久免费 · 本地安全保存',
+    heroPrimary: '打开 Frameiea 工作室',
+    heroMicro: '免登录 · 永久免费 · 支持离线',
     tryViewLive: '打开此视图',
-    stepsHeading: '从灵感到成品，只需简单 3 步。',
-    stepsSub: '没有复杂设置，打开网页就能开始创作。',
+    stepsLabel: 'WORKFLOW',
+    stepsHeading: '从灵感到成品，只需 3 步。',
     steps: [
       {
         num: '01',
@@ -244,13 +246,14 @@ const COPY: Record<Lang, LandingCopy> = {
         desc: '支持导出条漫切片 PNG、PDF、字幕 (.srt)、分镜表以及风格一致的 AI 视频提示词。',
       },
     ],
-    formatsHeading: '选一个格式，马上开做。',
-    formatsSub: '同一个故事可随时切换格式，点击卡片直接进入工作室。',
+    formatsLabel: 'FORMATS',
+    formatsHeading: '一个故事，五种成品格式。',
+    formatsSub: '同一个故事可随时切换格式，点击任意一行直接进入工作室。',
     formatCards: [
-      { id: 'webtoon', badge: '3:4', title: '条漫 / 漫画', desc: '手机竖屏预览与切片防裁切提醒。' },
+      { id: 'webtoon', badge: '3:4', title: '条漫 / 漫画', desc: '手机竖屏预览、防裁切提醒与 800/1600px PNG 切片导出。' },
       { id: 'film', badge: '16:9', title: '视频 / 电影', desc: '宽屏分镜表、累计时长与镜头节奏检查。' },
-      { id: 'shorts', badge: '9:16', title: '短视频 / Reels', desc: '3 秒黄金开头、60 秒时长与遮挡区提示。' },
-      { id: 'sns', badge: '1:1', title: '社媒图文', desc: '方形多图排布与配文一键打包。' },
+      { id: 'shorts', badge: '9:16', title: '短视频 / Reels', desc: '3 秒黄金开头、60 秒时长与按钮遮挡区提示。' },
+      { id: 'sns', badge: '1:1', title: '社媒图文', desc: '方形多图排布、字数密度检查与配文打包。' },
       { id: 'animation', badge: '4:3', title: '动画分镜', desc: '经典 4:3 画幅与动态节奏预览。' },
     ],
     ctaHeading: '完全免费，隐私本地保存。',
@@ -264,20 +267,21 @@ const COPY: Record<Lang, LandingCopy> = {
     },
   },
   es: {
-    navHow: 'Cómo funciona',
+    metaTag: 'ESTUDIO DE STORYBOARD Y WEBTOON · LOCAL-FIRST · MIT',
+    navHow: 'Flujo',
     navFormats: 'Formatos',
     navGithub: 'GitHub',
-    startCta: 'Empezar gratis',
+    startCta: 'Abrir Estudio',
     starCta: 'Star',
     heroTitle1: 'Primero la historia.',
     heroTitle2: 'Dibujar es opcional.',
     heroSub:
-      'Convierte cualquier idea o guion en un storyboard, webtoon o plan de video corto — directo en tu navegador.',
-    heroPrimary: 'Empezar gratis ahora',
-    heroMicro: 'Sin registro · Gratis para siempre · Guardado en tu dispositivo',
+      'Convierte cualquier idea o guion en un storyboard, webtoon o plan de video corto directo en tu navegador — sin registro y guardado en tu dispositivo.',
+    heroPrimary: 'Abrir Frameiea Studio',
+    heroMicro: 'Sin cuenta · Gratis para siempre · Funciona sin conexión',
     tryViewLive: 'Abrir esta vista',
-    stepsHeading: 'De idea a listo para exportar en 3 pasos.',
-    stepsSub: 'Sin instalaciones ni configuraciones complicadas. Abre y crea.',
+    stepsLabel: 'WORKFLOW',
+    stepsHeading: 'Tres pasos del borrador a la exportación.',
     steps: [
       {
         num: '01',
@@ -295,14 +299,15 @@ const COPY: Record<Lang, LandingCopy> = {
         desc: 'Descarga PNGs cortados para webtoon, PDF, subtítulos (.srt), listas de planos o prompts para video IA.',
       },
     ],
-    formatsHeading: 'Elige un formato y empieza ya.',
+    formatsLabel: 'FORMATS',
+    formatsHeading: 'Una historia, cinco formatos.',
     formatsSub: 'Cambia de formato cuando quieras sin rehacer tu trabajo.',
     formatCards: [
-      { id: 'webtoon', badge: '3:4', title: 'Webtoon', desc: 'Vista vertical móvil y cortes PNG limpios.' },
-      { id: 'film', badge: '16:9', title: 'Video y Cine', desc: 'Escenas panorámicas, tiempos y lista de planos.' },
-      { id: 'shorts', badge: '9:16', title: 'Shorts y Reels', desc: 'Gancho de 3s, límite de 60s y zonas seguras.' },
-      { id: 'sns', badge: '1:1', title: 'Carrusel SNS', desc: 'Diapositivas cuadradas y textos listos.' },
-      { id: 'animation', badge: '4:3', title: 'Animación', desc: 'Proporción clásica con reproducción en vivo.' },
+      { id: 'webtoon', badge: '3:4', title: 'Webtoon / Cómic', desc: 'Vista vertical móvil, avisos de corte y PNGs de 800/1600px.' },
+      { id: 'film', badge: '16:9', title: 'Video y Cine', desc: 'Escenas panorámicas, tiempos acumulados y lista de planos.' },
+      { id: 'shorts', badge: '9:16', title: 'Shorts y Reels', desc: 'Gancho de 3s, límite de 60s y zonas seguras móviles.' },
+      { id: 'sns', badge: '1:1', title: 'Carrusel SNS', desc: 'Diapositivas cuadradas, densidad de texto y textos listos.' },
+      { id: 'animation', badge: '4:3', title: 'Animación', desc: 'Proporción clásica 4:3 con reproducción en vivo.' },
     ],
     ctaHeading: 'Privado, gratis y de código abierto.',
     ctaSub: 'Sin cuentas, sin marcas de agua y sin límites. Tus historias se quedan en tu dispositivo.',
@@ -316,17 +321,7 @@ const COPY: Record<Lang, LandingCopy> = {
   },
 }
 
-const FORMAT_ICONS: Record<FrameieaFormatId, typeof Film> = {
-  webtoon: ScrollText,
-  film: Film,
-  shorts: Smartphone,
-  sns: Square,
-  animation: Tv,
-}
-
-const STEP_ICONS = [PenLine, LayoutGrid, Download] as const
-
-function FrameieaLogoMark({ className = 'h-7 w-7' }: { className?: string }) {
+function FrameieaLogoMark({ className = 'h-6 w-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
       <defs>
@@ -392,25 +387,20 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-zinc-100 selection:bg-sky-500/30 selection:text-sky-200">
-      {/* Subtle Obsidian-inspired ambient glow */}
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[560px] overflow-hidden">
-        <div className="absolute left-1/2 top-[-200px] h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-b from-blue-600/18 via-sky-500/10 to-transparent blur-[120px]" />
-      </div>
-
-      {/* Minimal Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0a0a0f]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <a href="#top" className="flex items-center gap-2.5 text-white">
-            <FrameieaLogoMark className="h-7 w-7" />
-            <span className="text-base font-bold tracking-tight">Frameiea</span>
+    <div className="dark min-h-screen bg-[#0c0d10] text-[#f3f4f6] antialiased selection:bg-[#2563eb]/30 selection:text-white">
+      {/* Top Structural Navigation */}
+      <header className="sticky top-0 z-40 border-b border-[#23262f] bg-[#0c0d10]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <a href="#top" className="flex items-center gap-2.5 text-[#f3f4f6]">
+            <FrameieaLogoMark className="h-6 w-6" />
+            <span className="text-[15px] font-semibold tracking-tight">Frameiea</span>
           </a>
 
-          <nav className="hidden items-center gap-7 text-sm text-zinc-400 md:flex">
-            <a href="#how-it-works" className="transition hover:text-white">
+          <nav className="hidden items-center gap-7 text-[13px] text-[#9ca3af] md:flex">
+            <a href="#workflow" className="transition-colors hover:text-[#f3f4f6]">
               {c.navHow}
             </a>
-            <a href="#formats" className="transition hover:text-white">
+            <a href="#formats" className="transition-colors hover:text-[#f3f4f6]">
               {c.navFormats}
             </a>
             <a
@@ -418,14 +408,14 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackEvent('github_star_click', { placement: 'landing_nav' })}
-              className="transition hover:text-white"
+              className="transition-colors hover:text-[#f3f4f6]"
             >
               {c.navGithub}
             </a>
           </nav>
 
           <div className="flex items-center gap-2">
-            {/* Multi-language Dropdown */}
+            {/* Multi-language selector */}
             <div ref={langMenuRef} className="relative">
               <button
                 type="button"
@@ -433,17 +423,17 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                 onClick={() => setLangMenuOpen((v) => !v)}
                 aria-expanded={langMenuOpen}
                 aria-haspopup="menu"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-white/20 hover:bg-white/[0.07]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#23262f] bg-[#121419] px-2.5 py-1.5 text-xs font-medium text-[#d1d5db] transition-colors hover:border-[#343946] hover:text-white"
               >
-                <Globe className="h-3.5 w-3.5 text-sky-400" />
+                <Globe className="h-3.5 w-3.5 text-[#6b7280]" />
                 <span>{activeLangMeta.nativeLabel}</span>
-                <ChevronDown className="h-3 w-3 opacity-60" />
+                <ChevronDown className="h-3 w-3 text-[#6b7280]" />
               </button>
 
               {langMenuOpen && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full z-50 mt-2 w-40 rounded-xl border border-white/10 bg-[#13131b] p-1 shadow-2xl"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-40 rounded-lg border border-[#23262f] bg-[#121419] p-1 shadow-xl"
                 >
                   {SUPPORTED_LANGS.map((item) => {
                     const selected = item.code === lang
@@ -457,14 +447,14 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                           onSelectLang(item.code)
                           setLangMenuOpen(false)
                         }}
-                        className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition ${
+                        className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs transition-colors ${
                           selected
-                            ? 'bg-sky-500/15 font-semibold text-sky-300'
-                            : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+                            ? 'bg-[#2563eb]/15 font-medium text-[#60a5fa]'
+                            : 'text-[#d1d5db] hover:bg-[#191c23] hover:text-white'
                         }`}
                       >
                         <span>{item.nativeLabel}</span>
-                        <span className="font-mono text-[10px] opacity-60">{item.shortLabel}</span>
+                        <span className="font-mono text-[10px] text-[#6b7280]">{item.shortLabel}</span>
                       </button>
                     )
                   })}
@@ -475,7 +465,7 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
             <button
               type="button"
               onClick={() => launch('nav')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-sky-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563eb] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#1d4ed8]"
             >
               {c.startCta}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -484,52 +474,66 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
         </div>
       </header>
 
-      <main id="top" className="relative z-10">
-        {/* Clean Centered Hero */}
-        <section className="mx-auto max-w-4xl px-4 pb-14 pt-20 text-center sm:px-6 sm:pt-28">
-          <h1 className="text-4xl font-bold tracking-tight text-white sm:text-6xl lg:text-[68px] lg:leading-[1.06]">
-            {c.heroTitle1}
-            <br />
-            <span className="bg-gradient-to-r from-sky-300 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
-              {c.heroTitle2}
-            </span>
-          </h1>
-
-          <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-            {c.heroSub}
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              data-testid="landing-launch-studio"
-              onClick={() => launch('hero')}
-              className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-6 py-3.5 text-sm font-semibold text-zinc-950 shadow-lg shadow-sky-500/20 transition hover:bg-sky-400"
-            >
-              {c.heroPrimary}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-
-            <a
-              href={SITE_CONFIG.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('github_star_click', { placement: 'landing_hero' })}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.03] px-5 py-3.5 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:bg-white/[0.07] hover:text-white"
-            >
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-              GitHub {c.starCta}
-            </a>
+      <main id="top">
+        {/* Editorial Left-Aligned Hero */}
+        <section className="mx-auto max-w-6xl px-4 pb-12 pt-14 sm:px-6 sm:pt-20">
+          <div className="mb-6 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[#6b7280]">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#3b82f6]" />
+            <span>{c.metaTag}</span>
           </div>
 
-          <p className="mt-5 text-xs text-zinc-500">{c.heroMicro}</p>
+          <div className="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <h1 className="text-4xl font-semibold tracking-[-0.03em] text-[#f3f4f6] sm:text-5xl lg:text-[60px] lg:leading-[1.06]">
+                {c.heroTitle1}
+                <br />
+                <span className="text-[#7c8494]">{c.heroTitle2}</span>
+              </h1>
+            </div>
+
+            <div className="lg:col-span-5">
+              <p className="text-[15px] leading-relaxed text-[#9ca3af]">{c.heroSub}</p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  data-testid="landing-launch-studio"
+                  onClick={() => launch('hero')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1d4ed8]"
+                >
+                  {c.heroPrimary}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+
+                <a
+                  href={SITE_CONFIG.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => trackEvent('github_star_click', { placement: 'landing_hero' })}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#23262f] bg-[#121419] px-4 py-2.5 text-sm font-medium text-[#d1d5db] transition-colors hover:border-[#343946] hover:text-white"
+                >
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                  GitHub {c.starCta}
+                </a>
+              </div>
+
+              <p className="mt-3 font-mono text-[11px] text-[#6b7280]">{c.heroMicro}</p>
+            </div>
+          </div>
         </section>
 
-        {/* Localized Floating Studio Preview Window */}
-        <section className="mx-auto max-w-5xl px-4 pb-24 sm:px-6">
-          <div className="rounded-2xl border border-white/10 bg-[#12121a] p-2 shadow-[0_28px_100px_-24px_rgba(56,189,248,0.22)] sm:p-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-2 pb-2.5 pt-1">
-              <div className="flex items-center gap-1 rounded-xl bg-black/40 p-1">
+        {/* Director's Desk Product Stage with Precision Crop Marks */}
+        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
+          <div className="relative rounded-xl border border-[#23262f] bg-[#121419] p-2 sm:p-3">
+            {/* Subtle storyboard viewfinder corner ticks */}
+            <span className="pointer-events-none absolute -left-px -top-px h-3 w-3 border-l-2 border-t-2 border-[#3b82f6]/70" />
+            <span className="pointer-events-none absolute -right-px -top-px h-3 w-3 border-r-2 border-t-2 border-[#3b82f6]/70" />
+            <span className="pointer-events-none absolute -bottom-px -left-px h-3 w-3 border-b-2 border-l-2 border-[#3b82f6]/70" />
+            <span className="pointer-events-none absolute -bottom-px -right-px h-3 w-3 border-b-2 border-r-2 border-[#3b82f6]/70" />
+
+            {/* Stage Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#23262f] px-2 pb-2.5 pt-0.5">
+              <div className="flex items-center gap-1 rounded-lg border border-[#23262f] bg-[#0c0d10] p-0.5">
                 {(
                   [
                     { id: 'board', icon: LayoutGrid },
@@ -544,10 +548,10 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                       key={tab.id}
                       type="button"
                       onClick={() => setPreviewTab(tab.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-white/12 text-white'
-                          : 'text-zinc-400 hover:text-zinc-200'
+                          ? 'bg-[#191c23] text-white'
+                          : 'text-[#8b92a2] hover:text-[#d1d5db]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
@@ -557,119 +561,123 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => launch('preview_window', { mode: previewTab })}
-                className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 transition hover:text-sky-300"
-              >
-                {c.tryViewLive}
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
+              <div className="flex items-center gap-4">
+                <span className="hidden font-mono text-[11px] tabular-nums text-[#6b7280] sm:inline">
+                  {activeLangMeta.shortLabel} · {previewTab.toUpperCase()}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => launch('preview_window', { mode: previewTab })}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#60a5fa] transition-colors hover:text-[#93c5fd]"
+                >
+                  {c.tryViewLive}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-zinc-950">
+            {/* Localized Studio Preview Image */}
+            <div className="mt-2 overflow-hidden rounded-lg border border-[#23262f] bg-[#0c0d10]">
               <img
                 key={`${lang}-${previewTab}`}
                 data-testid="landing-preview-image"
                 src={`./previews/${lang}/${previewTab}.png`}
-                alt={`Frameiea ${previewTab} preview (${activeLangMeta.nativeLabel})`}
+                alt={`Frameiea ${previewTab} studio view (${activeLangMeta.nativeLabel})`}
                 className="block w-full object-cover"
               />
             </div>
 
-            <p className="mt-3 text-center text-xs text-zinc-400">
-              {c.previewTabs[previewTab].caption}
-            </p>
+            <div className="mt-2.5 flex items-center justify-between px-1 text-xs text-[#8b92a2]">
+              <span>{c.previewTabs[previewTab].caption}</span>
+              <span className="hidden font-mono text-[11px] tabular-nums text-[#525866] sm:inline">
+                1280 × 720
+              </span>
+            </div>
           </div>
         </section>
 
-        {/* Simple 3-Step Workflow */}
-        <section id="how-it-works" className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
-          <div className="mx-auto max-w-xl text-center">
-            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {c.stepsHeading}
-            </h2>
-            <p className="mt-3 text-sm text-zinc-400 sm:text-base">{c.stepsSub}</p>
-          </div>
+        {/* Hairline-Divided 3-Step Workflow Ledger */}
+        <section id="workflow" className="border-t border-[#23262f]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+            <div className="mb-10 flex flex-col justify-between gap-3 md:flex-row md:items-end">
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#6b7280]">
+                  {c.stepsLabel}
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+                  {c.stepsHeading}
+                </h2>
+              </div>
+            </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {c.steps.map((step, idx) => {
-              const Icon = STEP_ICONS[idx]
-              return (
-                <div
-                  key={step.num}
-                  className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-6 transition hover:border-white/15 hover:bg-white/[0.035]"
-                >
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/10 text-sky-400">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-zinc-500">
-                      {step.num}
-                    </span>
+            <div className="grid grid-cols-1 divide-y divide-[#23262f] border-y border-[#23262f] md:grid-cols-3 md:divide-x md:divide-y-0">
+              {c.steps.map((step) => (
+                <div key={step.num} className="py-7 md:px-7 md:first:pl-0 md:last:pr-0">
+                  <div className="font-mono text-xs font-medium tabular-nums text-[#3b82f6]">
+                    {step.num}
                   </div>
-                  <h3 className="text-base font-semibold text-white">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-zinc-400">{step.desc}</p>
+                  <h3 className="mt-3 text-base font-semibold text-[#f3f4f6]">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#9ca3af]">{step.desc}</p>
                 </div>
-              )
-            })}
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* 5 Formats Quick-Start */}
-        <section id="formats" className="mx-auto max-w-5xl px-4 py-20 sm:px-6">
-          <div className="mx-auto max-w-xl text-center">
-            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {c.formatsHeading}
-            </h2>
-            <p className="mt-3 text-sm text-zinc-400 sm:text-base">{c.formatsSub}</p>
-          </div>
+        {/* Format Specification Index */}
+        <section id="formats" className="border-t border-[#23262f]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+            <div className="mb-10 max-w-2xl">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#6b7280]">
+                {c.formatsLabel}
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#f3f4f6] sm:text-3xl">
+                {c.formatsHeading}
+              </h2>
+              <p className="mt-2 text-sm text-[#9ca3af]">{c.formatsSub}</p>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
-            {c.formatCards.map((fmt) => {
-              const Icon = FORMAT_ICONS[fmt.id]
-              return (
+            <div className="divide-y divide-[#23262f] border-y border-[#23262f]">
+              {c.formatCards.map((fmt) => (
                 <button
                   key={fmt.id}
                   type="button"
                   onClick={() => launch('format_card', { format: fmt.id })}
-                  className="group flex flex-col justify-between rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 text-left transition hover:-translate-y-0.5 hover:border-sky-400/40 hover:bg-sky-500/[0.05]"
+                  className="group grid w-full grid-cols-12 items-center gap-3 px-2 py-4 text-left transition-colors hover:bg-[#121419] sm:px-4"
                 >
-                  <div>
-                    <div className="mb-3.5 flex items-center justify-between">
-                      <Icon className="h-4 w-4 text-sky-400" />
-                      <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-                        {fmt.badge}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-semibold text-white">{fmt.title}</h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{fmt.desc}</p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium text-sky-400 opacity-75 transition group-hover:opacity-100">
-                    {c.startCta}
-                    <ArrowRight className="h-3 w-3" />
+                  <span className="col-span-3 font-mono text-xs font-medium tabular-nums text-[#60a5fa] sm:col-span-2">
+                    {fmt.badge}
+                  </span>
+                  <span className="col-span-9 text-sm font-medium text-[#f3f4f6] sm:col-span-3">
+                    {fmt.title}
+                  </span>
+                  <span className="col-span-10 text-xs leading-relaxed text-[#9ca3af] sm:col-span-5 sm:text-sm">
+                    {fmt.desc}
+                  </span>
+                  <span className="col-span-2 flex items-center justify-end gap-1 text-xs font-medium text-[#8b92a2] transition-colors group-hover:text-white">
+                    <span className="hidden sm:inline">{c.startCta}</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </button>
-              )
-            })}
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* Clean Bottom CTA */}
-        <section className="mx-auto max-w-3xl px-4 pb-24 pt-12 text-center sm:px-6">
-          <div className="rounded-3xl border border-white/10 bg-gradient-to-b from-sky-500/10 to-white/[0.02] px-6 py-14 sm:px-10">
-            <Sparkles className="mx-auto mb-4 h-6 w-6 text-sky-400" />
-            <h2 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {c.ctaHeading}
-            </h2>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-zinc-400 sm:text-base">
-              {c.ctaSub}
-            </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        {/* Calm Editorial Closing Band */}
+        <section className="border-t border-[#23262f] bg-[#121419]/60">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-[#f3f4f6] sm:text-2xl">
+                {c.ctaHeading}
+              </h2>
+              <p className="mt-1.5 text-sm text-[#9ca3af]">{c.ctaSub}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => launch('bottom_cta')}
-                className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-sky-400"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#2563eb] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1d4ed8]"
               >
                 {c.heroPrimary}
                 <ArrowRight className="h-4 w-4" />
@@ -679,9 +687,9 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackEvent('github_star_click', { placement: 'landing_bottom' })}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-5 py-3 text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-lg border border-[#23262f] bg-[#0c0d10] px-4 py-2.5 text-sm font-medium text-[#d1d5db] transition-colors hover:border-[#343946] hover:text-white"
               >
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                 GitHub {c.starCta}
               </a>
             </div>
@@ -690,23 +698,23 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
       </main>
 
       {/* Minimal Footer */}
-      <footer className="relative z-10 border-t border-white/[0.06] py-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-xs text-zinc-500 sm:flex-row sm:px-6">
+      <footer className="border-t border-[#23262f] py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[#6b7280] sm:flex-row sm:px-6">
           <div className="flex items-center gap-2">
-            <FrameieaLogoMark className="h-5 w-5" />
+            <FrameieaLogoMark className="h-4 w-4" />
             <span>{c.footerTagline}</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <a href={SITE_CONFIG.repoUrl} target="_blank" rel="noopener noreferrer" className="transition hover:text-zinc-200">
+            <a href={SITE_CONFIG.repoUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
               {c.footerLinks.github}
             </a>
-            <a href={SITE_CONFIG.philosophyUrl} target="_blank" rel="noopener noreferrer" className="transition hover:text-zinc-200">
+            <a href={SITE_CONFIG.philosophyUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
               {c.footerLinks.philosophy}
             </a>
-            <a href={SITE_CONFIG.issuesUrl} target="_blank" rel="noopener noreferrer" className="transition hover:text-zinc-200">
+            <a href={SITE_CONFIG.issuesUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
               {c.footerLinks.issues}
             </a>
-            <a href={SITE_CONFIG.licenseUrl} target="_blank" rel="noopener noreferrer" className="transition hover:text-zinc-200">
+            <a href={SITE_CONFIG.licenseUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#d1d5db]">
               {c.footerLinks.license}
             </a>
           </div>
