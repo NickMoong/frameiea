@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FileText, Sparkles, X } from 'lucide-react'
+import { getFormatMeta } from '@/core/formats'
 import { parseScriptToCuts } from '@/core/scriptImport'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 interface ScriptImportModalProps {
   open: boolean
@@ -32,14 +34,29 @@ const SAMPLE_SCRIPT_KO = `[EWS] [2.0s] 비 내리는 새벽 골목, 네온 간�
 "이번엔 놓치지 않아."`
 
 export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
-  const { doc, appendImportedCuts, showToast } = useFrameieaStore()
+  const { activeFormat, appendImportedCuts, showToast } = useFrameieaStore()
   const { t, lang } = useT()
   const [rawText, setRawText] = useState('')
   const [replaceExisting, setReplaceExisting] = useState(false)
 
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose, open])
+
+  const targetRatio = getFormatMeta(activeFormat).targetAspectRatio
   const parsedCuts = useMemo(
-    () => parseScriptToCuts(rawText, doc.defaultAspectRatio),
-    [doc.defaultAspectRatio, rawText],
+    () => parseScriptToCuts(rawText, targetRatio),
+    [rawText, targetRatio],
   )
 
   if (!open) return null
@@ -52,45 +69,57 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
     onClose()
   }
 
+  const formatShort = t(`format.${activeFormat}.short` as MessageKey)
+  const dialogueToken = lang === 'ko' ? '"대사"' : '"Dialogue"'
+  const narrationToken = lang === 'ko' ? '나레이션:' : 'Narration:'
+  const sfxToken = lang === 'ko' ? '효과음:' : 'SFX:'
+
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
       >
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold">
-            <FileText className="h-4 w-4 text-indigo-500" />
-            <span>{t('script.title')}</span>
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 font-semibold">
+            <FileText className="h-4 w-4 shrink-0 text-indigo-500" />
+            <span className="truncate">{t('script.title')}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            aria-label={t('script.cancel')}
+            className="shrink-0 rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <p className="mb-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+        <p className="mb-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
           {t('script.hintPrefix')}{' '}
           <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">---</code>.{' '}
           <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">[CU]</code>,{' '}
           <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">[2.5s]</code>,{' '}
-          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">&quot;Dialogue&quot;</code>,{' '}
-          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">Narration:</code>,{' '}
-          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">SFX:</code>{' '}
+          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{dialogueToken}</code>,{' '}
+          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{narrationToken}</code>,{' '}
+          <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{sfxToken}</code>{' '}
           {t('script.hintSuffix')}
         </p>
 
-        <div className="mb-2 flex justify-end">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+              {formatShort}
+            </span>
+            <span>{t('script.formatHint')}</span>
+          </span>
           <button
             type="button"
             onClick={() => setRawText(lang === 'ko' ? SAMPLE_SCRIPT_KO : SAMPLE_SCRIPT_EN)}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
           >
             <Sparkles className="h-3 w-3 text-indigo-500" />
             {t('script.fillSample')}
@@ -105,8 +134,8 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
           className="w-full rounded-xl border border-zinc-200 bg-transparent p-3 text-xs leading-relaxed focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
         />
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 text-xs">
+        <div className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-3 text-xs">
             <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
               {t('script.detected', { count: parsedCuts.length })}
             </span>
@@ -121,7 +150,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
             </label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}

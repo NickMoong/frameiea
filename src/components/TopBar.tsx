@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Check,
+  ChevronDown,
   Download,
   LayoutGrid,
   Moon,
@@ -7,20 +9,33 @@ import {
   PanelLeft,
   PanelRight,
   Play,
+  Ratio,
   Redo2,
   ScrollText,
   Search,
+  Sparkles,
   Sun,
   Undo2,
 } from 'lucide-react'
-import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
+import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore, type FrameieaMode } from '@/store/useFrameieaStore'
+import type { FrameieaFormatId } from '@/types/storyboard'
 
-const MODES: { id: FrameieaMode; label: string; icon: typeof Network }[] = [
-  { id: 'canvas', label: 'Canvas', icon: Network },
-  { id: 'board', label: 'Board', icon: LayoutGrid },
-  { id: 'scroll', label: 'Scroll', icon: ScrollText },
+const MODES: { id: FrameieaMode; key: MessageKey; icon: typeof Network }[] = [
+  { id: 'canvas', key: 'mode.canvas', icon: Network },
+  { id: 'board', key: 'mode.board', icon: LayoutGrid },
+  { id: 'scroll', key: 'mode.scroll', icon: ScrollText },
 ]
+
+const FORMAT_SHORT_KEYS: Record<FrameieaFormatId, MessageKey> = {
+  webtoon: 'format.webtoon.short',
+  film: 'format.film.short',
+  shorts: 'format.shorts.short',
+  sns: 'format.sns.short',
+  animation: 'format.animation.short',
+}
 
 interface TopBarProps {
   onOpenCommandPalette: () => void
@@ -36,6 +51,7 @@ export function TopBar({
   const {
     doc,
     mode,
+    activeFormat,
     past,
     future,
     saveStatus,
@@ -45,12 +61,18 @@ export function TopBar({
     toggleLang,
     setMode,
     setTitle,
+    setActiveFormat,
+    applyFormatToAllCuts,
     setLeftRailOpen,
     setInspectorOpen,
     undo,
     redo,
+    showToast,
   } = useFrameieaStore()
   const { t } = useT()
+
+  const [formatMenuOpen, setFormatMenuOpen] = useState(false)
+  const formatMenuRef = useRef<HTMLDivElement | null>(null)
 
   const [darkMode, setDarkMode] = useState(() => {
     try {
@@ -72,15 +94,56 @@ export function TopBar({
     }
   }, [darkMode])
 
+  useEffect(() => {
+    if (!formatMenuOpen) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (formatMenuRef.current && !formatMenuRef.current.contains(e.target as Node)) {
+        setFormatMenuOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        setFormatMenuOpen(false)
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [formatMenuOpen])
+
+  const activeMeta = getFormatMeta(activeFormat)
+  const activeDisplay = getFormatDisplay(activeMeta, lang)
+
+  const handleSelectFormat = (formatId: FrameieaFormatId) => {
+    const meta = getFormatMeta(formatId)
+    const display = getFormatDisplay(meta, lang)
+    setActiveFormat(formatId)
+    setFormatMenuOpen(false)
+    showToast(t('format.switchToast', { label: display.label }))
+  }
+
+  const handleApplyAll = () => {
+    applyFormatToAllCuts(activeFormat)
+    setFormatMenuOpen(false)
+    showToast(t('format.applyAllDone', { label: activeDisplay.label }))
+  }
+
   return (
-    <header className="no-print grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-zinc-200 bg-white px-3 dark:border-zinc-800 dark:bg-zinc-950">
+    <header className="no-print relative z-30 flex h-12 w-full shrink-0 items-center justify-between gap-1 border-b border-zinc-200/90 bg-white/95 px-2 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95 sm:gap-2 sm:px-3">
       {/* Left: Rail toggle, brand, title, save dot, undo/redo */}
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5">
         <button
           type="button"
           onClick={() => setLeftRailOpen(!leftRailOpen)}
-          title={t('rail.outline')}
-          className={`rounded-lg border p-1.5 transition ${
+          title={`${t('rail.outline')} ([)`}
+          aria-label={t('rail.outline')}
+          className={`shrink-0 rounded-lg border p-1.5 transition ${
             leftRailOpen
               ? 'border-indigo-500/60 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
               : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900'
@@ -89,33 +152,36 @@ export function TopBar({
           <PanelLeft className="h-3.5 w-3.5" />
         </button>
 
-        <div className="ml-1 flex items-center gap-2 font-semibold tracking-tight">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <div className="hidden items-center gap-2 font-semibold tracking-tight sm:flex">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-900">
             F
           </span>
-          <span className="hidden text-sm lg:inline">Frameiea</span>
+          <span className="hidden text-sm xl:inline">Frameiea</span>
         </div>
 
         <input
           value={doc.title}
           onChange={(e) => setTitle(e.target.value)}
-          className="w-28 min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium hover:border-zinc-200 focus:border-zinc-400 focus:outline-none dark:hover:border-zinc-700 sm:w-40"
+          className="min-w-0 max-w-[9rem] flex-1 rounded-md border border-transparent bg-transparent px-1 py-1 text-xs font-medium hover:border-zinc-200 focus:border-zinc-400 focus:outline-none dark:hover:border-zinc-700 sm:px-1.5"
           aria-label={t('topbar.boardTitleAria')}
         />
 
         <span
+          data-save-status={saveStatus}
           title={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
-          className={`hidden h-2 w-2 shrink-0 rounded-full sm:inline-block ${
+          aria-label={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
+          className={`inline-block h-2 w-2 shrink-0 rounded-full ${
             saveStatus === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-emerald-500'
           }`}
         />
 
-        <div className="ml-1 hidden items-center gap-0.5 md:flex">
+        <div className="ml-0.5 hidden items-center gap-0.5 lg:flex">
           <button
             type="button"
             onClick={undo}
             disabled={past.length === 0}
             title={t('topbar.undo')}
+            aria-label={t('topbar.undo')}
             className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
           >
             <Undo2 className="h-3.5 w-3.5" />
@@ -125,6 +191,7 @@ export function TopBar({
             onClick={redo}
             disabled={future.length === 0}
             title={t('topbar.redo')}
+            aria-label={t('topbar.redo')}
             className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
           >
             <Redo2 className="h-3.5 w-3.5" />
@@ -132,40 +199,127 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Center: Mode switcher */}
-      <nav className="flex items-center gap-0.5 rounded-xl border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-        {MODES.map((m, idx) => {
-          const Icon = m.icon
-          const active = mode === m.id
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMode(m.id)}
-              title={`${m.label} (${idx + 1})`}
-              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition sm:px-3 ${
-                active
-                  ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{m.label}</span>
-            </button>
-          )
-        })}
-      </nav>
+      {/* Center: Mode switcher + Format Projection Pill */}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <nav
+          aria-label={t('mode.board')}
+          className="flex items-center gap-0.5 rounded-xl border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          {MODES.map((m, idx) => {
+            const Icon = m.icon
+            const active = mode === m.id
+            const label = t(m.key)
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setMode(m.id)}
+                title={`${label} (${idx + 1})`}
+                aria-label={`${label} (${idx + 1})`}
+                aria-pressed={active}
+                className={`flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium transition sm:px-2 lg:px-2.5 ${
+                  active
+                    ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
+                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden whitespace-nowrap lg:inline">{label}</span>
+              </button>
+            )
+          })}
+        </nav>
 
-      {/* Right: Command palette, Animatic, Export, Theme, Inspector */}
-      <div className="flex items-center justify-end gap-1.5">
+        {/* Format Projection Switcher */}
+        <div ref={formatMenuRef} className="relative">
+          <button
+            type="button"
+            data-testid="format-projection-switcher"
+            onClick={() => setFormatMenuOpen((v) => !v)}
+            title={t('topbar.formatProjectionTitle')}
+            aria-label={t('format.projectionLabel')}
+            aria-expanded={formatMenuOpen}
+            aria-haspopup="menu"
+            className="flex items-center gap-1 rounded-xl border border-indigo-500/30 bg-indigo-50/70 px-1.5 py-1 text-[11px] font-semibold text-indigo-700 transition hover:border-indigo-500/60 hover:bg-indigo-100/70 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70 sm:px-2 lg:px-2.5"
+          >
+            <Ratio className="h-3.5 w-3.5 shrink-0" />
+            <span className="lg:hidden">{activeMeta.shortBadge}</span>
+            <span className="hidden whitespace-nowrap lg:inline">
+              {t(FORMAT_SHORT_KEYS[activeFormat])}
+            </span>
+            <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+          </button>
+
+          {formatMenuOpen && (
+            <div
+              role="menu"
+              className="fixed left-2 right-2 top-[52px] z-50 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:absolute sm:left-1/2 sm:right-auto sm:top-full sm:mt-1.5 sm:w-72 sm:-translate-x-1/2"
+            >
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                <span>{t('format.projectionLabel')}</span>
+                <span className="font-mono text-indigo-500">{activeMeta.shortBadge}</span>
+              </div>
+              <div className="space-y-0.5">
+                {FRAMEIEA_FORMATS.map((fmt) => {
+                  const display = getFormatDisplay(fmt, lang)
+                  const selected = fmt.id === activeFormat
+                  return (
+                    <button
+                      key={fmt.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => handleSelectFormat(fmt.id)}
+                      className={`flex w-full items-start gap-2 rounded-xl px-2.5 py-2 text-left transition ${
+                        selected
+                          ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-200'
+                          : 'text-zinc-700 hover:bg-zinc-50 dark:text-zinc-200 dark:hover:bg-zinc-800/70'
+                      }`}
+                    >
+                      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                        {selected && <Check className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                          <span className="truncate">{display.label}</span>
+                          <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                            {fmt.shortBadge}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">
+                          {display.description}
+                        </p>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-1.5 border-t border-zinc-100 pt-1.5 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={handleApplyAll}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-100 px-3 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+                >
+                  <Sparkles className="h-3 w-3 text-indigo-500" />
+                  {t('topbar.applyFormatAll')}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Right: Command palette, Animatic, Export, Lang, Theme, Inspector */}
+      <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
         <button
           type="button"
           onClick={onOpenCommandPalette}
           title={t('topbar.cmdPalette')}
-          className="hidden items-center gap-1.5 rounded-lg border border-zinc-200 px-2 py-1 text-xs text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 md:flex"
+          aria-label={t('topbar.cmdPalette')}
+          className="hidden items-center gap-1.5 rounded-lg border border-zinc-200 p-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 sm:flex lg:px-2 lg:py-1"
         >
           <Search className="h-3.5 w-3.5" />
-          <kbd className="rounded bg-zinc-100 px-1 text-[10px] font-medium dark:bg-zinc-800">
+          <kbd className="hidden rounded bg-zinc-100 px-1 text-[10px] font-medium dark:bg-zinc-800 xl:inline">
             Ctrl+K
           </kbd>
         </button>
@@ -174,26 +328,30 @@ export function TopBar({
           type="button"
           onClick={onOpenAnimatic}
           title={t('topbar.animatic')}
-          className="flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+          aria-label={t('topbar.animatic')}
+          className="flex items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 lg:px-2 lg:py-1"
         >
           <Play className="h-3.5 w-3.5 text-emerald-500" />
-          <span className="hidden md:inline">{t('topbar.animaticShort')}</span>
+          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.animaticShort')}</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenExport}
-          className="flex items-center gap-1.5 rounded-lg bg-zinc-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 sm:px-3"
+          title={t('topbar.export')}
+          aria-label={t('topbar.export')}
+          className="flex items-center gap-1.5 rounded-lg bg-zinc-900 p-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 lg:px-2.5 lg:py-1"
         >
           <Download className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">{t('topbar.export')}</span>
+          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.export')}</span>
         </button>
 
         <button
           type="button"
           onClick={toggleLang}
           title={t('topbar.langToggle')}
-          className="rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+          aria-label={t('topbar.langToggle')}
+          className="rounded-lg border border-zinc-200 px-1.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:px-2"
         >
           {lang === 'en' ? 'EN' : 'KO'}
         </button>
@@ -202,6 +360,7 @@ export function TopBar({
           type="button"
           onClick={() => setDarkMode((v) => !v)}
           title={darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}
+          aria-label={darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}
           className="rounded-lg border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
         >
           {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
@@ -210,7 +369,8 @@ export function TopBar({
         <button
           type="button"
           onClick={() => setInspectorOpen(!inspectorOpen)}
-          title={t('topbar.toggleInspector')}
+          title={`${t('topbar.toggleInspector')} (])`}
+          aria-label={t('topbar.toggleInspector')}
           className={`rounded-lg border p-1.5 transition ${
             inspectorOpen
               ? 'border-indigo-500/60 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'

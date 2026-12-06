@@ -20,7 +20,7 @@ const WRAPPED_QUOTE_REGEX = /^["“「](.+?)["”」]$/
  */
 export function parseScriptToCuts(
   rawText: string,
-  defaultAspectRatio: StoryboardAspectRatio = 'webtoon',
+  _defaultAspectRatio?: StoryboardAspectRatio,
 ): StoryboardCut[] {
   const normalized = rawText.trim()
   if (!normalized) return []
@@ -33,7 +33,7 @@ export function parseScriptToCuts(
   return blocks.map((block, idx) => {
     let working = block
     let shotSize = 'MS'
-    let durationMs = 2500
+    let durationMs: number | undefined
 
     const shotMatch = working.match(SHOT_REGEX)
     if (shotMatch) {
@@ -123,8 +123,7 @@ export function parseScriptToCuts(
     return createEmptyCut(idx, {
       direction: {
         shotSize,
-        aspectRatio: defaultAspectRatio,
-        durationMs,
+        ...(durationMs !== undefined ? { durationMs } : {}),
       },
       narrative: {
         action,

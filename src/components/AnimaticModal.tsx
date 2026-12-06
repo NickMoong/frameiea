@@ -1,11 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Pause, Play, Repeat, X } from 'lucide-react'
-import { getAspectRatioClass } from '@/core/presets'
-import { getActiveCutVisual } from '@/core/schema'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import {
+  aspectRatioHeightFactor,
+  formatTimecode,
+  getAspectRatioClass,
+  projectStoryForFormat,
+} from '@/core/formats'
+import { getActiveCutVisual } from '@/core/schema'
+import { ACT_META, getActLabel } from '@/core/storyArc'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 interface AnimaticModalProps {
   open: boolean
@@ -13,12 +20,17 @@ interface AnimaticModalProps {
 }
 
 export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
-  const { doc, selectedCutId } = useFrameieaStore()
-  const { t } = useT()
+  const { doc, activeFormat, selectedCutId } = useFrameieaStore()
+  const { t, lang } = useT()
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [loop, setLoop] = useState(true)
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5>(1)
+
+  const projection = useMemo(
+    () => projectStoryForFormat(doc, activeFormat),
+    [activeFormat, doc],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -28,9 +40,17 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   }, [doc.cuts, open, selectedCutId])
 
   useEffect(() => {
+    if (!open || doc.cuts.length === 0) return
+    if (index >= doc.cuts.length) {
+      setIndex(Math.max(0, doc.cuts.length - 1))
+    }
+  }, [doc.cuts.length, index, open])
+
+  useEffect(() => {
     if (!open || !playing || doc.cuts.length === 0) return
-    const current = doc.cuts[index]
-    const ms = Math.round((current?.direction.durationMs ?? 2500) / speed)
+    const view = projection.cuts[index]
+    const baseMs = view?.effectiveDurationMs ?? projection.meta.defaultDurationMs
+    const ms = Math.max(150, Math.round(baseMs / speed))
     const timer = setTimeout(() => {
       if (index + 1 < doc.cuts.length) {
         setIndex(index + 1)
@@ -41,13 +61,15 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
       }
     }, ms)
     return () => clearTimeout(timer)
-  }, [doc.cuts, index, loop, open, playing, speed])
+  }, [doc.cuts.length, index, loop, open, playing, projection.cuts, projection.meta.defaultDurationMs, speed])
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         onClose()
       } else if (e.code === 'Space') {
         e.preventDefault()
@@ -67,31 +89,59 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   if (!open) return null
 
   const cut = doc.cuts[index]
+  const projectedCut = projection.cuts[index]
   const visual = cut ? getActiveCutVisual(cut) : undefined
-  const ratio = cut?.direction.aspectRatio ?? doc.defaultAspectRatio
-  const totalSec = (
-    doc.cuts.reduce((acc, c) => acc + (c.direction.durationMs ?? 2500), 0) / 1000
-  ).toFixed(1)
+  const effectiveRatio = projectedCut?.effectiveAspectRatio ?? projection.meta.targetAspectRatio
+  const effectiveDurationMs = projectedCut?.effectiveDurationMs ?? projection.meta.defaultDurationMs
+  const isPortrait = aspectRatioHeightFactor(effectiveRatio) > 1
+  const totalSec = (projection.totalDurationMs / 1000).toFixed(1)
+  const formatShort = t(`format.${activeFormat}.short` as MessageKey)
+
+  const handleScrubMs = (ms: number) => {
+    if (projection.cuts.length === 0) return
+    const targetIdx = projection.cuts.findIndex(
+      (c, idx) =>
+        (ms >= c.timecodeStartMs && ms < c.timecodeEndMs) ||
+        idx === projection.cuts.length - 1,
+    )
+    if (targetIdx >= 0) {
+      setIndex(targetIdx)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-white backdrop-blur-md">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-3">
-        <div className="flex items-center gap-3 text-xs">
-          <span className="rounded-md bg-indigo-600 px-2 py-0.5 font-semibold">ANIMATIC</span>
-          <span className="font-semibold">{doc.title}</span>
-          <span className="text-zinc-400">
+      <div className="flex items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs sm:gap-3">
+          <span className="shrink-0 rounded-md bg-indigo-600 px-2 py-0.5 font-semibold">
+            {t('animatic.badge')}
+          </span>
+          <span className="shrink-0 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-zinc-300">
+            {formatShort}
+          </span>
+          <span className="truncate font-semibold">{doc.title}</span>
+          <span className="shrink-0 text-zinc-400">
             {t('animatic.status', {
               current: doc.cuts.length > 0 ? index + 1 : 0,
               total: doc.cuts.length,
               sec: totalSec,
             })}
           </span>
+          {projectedCut && (
+            <span className="hidden font-mono text-[11px] text-indigo-300 sm:inline">
+              {t('animatic.timecode', {
+                current: formatTimecode(projectedCut.timecodeStartMs),
+                total: formatTimecode(projection.totalDurationMs),
+              })}
+            </span>
+          )}
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+          aria-label={t('animatic.close')}
+          className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
           title={t('animatic.close')}
         >
           <X className="h-4 w-4" />
@@ -99,53 +149,82 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
       </div>
 
       {/* Stage */}
-      <div className="flex flex-1 flex-col items-center justify-center overflow-hidden p-6">
+      <div className="flex flex-1 flex-col items-center justify-center overflow-hidden p-3 sm:p-6">
         {cut ? (
-          <div className="flex max-h-full w-full max-w-3xl flex-col items-center gap-4">
-            <div
-              className={`relative max-h-[60vh] w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl ${getAspectRatioClass(
-                ratio,
-              )}`}
-            >
-              {visual?.url ? (
-                <img src={visual.url} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <StoryBeatPlaceholder
-                  cut={cut}
-                  index={index}
-                  defaultAspectRatio={doc.defaultAspectRatio}
-                  darkSurface
-                  dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+          <div className="flex h-full w-full max-w-3xl flex-col items-center justify-center gap-3 sm:gap-4">
+            <div className="flex h-[44vh] w-full items-center justify-center sm:h-[52vh]">
+              <div
+                className={`relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl ${getAspectRatioClass(
+                  effectiveRatio,
+                )} ${isPortrait ? 'h-full max-w-full' : 'max-h-full w-full max-w-xl'}`}
+              >
+                {visual?.url ? (
+                  <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <StoryBeatPlaceholder
+                    cut={cut}
+                    index={index}
+                    defaultAspectRatio={effectiveRatio}
+                    darkSurface
+                    dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+                  />
+                )}
+                <CutSketchCanvas
+                  sketch={cut.visuals.sketch}
+                  aspectRatio={effectiveRatio}
+                  editable={false}
+                  onChange={() => {}}
                 />
-              )}
-              <CutSketchCanvas
-                sketch={cut.visuals.sketch}
-                aspectRatio={ratio}
-                editable={false}
-                onChange={() => {}}
-              />
-              {cut.visuals.overlays.map((ov) => (
-                <div
-                  key={ov.id}
-                  style={{ left: `${ov.x}%`, top: `${ov.y}%` }}
-                  className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-pre-wrap px-3.5 py-2 text-center text-xs font-semibold shadow-md ${
-                    ov.type === 'narration_box'
-                      ? 'rounded-md bg-zinc-900 text-white'
-                      : 'rounded-full border-2 border-zinc-900 bg-white text-zinc-900'
-                  }`}
-                >
-                  {ov.text}
-                </div>
-              ))}
+                {cut.visuals.overlays.map((ov) => (
+                  <div
+                    key={ov.id}
+                    style={{ left: `${ov.x}%`, top: `${ov.y}%` }}
+                    className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 whitespace-pre-wrap px-3 py-1.5 text-center text-xs font-semibold shadow-md ${
+                      ov.type === 'narration_box'
+                        ? 'rounded-md border border-zinc-700 bg-zinc-900 text-white'
+                        : ov.type === 'subtitle'
+                          ? 'rounded-lg border border-white/25 bg-zinc-950/85 text-zinc-50'
+                          : ov.type === 'note'
+                            ? 'rounded-lg border border-amber-500 bg-amber-100 text-amber-950'
+                            : 'rounded-full border-2 border-zinc-900 bg-white text-zinc-900'
+                    }`}
+                  >
+                    {ov.text}
+                  </div>
+                ))}
+                {projectedCut?.slideBadge && (
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                    {projectedCut.slideBadge}
+                  </span>
+                )}
+              </div>
             </div>
 
-            <div className="w-full max-w-xl rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-3 text-center">
-              <div className="mb-1 flex items-center justify-center gap-2 text-[11px] text-zinc-400">
+            {/* Dialogue / Subtitle / Action Strip */}
+            <div className="w-full max-w-xl rounded-xl border border-zinc-800 bg-zinc-900/75 px-4 py-3 text-center">
+              <div className="mb-1 flex flex-wrap items-center justify-center gap-2 text-[11px] text-zinc-400">
+                {cut.narrative.act && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ACT_META[cut.narrative.act].badgeClass}`}
+                  >
+                    {getActLabel(cut.narrative.act, lang)}
+                  </span>
+                )}
                 <span>{cut.direction.shotSize || 'MS'}</span>
                 {cut.direction.cameraAngle && <span>· {cut.direction.cameraAngle}</span>}
                 {cut.direction.cameraMove && <span>· {cut.direction.cameraMove}</span>}
-                <span>· {((cut.direction.durationMs ?? 2500) / 1000).toFixed(1)}s</span>
+                <span>· {(effectiveDurationMs / 1000).toFixed(1)}s</span>
+                {projectedCut && (
+                  <span className="font-mono text-zinc-500">
+                    ({formatTimecode(projectedCut.timecodeStartMs)})
+                  </span>
+                )}
               </div>
+              {cut.narrative.caption && (
+                <p className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-amber-300">
+                  {cut.narrative.caption}
+                </p>
+              )}
               {cut.narrative.dialogue && (
                 <p className="text-sm font-semibold text-white">“{cut.narrative.dialogue}”</p>
               )}
@@ -153,7 +232,10 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 <p className="mt-1 text-xs text-indigo-300">{cut.narrative.narration}</p>
               )}
               {cut.narrative.action && (
-                <p className="mt-1 text-xs text-zinc-400">{cut.narrative.action}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{cut.narrative.action}</p>
+              )}
+              {cut.narrative.sfx && (
+                <p className="mt-1 text-[11px] italic text-zinc-500">SFX: {cut.narrative.sfx}</p>
               )}
             </div>
           </div>
@@ -162,29 +244,55 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
         )}
       </div>
 
-      {/* Controls */}
-      <div className="border-t border-zinc-800 px-6 py-4">
-        <div className="mx-auto flex max-w-2xl flex-col gap-3">
-          <div className="flex items-center gap-1">
-            {doc.cuts.map((c, i) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setIndex(i)}
-                className={`h-1.5 flex-1 rounded-full transition ${
-                  i === index
-                    ? 'bg-indigo-500'
-                    : i < index
-                      ? 'bg-indigo-900'
-                      : 'bg-zinc-800 hover:bg-zinc-700'
-                }`}
-                title={`CUT ${i + 1}`}
-              />
-            ))}
-          </div>
+      {/* Controls & Timecode Scrubber */}
+      <div className="border-t border-zinc-800 px-4 py-3 sm:px-6 sm:py-4">
+        <div className="mx-auto flex max-w-2xl flex-col gap-2.5">
+          {/* Interactive Beat Timeline Strip */}
+          {projection.cuts.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1">
+                {projection.cuts.map((view, i) => (
+                  <button
+                    key={view.cutId}
+                    type="button"
+                    onClick={() => setIndex(i)}
+                    style={{ flexGrow: Math.max(0.6, view.effectiveDurationMs / 1000) }}
+                    className={`h-2 rounded-full transition ${
+                      i === index
+                        ? 'bg-indigo-500'
+                        : i < index
+                          ? 'bg-indigo-900 hover:bg-indigo-800'
+                          : 'bg-zinc-800 hover:bg-zinc-700'
+                    }`}
+                    title={`CUT ${i + 1} (${formatTimecode(view.timecodeStartMs)})`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-400">
+                <span className="w-12 shrink-0">
+                  {formatTimecode(projectedCut?.timecodeStartMs ?? 0)}
+                </span>
+                <input
+                  type="range"
+                  aria-label={t('animatic.timecode', {
+                    current: formatTimecode(projectedCut?.timecodeStartMs ?? 0),
+                    total: formatTimecode(projection.totalDurationMs),
+                  })}
+                  min={0}
+                  max={Math.max(1, projection.totalDurationMs - 1)}
+                  value={projectedCut?.timecodeStartMs ?? 0}
+                  onChange={(e) => handleScrubMs(Number(e.target.value))}
+                  className="h-1 flex-1 cursor-pointer accent-indigo-500"
+                />
+                <span className="w-12 shrink-0 text-right">
+                  {formatTimecode(projection.totalDurationMs)}
+                </span>
+              </div>
+            </div>
+          )}
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
               {([0.5, 1, 1.5] as const).map((s) => (
                 <button
                   key={s}
@@ -202,8 +310,12 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                aria-label={t('animatic.prev')}
+                title={t('animatic.prev')}
                 onClick={() =>
-                  setIndex((i) => (i - 1 >= 0 ? i - 1 : loop ? Math.max(0, doc.cuts.length - 1) : 0))
+                  setIndex((i) =>
+                    i - 1 >= 0 ? i - 1 : loop ? Math.max(0, doc.cuts.length - 1) : 0,
+                  )
                 }
                 className="rounded-xl p-2 text-zinc-300 hover:bg-zinc-800"
               >
@@ -211,6 +323,8 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               </button>
               <button
                 type="button"
+                aria-label={playing ? t('animatic.pause') : t('animatic.play')}
+                title={playing ? t('animatic.pause') : t('animatic.play')}
                 onClick={() => setPlaying((p) => !p)}
                 className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-600 text-white hover:bg-indigo-500"
               >
@@ -218,6 +332,8 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               </button>
               <button
                 type="button"
+                aria-label={t('animatic.next')}
+                title={t('animatic.next')}
                 onClick={() =>
                   setIndex((i) => (i + 1 < doc.cuts.length ? i + 1 : loop ? 0 : i))
                 }

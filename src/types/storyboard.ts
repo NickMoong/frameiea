@@ -6,8 +6,16 @@
 import type { CellRef } from '@/core/cellRefs'
 
 export type StoryboardPreset = 'standard' | 'webtoon' | 'animation' | 'shorts'
+export type FrameieaFormatId = 'webtoon' | 'film' | 'shorts' | 'sns' | 'animation'
 export type StoryboardAspectRatio = '16:9' | '9:16' | '4:3' | '1:1' | 'webtoon'
 export type StoryboardAct = 'intro' | 'event' | 'tension' | 'climax'
+
+export interface StoryStyleBible {
+  visualStyle?: string
+  negativePrompt?: string
+  genre?: string
+  continuityNotes?: string
+}
 export type CutVisualSource = 'upload' | 'external' | 'local_ai' | 'cloud_ai' | 'library'
 export type CutOverlayType = 'speech_bubble' | 'narration_box' | 'subtitle' | 'arrow' | 'note'
 export type CutOverlayVariant = 'normal' | 'shout' | 'thought' | 'narration' | 'sfx'
@@ -64,6 +72,8 @@ export interface StoryboardCutNarrative {
   narration: string
   sfx: string
   caption: string
+  speaker?: string
+  notes?: string
 }
 
 export interface StoryboardCutDirection {
@@ -108,6 +118,9 @@ export interface StoryboardDocument {
   defaultAspectRatio: StoryboardAspectRatio
   defaultGutterPx?: number
   webtoonBackground?: WebtoonBackground
+  activeFormat?: FrameieaFormatId
+  styleBible?: StoryStyleBible
+  characterAnchors?: CellRef[]
   cuts: StoryboardCut[]
   importedFromCanvasAt?: number
   updatedAt: number

@@ -1,47 +1,65 @@
 import { create } from 'zustand'
 import {
   deleteProjectById,
+  isQuotaExceededError,
   loadInitialWorkspace,
   loadProjectById,
   saveProject,
   type ProjectSummary,
 } from '@/adapters/browserStorage'
+import type { CellRef } from '@/core/cellRefs'
+import { getFormatMeta, inferFormatFromDoc } from '@/core/formats'
 import {
+  opAddCharacterAnchor,
   opAddCut,
   opAddCutOverlay,
+  opAddCutRef,
   opAddVisualCandidate,
+  opApplyFormatToAllCuts,
   opDuplicateCut,
   opInsertCutAt,
+  opMergeWithNextCut,
+  opRemoveCharacterAnchor,
   opRemoveCut,
   opRemoveCutOverlay,
+  opRemoveCutRef,
   opRemoveVisualCandidate,
   opReorderCuts,
   opSetActiveVisualCandidate,
+  opSplitCut,
   opUpdateCutDirection,
   opUpdateCutExternalBrief,
   opUpdateCutNarrative,
   opUpdateCutOverlay,
   opUpdateCutSketch,
   opUpdateStoryboardMeta,
+  opUpdateStyleBible,
 } from '@/core/ops'
-import { createPresetDocument, type FrameieaPresetKey } from '@/core/presets'
-import { getInitialLang, saveLang, t, type Lang } from '@/i18n'
+import {
+  createFormatStarterCuts,
+  createPresetDocument,
+  type FrameieaPresetKey,
+} from '@/core/presets'
 import { createEmptyCut, createEmptyStoryboard, makeStoryboardId, reindexCuts } from '@/core/schema'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
+import { getInitialLang, saveLang, t, type Lang } from '@/i18n'
 import type {
   CutOverlay,
+  CutOverlayType,
   CutSketch,
+  FrameieaFormatId,
   StoryboardCut,
   StoryboardCutDirection,
   StoryboardCutNarrative,
   StoryboardDocument,
+  StoryStyleBible,
 } from '@/types/storyboard'
 
 export type FrameieaMode = 'canvas' | 'board' | 'scroll'
-export type FrameieaTool = 'select' | 'pan' | 'cut' | 'sketch' | 'bubble'
+export type FrameieaTool = 'select' | 'pan' | 'cut' | 'stamp' | 'sketch' | 'bubble'
 export type SketchSubTool = 'pen' | 'eraser' | 'arrow' | 'rect'
-export type GuideMode = 'none' | 'thirds' | 'shorts_safe'
+export type GuideMode = 'none' | 'thirds' | 'shorts_safe' | 'center_cross'
 
 export interface SketchToolConfig {
   mode: SketchSubTool
@@ -60,10 +78,13 @@ function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
   const base = createEmptyStoryboard('local-demo', {
     title: isKo ? 'Frameiea 샘플 콘티' : 'Frameiea Sample Storyboard',
     preset: 'webtoon',
+    defaultAspectRatio: 'webtoon',
+    defaultGutterPx: 56,
+    activeFormat: 'webtoon',
   })
   const cuts = [
     createEmptyCut(0, {
-      direction: { shotSize: 'EWS', cameraAngle: 'High', aspectRatio: 'webtoon', gutterAfterPx: 48 },
+      direction: { shotSize: 'EWS', cameraAngle: 'High' },
       narrative: {
         act: 'intro',
         action: isKo
@@ -88,13 +109,13 @@ function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
       },
     }),
     createEmptyCut(1, {
-      direction: { shotSize: 'CU', cameraAngle: 'Eye', aspectRatio: 'webtoon', gutterAfterPx: 64 },
+      direction: { shotSize: 'CU', cameraAngle: 'Eye' },
       narrative: {
         act: 'tension',
         action: isKo
           ? '우산 아래로 드러나는 날카로운 눈빛.'
           : 'Sharp eyes emerge from beneath the umbrella rim.',
-        dialogue: isKo ? '이번엔 놓치지 않아.' : "Not letting go this time.",
+        dialogue: isKo ? '이번엔 놓치지 않아.' : 'Not letting go this time.',
         narration: '',
         sfx: '',
         caption: '',
@@ -113,7 +134,7 @@ function createSampleDocument(lang: Lang = 'en'): StoryboardDocument {
       },
     }),
     createEmptyCut(2, {
-      direction: { shotSize: 'MS', cameraAngle: 'Low', aspectRatio: 'webtoon', gutterAfterPx: 48 },
+      direction: { shotSize: 'MS', cameraAngle: 'Low' },
       narrative: {
         act: 'climax',
         action: isKo
@@ -153,6 +174,7 @@ interface FrameieaState {
   future: StoryboardDocument[]
   mode: FrameieaMode
   tool: FrameieaTool
+  overlayToolType: CutOverlayType
   tempPan: boolean
   toolLock: boolean
   leftRailOpen: boolean
@@ -160,6 +182,9 @@ interface FrameieaState {
   guideMode: GuideMode
   onionSkin: boolean
   sketchTool: SketchToolConfig
+  activeFormat: FrameieaFormatId
+  focusCutId: string | null
+  showCanvasEdges: boolean
   selectedCutId: string | null
   canvasPositions: Record<string, { x: number; y: number }>
   hydrated: boolean
@@ -170,6 +195,7 @@ interface FrameieaState {
   toggleLang: () => void
   setMode: (mode: FrameieaMode) => void
   setTool: (tool: FrameieaTool) => void
+  setOverlayToolType: (type: CutOverlayType) => void
   setTempPan: (active: boolean) => void
   setToolLock: (locked: boolean) => void
   setLeftRailOpen: (open: boolean) => void
@@ -177,10 +203,15 @@ interface FrameieaState {
   setGuideMode: (mode: GuideMode) => void
   setOnionSkin: (enabled: boolean) => void
   setSketchTool: (patch: Partial<SketchToolConfig>) => void
+  setActiveFormat: (formatId: FrameieaFormatId, applyToCuts?: boolean) => void
+  applyFormatToAllCuts: (formatId: FrameieaFormatId) => void
+  setFocusCutId: (cutId: string | null) => void
+  setShowCanvasEdges: (show: boolean) => void
   selectCut: (cutId: string | null) => void
   selectAdjacentCut: (delta: -1 | 1) => void
   insertStampToCut: (cutId: string, stampId: StoryStampId) => void
   setCanvasPosition: (cutId: string, pos: { x: number; y: number }) => void
+  autoLayoutCanvas: () => void
   showToast: (message: string, tone?: 'info' | 'error') => void
   clearToast: () => void
   undo: () => void
@@ -190,24 +221,41 @@ interface FrameieaState {
     patch: Partial<
       Pick<
         StoryboardDocument,
-        'title' | 'preset' | 'fps' | 'defaultAspectRatio' | 'episodeId' | 'defaultGutterPx' | 'webtoonBackground'
+        | 'title'
+        | 'preset'
+        | 'fps'
+        | 'defaultAspectRatio'
+        | 'episodeId'
+        | 'defaultGutterPx'
+        | 'webtoonBackground'
+        | 'activeFormat'
+        | 'styleBible'
+        | 'characterAnchors'
       >
     >,
   ) => void
+  updateStyleBible: (patch: Partial<StoryStyleBible>) => void
+  addCharacterAnchor: (anchor: CellRef) => void
+  removeCharacterAnchor: (id: string) => void
   createProject: (presetKey: FrameieaPresetKey, title?: string) => Promise<void>
   switchProject: (projectId: string) => Promise<void>
   deleteProject: (projectId: string) => Promise<void>
   replaceDocument: (doc: StoryboardDocument) => void
   resetSample: () => void
+  loadFormatStarter: (formatId: FrameieaFormatId) => void
   addCut: () => void
   insertCutAt: (index: number) => void
   duplicateCut: (cutId: string) => void
+  splitCut: (cutId: string) => void
+  mergeWithNextCut: (cutId: string) => void
   removeCut: (cutId: string) => void
   reorderCuts: (fromIndex: number, toIndex: number) => void
   appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean) => void
   updateNarrative: (cutId: string, patch: Partial<StoryboardCutNarrative>) => void
   updateDirection: (cutId: string, patch: Partial<StoryboardCutDirection>) => void
   updateExternalBrief: (cutId: string, brief: string) => void
+  addCutRef: (cutId: string, ref: CellRef) => void
+  removeCutRef: (cutId: string, refId: string) => void
   updateSketch: (cutId: string, sketch: CutSketch) => void
   addOverlay: (cutId: string, overlay: Omit<CutOverlay, 'id'>) => void
   updateOverlay: (cutId: string, overlayId: string, patch: Partial<CutOverlay>) => void
@@ -221,6 +269,13 @@ interface FrameieaState {
 const MAX_HISTORY = 40
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPendingSaveTimer(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
+}
 
 function loadCanvasPositions(docId: string): Record<string, { x: number; y: number }> {
   try {
@@ -242,13 +297,20 @@ function saveCanvasPositions(docId: string, positions: Record<string, { x: numbe
 export const useFrameieaStore = create<FrameieaState>((set, get) => {
   const persistSoon = (doc: StoryboardDocument) => {
     set({ saveStatus: 'saving' })
-    if (saveTimer) clearTimeout(saveTimer)
+    clearPendingSaveTimer()
     saveTimer = setTimeout(() => {
+      saveTimer = null
       void saveProject(doc)
         .then((projects) => {
-          set({ projects, saveStatus: 'saved' })
+          set((state) => ({
+            projects,
+            ...(state.doc.id === doc.id ? { saveStatus: 'saved' as const } : {}),
+          }))
         })
-        .catch(() => {
+        .catch((err) => {
+          if (isQuotaExceededError(err)) {
+            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+          }
           set({ saveStatus: 'saved' })
         })
     }, 250)
@@ -264,15 +326,17 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
   const initialLang = getInitialLang()
   saveLang(initialLang)
+  const initialDoc = createSampleDocument(initialLang)
 
   return {
     lang: initialLang,
-    doc: createSampleDocument(initialLang),
+    doc: initialDoc,
     projects: [],
     past: [],
     future: [],
     mode: 'board',
     tool: 'select',
+    overlayToolType: 'speech_bubble',
     tempPan: false,
     toolLock: false,
     leftRailOpen: typeof window !== 'undefined' ? window.innerWidth >= 1024 : false,
@@ -280,6 +344,9 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     guideMode: 'none',
     onionSkin: false,
     sketchTool: { mode: 'pen', color: '#18181b', width: 4 },
+    activeFormat: inferFormatFromDoc(initialDoc),
+    focusCutId: null,
+    showCanvasEdges: true,
     selectedCutId: null,
     canvasPositions: {},
     hydrated: false,
@@ -287,21 +354,37 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     toast: null,
 
     hydrate: async () => {
+      clearPendingSaveTimer()
       const { activeDoc, projects } = await loadInitialWorkspace()
       if (activeDoc) {
         set({
           doc: activeDoc,
           projects,
+          past: [],
+          future: [],
+          activeFormat: inferFormatFromDoc(activeDoc),
+          focusCutId: null,
           hydrated: true,
+          saveStatus: 'saved',
           selectedCutId: activeDoc.cuts[0]?.id ?? null,
           canvasPositions: loadCanvasPositions(activeDoc.id),
         })
       } else {
         const sample = get().doc
-        const savedProjects = await saveProject(sample)
+        let savedProjects = projects
+        try {
+          savedProjects = await saveProject(sample)
+        } catch (err) {
+          if (isQuotaExceededError(err)) {
+            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+          }
+        }
         set({
           projects: savedProjects,
+          activeFormat: inferFormatFromDoc(sample),
+          focusCutId: null,
           hydrated: true,
+          saveStatus: 'saved',
           selectedCutId: sample.cuts[0]?.id ?? null,
           canvasPositions: loadCanvasPositions(sample.id),
         })
@@ -319,6 +402,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
     setMode: (mode) => set({ mode }),
     setTool: (tool) => set({ tool }),
+    setOverlayToolType: (overlayToolType) => set({ overlayToolType }),
     setTempPan: (tempPan) => set({ tempPan }),
     setToolLock: (toolLock) => set({ toolLock }),
     setLeftRailOpen: (leftRailOpen) => set({ leftRailOpen }),
@@ -326,6 +410,29 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     setGuideMode: (guideMode) => set({ guideMode }),
     setOnionSkin: (onionSkin) => set({ onionSkin }),
     setSketchTool: (patch) => set({ sketchTool: { ...get().sketchTool, ...patch } }),
+
+    setActiveFormat: (formatId, applyToCuts = false) => {
+      const { doc } = get()
+      if (applyToCuts) {
+        const next = opApplyFormatToAllCuts(doc, formatId)
+        commitDoc(next, { activeFormat: formatId })
+        return
+      }
+      if (doc.activeFormat === formatId) {
+        set({ activeFormat: formatId })
+        return
+      }
+      const next = opUpdateStoryboardMeta(doc, { activeFormat: formatId })
+      commitDoc(next, { activeFormat: formatId })
+    },
+
+    applyFormatToAllCuts: (formatId) => {
+      const next = opApplyFormatToAllCuts(get().doc, formatId)
+      commitDoc(next, { activeFormat: formatId })
+    },
+
+    setFocusCutId: (focusCutId) => set({ focusCutId }),
+    setShowCanvasEdges: (showCanvasEdges) => set({ showCanvasEdges }),
     selectCut: (selectedCutId) => set({ selectedCutId }),
 
     selectAdjacentCut: (delta) => {
@@ -340,12 +447,17 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     insertStampToCut: (cutId, stampId) => {
-      const { doc, sketchTool } = get()
+      const { doc, sketchTool, activeFormat } = get()
       const cut = doc.cuts.find((c) => c.id === cutId)
       if (!cut) return
+      const hasCustomRatio =
+        cut.direction.aspectRatio !== undefined &&
+        cut.direction.aspectRatio !== doc.defaultAspectRatio
+      const effectiveRatio = hasCustomRatio
+        ? cut.direction.aspectRatio
+        : getFormatMeta(activeFormat).targetAspectRatio
       const viewBox =
-        cut.visuals.sketch?.viewBox ||
-        getDefaultSketchViewBox(cut.direction.aspectRatio ?? doc.defaultAspectRatio)
+        cut.visuals.sketch?.viewBox || getDefaultSketchViewBox(effectiveRatio)
       const addedStrokes = buildStampStrokes(stampId, viewBox, sketchTool.color)
       const nextSketch: CutSketch = {
         viewBox,
@@ -361,6 +473,19 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       saveCanvasPositions(get().doc.id, nextPositions)
     },
 
+    autoLayoutCanvas: () => {
+      const { doc } = get()
+      const nextPositions: Record<string, { x: number; y: number }> = {}
+      doc.cuts.forEach((cut, idx) => {
+        nextPositions[cut.id] = {
+          x: (idx % 3) * 300 + 60,
+          y: Math.floor(idx / 3) * 280 + 60,
+        }
+      })
+      set({ canvasPositions: nextPositions })
+      saveCanvasPositions(doc.id, nextPositions)
+    },
+
     showToast: (message, tone = 'info') => {
       const id = Date.now()
       set({ toast: { id, message, tone } })
@@ -373,27 +498,47 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     clearToast: () => set({ toast: null }),
 
     undo: () => {
-      const { past, future, doc } = get()
+      const { past, future, doc, focusCutId, selectedCutId } = get()
       if (past.length === 0) return
+      clearPendingSaveTimer()
       const previous = past[past.length - 1]
       const nextPast = past.slice(0, -1)
+      const nextFocusCutId =
+        focusCutId && previous.cuts.some((c) => c.id === focusCutId) ? focusCutId : null
+      const nextSelectedCutId =
+        selectedCutId && previous.cuts.some((c) => c.id === selectedCutId)
+          ? selectedCutId
+          : (previous.cuts[0]?.id ?? null)
       set({
         doc: previous,
         past: nextPast,
         future: [doc, ...future].slice(0, MAX_HISTORY),
+        activeFormat: inferFormatFromDoc(previous),
+        focusCutId: nextFocusCutId,
+        selectedCutId: nextSelectedCutId,
       })
       persistSoon(previous)
     },
 
     redo: () => {
-      const { past, future, doc } = get()
+      const { past, future, doc, focusCutId, selectedCutId } = get()
       if (future.length === 0) return
+      clearPendingSaveTimer()
       const next = future[0]
       const nextFuture = future.slice(1)
+      const nextFocusCutId =
+        focusCutId && next.cuts.some((c) => c.id === focusCutId) ? focusCutId : null
+      const nextSelectedCutId =
+        selectedCutId && next.cuts.some((c) => c.id === selectedCutId)
+          ? selectedCutId
+          : (next.cuts[0]?.id ?? null)
       set({
         doc: next,
         past: [...past, doc].slice(-MAX_HISTORY),
         future: nextFuture,
+        activeFormat: inferFormatFromDoc(next),
+        focusCutId: nextFocusCutId,
+        selectedCutId: nextSelectedCutId,
       })
       persistSoon(next)
     },
@@ -405,17 +550,43 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateDocMeta: (patch) => {
       const next = opUpdateStoryboardMeta(get().doc, patch)
+      commitDoc(next, { activeFormat: inferFormatFromDoc(next) })
+    },
+
+    updateStyleBible: (patch) => {
+      const next = opUpdateStyleBible(get().doc, patch)
+      commitDoc(next)
+    },
+
+    addCharacterAnchor: (anchor) => {
+      const next = opAddCharacterAnchor(get().doc, anchor)
+      commitDoc(next)
+    },
+
+    removeCharacterAnchor: (id) => {
+      const next = opRemoveCharacterAnchor(get().doc, id)
       commitDoc(next)
     },
 
     createProject: async (presetKey, title) => {
+      clearPendingSaveTimer()
       const nextDoc = createPresetDocument(presetKey, title, get().lang)
-      const projects = await saveProject(nextDoc)
+      let projects = get().projects
+      try {
+        projects = await saveProject(nextDoc)
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+        }
+      }
       set({
         doc: nextDoc,
         projects,
         past: [],
         future: [],
+        activeFormat: inferFormatFromDoc(nextDoc),
+        focusCutId: null,
+        saveStatus: 'saved',
         selectedCutId: nextDoc.cuts[0]?.id ?? null,
         canvasPositions: loadCanvasPositions(nextDoc.id),
       })
@@ -423,22 +594,35 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     switchProject: async (projectId) => {
       if (projectId === get().doc.id) return
+      clearPendingSaveTimer()
       const loaded = await loadProjectById(projectId)
       if (!loaded) {
         get().showToast(t(get().lang, 'store.projectLoadError'), 'error')
         return
       }
-      await saveProject(loaded)
+      let projects = get().projects
+      try {
+        projects = await saveProject(loaded)
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+        }
+      }
       set({
         doc: loaded,
+        projects,
         past: [],
         future: [],
+        activeFormat: inferFormatFromDoc(loaded),
+        focusCutId: null,
+        saveStatus: 'saved',
         selectedCutId: loaded.cuts[0]?.id ?? null,
         canvasPositions: loadCanvasPositions(loaded.id),
       })
     },
 
     deleteProject: async (projectId) => {
+      clearPendingSaveTimer()
       const remaining = await deleteProjectById(projectId)
       if (projectId === get().doc.id) {
         if (remaining[0]) {
@@ -449,6 +633,9 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
               projects: remaining,
               past: [],
               future: [],
+              activeFormat: inferFormatFromDoc(nextDoc),
+              focusCutId: null,
+              saveStatus: 'saved',
               selectedCutId: nextDoc.cuts[0]?.id ?? null,
               canvasPositions: loadCanvasPositions(nextDoc.id),
             })
@@ -456,12 +643,22 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
           }
         }
         const fresh = createSampleDocument(get().lang)
-        const projects = await saveProject(fresh)
+        let projects = remaining
+        try {
+          projects = await saveProject(fresh)
+        } catch (err) {
+          if (isQuotaExceededError(err)) {
+            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
+          }
+        }
         set({
           doc: fresh,
           projects,
           past: [],
           future: [],
+          activeFormat: inferFormatFromDoc(fresh),
+          focusCutId: null,
+          saveStatus: 'saved',
           selectedCutId: fresh.cuts[0]?.id ?? null,
           canvasPositions: loadCanvasPositions(fresh.id),
         })
@@ -471,41 +668,56 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     replaceDocument: (doc) => {
+      clearPendingSaveTimer()
       commitDoc(doc, {
+        activeFormat: inferFormatFromDoc(doc),
+        focusCutId: null,
         selectedCutId: doc.cuts[0]?.id ?? null,
         canvasPositions: loadCanvasPositions(doc.id),
       })
     },
 
     resetSample: () => {
+      clearPendingSaveTimer()
       const sample = createSampleDocument(get().lang)
       commitDoc(sample, {
+        activeFormat: inferFormatFromDoc(sample),
+        focusCutId: null,
         selectedCutId: sample.cuts[0]?.id ?? null,
         canvasPositions: loadCanvasPositions(sample.id),
       })
     },
 
-    addCut: () => {
-      const doc = get().doc
-      const next = opAddCut(doc, {
-        direction: {
-          aspectRatio: doc.defaultAspectRatio,
-          gutterAfterPx: doc.defaultGutterPx,
-        },
+    loadFormatStarter: (formatId) => {
+      const { doc, lang } = get()
+      const meta = getFormatMeta(formatId)
+      const starterCuts = createFormatStarterCuts(formatId, lang)
+      const nextDoc: StoryboardDocument = {
+        ...doc,
+        activeFormat: meta.id,
+        preset: meta.preset,
+        fps: meta.defaultFps,
+        defaultAspectRatio: meta.targetAspectRatio,
+        defaultGutterPx: meta.defaultGutterPx,
+        cuts: reindexCuts(starterCuts),
+        updatedAt: Date.now(),
+      }
+      commitDoc(nextDoc, {
+        activeFormat: meta.id,
+        focusCutId: null,
+        selectedCutId: starterCuts[0]?.id ?? null,
       })
+    },
+
+    addCut: () => {
+      const next = opAddCut(get().doc)
       const added = next.cuts[next.cuts.length - 1]
       commitDoc(next, { selectedCutId: added?.id ?? null })
     },
 
     insertCutAt: (index) => {
-      const doc = get().doc
-      const next = opInsertCutAt(doc, index, {
-        direction: {
-          aspectRatio: doc.defaultAspectRatio,
-          gutterAfterPx: doc.defaultGutterPx,
-        },
-      })
-      const inserted = next.cuts[index]
+      const next = opInsertCutAt(get().doc, index)
+      const inserted = next.cuts[Math.max(0, Math.min(index, next.cuts.length - 1))]
       commitDoc(next, { selectedCutId: inserted?.id ?? null })
     },
 
@@ -516,9 +728,32 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next, { selectedCutId: dup?.id ?? null })
     },
 
+    splitCut: (cutId) => {
+      const { doc, newCutId } = opSplitCut(get().doc, cutId)
+      if (!newCutId) return
+      commitDoc(doc, { selectedCutId: newCutId })
+    },
+
+    mergeWithNextCut: (cutId) => {
+      const { doc, merged } = opMergeWithNextCut(get().doc, cutId)
+      if (!merged) return
+      const nextFocusCutId =
+        get().focusCutId && doc.cuts.some((c) => c.id === get().focusCutId)
+          ? get().focusCutId
+          : null
+      commitDoc(doc, { selectedCutId: cutId, focusCutId: nextFocusCutId })
+    },
+
     removeCut: (cutId) => {
+      const { focusCutId, selectedCutId } = get()
       const { doc: next } = opRemoveCut(get().doc, cutId)
-      commitDoc(next, { selectedCutId: next.cuts[0]?.id ?? null })
+      const nextSelectedCutId =
+        selectedCutId === cutId ? (next.cuts[0]?.id ?? null) : selectedCutId
+      const nextFocusCutId = focusCutId === cutId ? null : focusCutId
+      commitDoc(next, {
+        selectedCutId: nextSelectedCutId,
+        focusCutId: nextFocusCutId,
+      })
     },
 
     reorderCuts: (fromIndex, toIndex) => {
@@ -535,7 +770,10 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         cuts: nextCuts,
         updatedAt: Date.now(),
       }
-      commitDoc(next, { selectedCutId: cuts[0]?.id ?? nextCuts[0]?.id ?? null })
+      commitDoc(next, {
+        selectedCutId: cuts[0]?.id ?? nextCuts[0]?.id ?? null,
+        ...(replaceExisting ? { focusCutId: null } : {}),
+      })
     },
 
     updateNarrative: (cutId, patch) => {
@@ -550,6 +788,16 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateExternalBrief: (cutId, brief) => {
       const next = opUpdateCutExternalBrief(get().doc, cutId, brief)
+      commitDoc(next)
+    },
+
+    addCutRef: (cutId, ref) => {
+      const next = opAddCutRef(get().doc, cutId, ref)
+      commitDoc(next)
+    },
+
+    removeCutRef: (cutId, refId) => {
+      const next = opRemoveCutRef(get().doc, cutId, refId)
       commitDoc(next)
     },
 

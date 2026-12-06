@@ -1,55 +1,98 @@
-import { Background, Controls, ReactFlow, type Node } from '@xyflow/react'
-import { PlusSquare } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  Background,
+  Controls,
+  MarkerType,
+  Position,
+  ReactFlow,
+  type Edge,
+  type Node,
+  type NodeChange,
+  type NodePositionChange,
+} from '@xyflow/react'
+import { GitBranch, LayoutGrid, Maximize2, PlusSquare } from 'lucide-react'
+import {
+  aspectRatioHeightFactor,
+  getAspectRatioClass,
+  projectStoryForFormat,
+} from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
 import { ACT_META, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
-import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
+import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 
-export function CanvasMode() {
+export interface CanvasModeProps {
+  onOpenScriptImport?: () => void
+}
+
+export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
   const {
     doc,
+    activeFormat,
     selectedCutId,
     selectCut,
-    setMode,
+    setFocusCutId,
     addCut,
     tool,
     tempPan,
     canvasPositions,
     setCanvasPosition,
+    autoLayoutCanvas,
+    showCanvasEdges,
+    setShowCanvasEdges,
   } = useFrameieaStore()
   const { t, lang } = useT()
 
+  const [draggingPositions, setDraggingPositions] = useState<
+    Record<string, { x: number; y: number }>
+  >({})
+
+  const projection = useMemo(
+    () => projectStoryForFormat(doc, activeFormat),
+    [doc, activeFormat],
+  )
+
   if (doc.cuts.length === 0) {
-    return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          {t('board.empty')}
-        </p>
-        <button
-          type="button"
-          onClick={addCut}
-          className="flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          <PlusSquare className="h-4 w-4" />
-          {t('board.addFirstCut')}
-        </button>
-      </div>
+    return <EmptyLaunchpad onOpenScriptImport={onOpenScriptImport} />
+  }
+
+  const handleNodesChange = (changes: NodeChange[]) => {
+    const posChanges = changes.filter(
+      (c): c is NodePositionChange => c.type === 'position' && Boolean(c.position),
     )
+    if (posChanges.length === 0) return
+    setDraggingPositions((prev) => {
+      const next = { ...prev }
+      for (const change of posChanges) {
+        if (change.position) {
+          next[change.id] = change.position
+        }
+      }
+      return next
+    })
   }
 
   const nodes: Node[] = doc.cuts.map((cut, idx) => {
     const visual = getActiveCutVisual(cut)
     const isSelected = cut.id === selectedCutId
     const savedPos = canvasPositions[cut.id]
-    const position = savedPos ?? { x: (idx % 3) * 300 + 60, y: Math.floor(idx / 3) * 260 + 60 }
+    const position =
+      draggingPositions[cut.id] ??
+      savedPos ?? { x: (idx % 3) * 300 + 60, y: Math.floor(idx / 3) * 280 + 60 }
     const act = cut.narrative.act
     const actMeta = act ? ACT_META[act] : null
+    const projected = projection.cuts[idx]
+    const effectiveRatio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
+    const maxFrameWidthPx = Math.round(100 / aspectRatioHeightFactor(effectiveRatio))
+    const durSec = ((projected?.effectiveDurationMs ?? cut.direction.durationMs ?? 2500) / 1000).toFixed(1)
 
     return {
       id: cut.id,
       position,
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
       draggable: !tempPan && tool !== 'pan',
       data: {
         label: (
@@ -57,9 +100,9 @@ export function CanvasMode() {
             onClick={() => selectCut(cut.id)}
             onDoubleClick={() => {
               selectCut(cut.id)
-              setMode('board')
+              setFocusCutId(cut.id)
             }}
-            className={`w-64 overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition dark:bg-zinc-900 ${
+            className={`group w-64 overflow-hidden rounded-2xl border bg-white text-left shadow-sm transition dark:bg-zinc-900 ${
               isSelected
                 ? 'border-indigo-500 ring-2 ring-indigo-500/20'
                 : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
@@ -68,38 +111,71 @@ export function CanvasMode() {
           >
             <div className={`h-1 w-full ${actMeta ? actMeta.barClass : 'bg-zinc-200 dark:bg-zinc-800'}`} />
             <div className="p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-zinc-500">
-                <div className="flex items-center gap-1.5">
+              <div className="mb-2 flex items-center justify-between gap-1 text-[11px] font-semibold text-zinc-500">
+                <div className="flex min-w-0 items-center gap-1.5">
                   <span>CUT {String(idx + 1).padStart(2, '0')}</span>
                   {actMeta && act && (
-                    <span className={`rounded-full px-1.5 py-0.2 text-[10px] ${actMeta.badgeClass}`}>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${actMeta.badgeClass}`}>
                       {getActLabel(act, lang)}
                     </span>
                   )}
+                  {projected?.slideBadge && (
+                    <span className="rounded bg-indigo-500/15 px-1 font-mono text-[10px] text-indigo-600 dark:text-indigo-300">
+                      {projected.slideBadge}
+                    </span>
+                  )}
                 </div>
-                <span>{cut.direction.shotSize || 'MS'}</span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <span>{cut.direction.shotSize || 'MS'}</span>
+                  <span className="font-mono text-[10px] text-zinc-400">· {durSec}s</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      selectCut(cut.id)
+                      setFocusCutId(cut.id)
+                    }}
+                    className="nodrag rounded p-0.5 text-zinc-400 opacity-0 transition hover:bg-indigo-50 hover:text-indigo-600 group-hover:opacity-100 dark:hover:bg-indigo-950/40"
+                    title={t('board.focusStage')}
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-              <div className="relative mb-2 h-28 w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                {visual?.url ? (
-                  <img src={visual.url} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <StoryBeatPlaceholder
-                    cut={cut}
-                    index={idx}
-                    defaultAspectRatio={doc.defaultAspectRatio}
-                    compact
-                    dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
-                  />
-                )}
-                {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
-                  <CutSketchCanvas
-                    sketch={cut.visuals.sketch}
-                    aspectRatio={cut.direction.aspectRatio}
-                    editable={false}
-                    onChange={() => {}}
-                  />
-                )}
+
+              <div className="mb-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-100 p-1.5 dark:bg-zinc-950">
+                <div
+                  style={{ width: '100%', maxWidth: `${maxFrameWidthPx}px` }}
+                  className={`relative overflow-hidden rounded-lg border border-zinc-200/70 bg-white dark:border-zinc-800 dark:bg-zinc-900 ${getAspectRatioClass(
+                    effectiveRatio,
+                  )}`}
+                >
+                  {visual?.url ? (
+                    <img src={visual.url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <StoryBeatPlaceholder
+                      cut={cut}
+                      index={idx}
+                      defaultAspectRatio={doc.defaultAspectRatio}
+                      projectedAspectRatio={effectiveRatio}
+                      projectedDurationMs={projected?.effectiveDurationMs}
+                      slideBadge={projected?.slideBadge}
+                      compact
+                      dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+                    />
+                  )}
+                  {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
+                    <CutSketchCanvas
+                      sketch={cut.visuals.sketch}
+                      aspectRatio={effectiveRatio}
+                      editable={false}
+                      showGuides={false}
+                      onChange={() => {}}
+                    />
+                  )}
+                </div>
               </div>
+
               <p className="line-clamp-2 text-xs text-zinc-700 dark:text-zinc-300">
                 {cut.narrative.dialogue
                   ? `“${cut.narrative.dialogue}”`
@@ -113,13 +189,34 @@ export function CanvasMode() {
     }
   })
 
+  const edges: Edge[] = showCanvasEdges
+    ? doc.cuts.slice(0, -1).map((cut, idx) => ({
+        id: `edge-${cut.id}-${doc.cuts[idx + 1].id}`,
+        source: cut.id,
+        target: doc.cuts[idx + 1].id,
+        type: 'smoothstep',
+        style: { stroke: '#6366f1', strokeWidth: 1.5, opacity: 0.55 },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: '#6366f1',
+        },
+      }))
+    : []
+
   return (
     <div className="relative h-full w-full">
       <ReactFlow
         nodes={nodes}
-        edges={[]}
+        edges={edges}
+        onNodesChange={handleNodesChange}
         panOnDrag={tempPan || tool === 'pan'}
         onNodeDragStop={(_, node) => {
+          setDraggingPositions((prev) => {
+            if (!(node.id in prev)) return prev
+            const next = { ...prev }
+            delete next[node.id]
+            return next
+          })
           setCanvasPosition(node.id, {
             x: Math.round(node.position.x),
             y: Math.round(node.position.y),
@@ -131,8 +228,44 @@ export function CanvasMode() {
         <Controls />
       </ReactFlow>
 
-      <div className="no-print pointer-events-none absolute left-4 top-3 rounded-full border border-zinc-200/80 bg-white/85 px-3 py-1 text-[11px] text-zinc-500 shadow-sm backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-400">
-        {t('canvas.nodeTitle')}
+      {/* Top-Left Canvas Controls */}
+      <div className="no-print pointer-events-none absolute left-3 right-3 top-3 z-10 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-zinc-200/90 bg-white/90 p-1 shadow-sm backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90">
+          <button
+            type="button"
+            onClick={autoLayoutCanvas}
+            className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >
+            <LayoutGrid className="h-3.5 w-3.5 text-indigo-500" />
+            <span>{t('canvas.autoLayout')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowCanvasEdges(!showCanvasEdges)}
+            className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
+              showCanvasEdges
+                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <GitBranch className="h-3.5 w-3.5" />
+            <span>{showCanvasEdges ? t('canvas.edgesOn') : t('canvas.edgesOff')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={addCut}
+            className="flex items-center gap-1.5 rounded-xl bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
+          >
+            <PlusSquare className="h-3.5 w-3.5" />
+            <span>{t('canvas.addBeat')}</span>
+          </button>
+        </div>
+
+        <div className="hidden rounded-full border border-zinc-200/80 bg-white/85 px-3 py-1 text-[11px] text-zinc-500 shadow-sm backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-400 lg:inline-block">
+          {t('canvas.nodeTitle')}
+        </div>
       </div>
     </div>
   )

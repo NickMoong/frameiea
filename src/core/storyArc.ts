@@ -53,7 +53,10 @@ export interface StoryArcStats {
   actCounts: Record<StoryboardAct, number>
 }
 
-export function computeStoryArcStats(cuts: StoryboardCut[]): StoryArcStats {
+export function computeStoryArcStats(
+  cuts: StoryboardCut[],
+  defaultDurationMs = 2500,
+): StoryArcStats {
   const actCounts: Record<StoryboardAct, number> = {
     intro: 0,
     event: 0,
@@ -63,7 +66,7 @@ export function computeStoryArcStats(cuts: StoryboardCut[]): StoryArcStats {
   let totalDurationMs = 0
 
   for (const cut of cuts) {
-    totalDurationMs += cut.direction.durationMs ?? 2500
+    totalDurationMs += cut.direction.durationMs ?? defaultDurationMs
     if (cut.narrative.act) {
       actCounts[cut.narrative.act] += 1
     }

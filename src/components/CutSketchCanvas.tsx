@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { getDefaultSketchViewBox, parseSketchViewBox, renderSketchStroke } from '@/core/sketchSvg'
 import { makeStoryboardId } from '@/core/schema'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { useFrameieaStore, type GuideMode } from '@/store/useFrameieaStore'
 import type { CutSketch, SketchPoint, SketchStroke, StoryboardAspectRatio } from '@/types/storyboard'
 
 interface CutSketchCanvasProps {
@@ -10,6 +10,8 @@ interface CutSketchCanvasProps {
   aspectRatio?: StoryboardAspectRatio
   editable: boolean
   onChange: (next: CutSketch) => void
+  showGuides?: boolean
+  guideModeOverride?: GuideMode
 }
 
 function interpolateSegment(a: SketchPoint, b: SketchPoint, steps = 8): SketchPoint[] {
@@ -78,22 +80,27 @@ export function CutSketchCanvas({
   aspectRatio,
   editable,
   onChange,
+  showGuides = true,
+  guideModeOverride,
 }: CutSketchCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const sketchTool = useFrameieaStore((s) => s.sketchTool)
-  const guideMode = useFrameieaStore((s) => s.guideMode)
+  const storeGuideMode = useFrameieaStore((s) => s.guideMode)
   const onionSkin = useFrameieaStore((s) => s.onionSkin)
   const [draftPoints, setDraftPoints] = useState<SketchPoint[] | null>(null)
   const [shapeOrigin, setShapeOrigin] = useState<SketchPoint | null>(null)
   const [erasedIds, setErasedIds] = useState<Set<string> | null>(null)
 
+  const activeGuide = showGuides ? (guideModeOverride ?? storeGuideMode) : 'none'
   const viewBox = sketch?.viewBox || getDefaultSketchViewBox(aspectRatio)
   const [, , vbW, vbH] = parseSketchViewBox(viewBox)
 
   const toLocalPoint = (e: React.PointerEvent<SVGSVGElement>): SketchPoint => {
     const rect = svgRef.current!.getBoundingClientRect()
-    const x = ((e.clientX - rect.left) / rect.width) * vbW
-    const y = ((e.clientY - rect.top) / rect.height) * vbH
+    const safeW = Math.max(1, rect.width)
+    const safeH = Math.max(1, rect.height)
+    const x = ((e.clientX - rect.left) / safeW) * vbW
+    const y = ((e.clientY - rect.top) / safeH) * vbH
     const p = e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5
     return [Math.round(x * 10) / 10, Math.round(y * 10) / 10, p]
   }
@@ -184,6 +191,7 @@ export function CutSketchCanvas({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
       className={`absolute inset-0 h-full w-full ${
         editable
           ? sketchTool.mode === 'eraser'
@@ -193,39 +201,64 @@ export function CutSketchCanvas({
       }`}
     >
       {/* Composition Guides */}
-      {guideMode === 'thirds' && (
-        <g className="pointer-events-none" stroke="#6366f1" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="4 4">
+      {activeGuide === 'thirds' && (
+        <g
+          className="pointer-events-none"
+          stroke="#6366f1"
+          strokeOpacity={0.4}
+          strokeWidth={1.2}
+          strokeDasharray="4 4"
+        >
           <line x1={vbW / 3} y1={0} x2={vbW / 3} y2={vbH} />
           <line x1={(vbW * 2) / 3} y1={0} x2={(vbW * 2) / 3} y2={vbH} />
           <line x1={0} y1={vbH / 3} x2={vbW} y2={vbH / 3} />
           <line x1={0} y1={(vbH * 2) / 3} x2={vbW} y2={(vbH * 2) / 3} />
         </g>
       )}
-      {guideMode === 'shorts_safe' && (
+      {activeGuide === 'shorts_safe' && (
         <g className="pointer-events-none">
           <rect
-            x={vbW * 0.8}
-            y={vbH * 0.42}
-            width={vbW * 0.18}
+            x={vbW * 0.78}
+            y={vbH * 0.4}
+            width={vbW * 0.2}
             height={vbH * 0.4}
             rx={6}
             fill="#ef4444"
             fillOpacity={0.14}
             stroke="#ef4444"
-            strokeOpacity={0.45}
+            strokeOpacity={0.5}
             strokeDasharray="3 3"
           />
           <rect
             x={vbW * 0.04}
-            y={vbH * 0.78}
-            width={vbW * 0.74}
-            height={vbH * 0.18}
+            y={vbH * 0.72}
+            width={vbW * 0.72}
+            height={vbH * 0.24}
             rx={6}
             fill="#ef4444"
             fillOpacity={0.14}
             stroke="#ef4444"
-            strokeOpacity={0.45}
+            strokeOpacity={0.5}
             strokeDasharray="3 3"
+          />
+        </g>
+      )}
+      {activeGuide === 'center_cross' && (
+        <g
+          className="pointer-events-none"
+          stroke="#0ea5e9"
+          strokeOpacity={0.45}
+          strokeWidth={1.2}
+          strokeDasharray="5 4"
+        >
+          <line x1={vbW / 2} y1={0} x2={vbW / 2} y2={vbH} />
+          <line x1={0} y1={vbH / 2} x2={vbW} y2={vbH / 2} />
+          <circle
+            cx={vbW / 2}
+            cy={vbH / 2}
+            r={Math.min(vbW, vbH) * 0.06}
+            fill="none"
+            strokeDasharray="none"
           />
         </g>
       )}

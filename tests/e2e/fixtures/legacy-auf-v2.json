@@ -1,0 +1,68 @@
+{
+  "formatVersion": 2,
+  "id": "sb_legacy_v2_001",
+  "projectId": "legacy-proj-2025",
+  "title": "Legacy Aether Neon Episode",
+  "preset": "standard",
+  "fps": 24,
+  "defaultAspectRatio": "16:9",
+  "updatedAt": 1735689600000,
+  "aetherMeta": {
+    "pipeline": "legacy-v2",
+    "customTag": "keep-me"
+  },
+  "cuts": [
+    {
+      "id": "cut_legacy_1",
+      "order": 0,
+      "narrative": {
+        "act": "intro",
+        "action": "Wide skyline of Neo-Seoul under heavy rain.",
+        "dialogue": "Signal acquired.",
+        "narration": "Year 2099, Sector 4.",
+        "sfx": "THUNDER—",
+        "caption": "Opening Beat"
+      },
+      "direction": {
+        "shotSize": "EWS",
+        "cameraAngle": "High",
+        "cameraMove": "Static",
+        "durationMs": 2400,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [],
+        "overlays": []
+      },
+      "aetherMeta": {
+        "nodeRef": "node-1",
+        "customTag": "keep-cut-meta"
+      }
+    },
+    {
+      "id": "cut_legacy_2",
+      "order": 1,
+      "narrative": {
+        "act": "climax",
+        "action": "Courier leaps across the wet rooftop.",
+        "dialogue": "Hold the line!",
+        "narration": "",
+        "sfx": "WHOOSH!",
+        "caption": ""
+      },
+      "direction": {
+        "shotSize": "CU",
+        "cameraAngle": "Low",
+        "cameraMove": "Tracking",
+        "durationMs": 2000,
+        "aspectRatio": "16:9"
+      },
+      "refs": [],
+      "visuals": {
+        "candidates": [],
+        "overlays": []
+      }
+    }
+  ]
+}

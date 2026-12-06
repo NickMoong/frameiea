@@ -5,6 +5,7 @@
  * 단일 순수 모듈로 테스트 가능하게 유지한다.
  */
 import { addCellRef, removeCellRef, type CellRef } from '@/core/cellRefs'
+import { getFormatMeta } from '@/core/formats'
 import {
   createEmptyCut,
   makeStoryboardId,
@@ -15,10 +16,12 @@ import type {
   CutOverlay,
   CutSketch,
   CutVisualCandidate,
+  FrameieaFormatId,
   StoryboardCut,
   StoryboardCutDirection,
   StoryboardCutNarrative,
   StoryboardDocument,
+  StoryStyleBible,
 } from '@/types/storyboard'
 
 function withTimestamp(doc: StoryboardDocument, cuts?: StoryboardCut[]): StoryboardDocument {
@@ -58,11 +61,86 @@ export function opUpdateStoryboardMeta(
   patch: Partial<
     Pick<
       StoryboardDocument,
-      'title' | 'preset' | 'fps' | 'defaultAspectRatio' | 'episodeId' | 'defaultGutterPx' | 'webtoonBackground'
+      | 'title'
+      | 'preset'
+      | 'fps'
+      | 'defaultAspectRatio'
+      | 'episodeId'
+      | 'defaultGutterPx'
+      | 'webtoonBackground'
+      | 'activeFormat'
+      | 'styleBible'
+      | 'characterAnchors'
     >
   >,
 ): StoryboardDocument {
   return withTimestamp({ ...doc, ...patch })
+}
+
+export function opUpdateStyleBible(
+  doc: StoryboardDocument,
+  patch: Partial<StoryStyleBible>,
+): StoryboardDocument {
+  return withTimestamp({
+    ...doc,
+    styleBible: {
+      ...(doc.styleBible ?? {}),
+      ...patch,
+    },
+  })
+}
+
+export function opAddCharacterAnchor(
+  doc: StoryboardDocument,
+  anchor: CellRef,
+): StoryboardDocument {
+  const nextAnchors = addCellRef(doc.characterAnchors ?? [], anchor)
+  if (nextAnchors === doc.characterAnchors) return doc
+  return withTimestamp({
+    ...doc,
+    characterAnchors: nextAnchors,
+  })
+}
+
+export function opRemoveCharacterAnchor(
+  doc: StoryboardDocument,
+  anchorId: string,
+): StoryboardDocument {
+  const existing = doc.characterAnchors ?? []
+  const nextAnchors = removeCellRef(existing, anchorId)
+  if (nextAnchors.length === existing.length) return doc
+  return withTimestamp({
+    ...doc,
+    characterAnchors: nextAnchors,
+  })
+}
+
+export function opApplyFormatToAllCuts(
+  doc: StoryboardDocument,
+  formatId: FrameieaFormatId,
+): StoryboardDocument {
+  const meta = getFormatMeta(formatId)
+  const nextCuts = doc.cuts.map((cut) => {
+    const nextDirection: StoryboardCutDirection = { ...cut.direction }
+    delete nextDirection.aspectRatio
+    delete nextDirection.gutterAfterPx
+    return {
+      ...cut,
+      direction: nextDirection,
+    }
+  })
+
+  return withTimestamp(
+    {
+      ...doc,
+      activeFormat: meta.id,
+      preset: meta.preset,
+      fps: meta.defaultFps,
+      defaultAspectRatio: meta.targetAspectRatio,
+      defaultGutterPx: meta.defaultGutterPx,
+    },
+    nextCuts,
+  )
 }
 
 export function opAddCut(doc: StoryboardDocument, overrides?: CreateEmptyCutOverrides): StoryboardDocument {
@@ -116,13 +194,16 @@ export function opDuplicateCut(doc: StoryboardDocument, cutId: string): Storyboa
     : undefined
 
   // 복제된 컷은 독립 컷이므로 v1 이관 추적(sourceNodeId/sourceCellId)은 비운다.
+  const { sourceNodeId: _sn, sourceCellId: _sc, ...restOrig } = orig
   const copy: StoryboardCut = {
+    ...restOrig,
     id: makeStoryboardId('cut'),
     order: idx + 1,
     narrative: { ...orig.narrative },
     direction: { ...orig.direction },
     refs: orig.refs.map((r) => ({ ...r })),
     visuals: {
+      ...orig.visuals,
       candidates: clonedCandidates,
       ...(clonedActiveId ? { activeCandidateId: clonedActiveId } : {}),
       ...(clonedSketch ? { sketch: clonedSketch } : {}),
@@ -411,12 +492,21 @@ export function opSplitCut(
     secondAction = action.slice(splitAt).trim()
   }
 
+  const splitDurationMs =
+    typeof orig.direction.durationMs === 'number'
+      ? Math.max(500, Math.round(orig.direction.durationMs / 2))
+      : undefined
+
   const updatedOrig: StoryboardCut = {
     ...orig,
     narrative: {
       ...orig.narrative,
       action: firstAction,
       dialogue: firstDialogue,
+    },
+    direction: {
+      ...orig.direction,
+      ...(splitDurationMs !== undefined ? { durationMs: splitDurationMs } : {}),
     },
   }
 
@@ -428,7 +518,10 @@ export function opSplitCut(
       action: secondAction,
       dialogue: secondDialogue,
     },
-    direction: { ...orig.direction },
+    direction: {
+      ...orig.direction,
+      ...(splitDurationMs !== undefined ? { durationMs: splitDurationMs } : {}),
+    },
     refs: orig.refs.map((r) => ({ ...r })),
   })
 
@@ -461,6 +554,17 @@ export function opMergeWithNextCut(
     ?? second.visuals.activeCandidateId
     ?? mergedCandidates[0]?.id
 
+  const mergedDurationMs =
+    typeof first.direction.durationMs === 'number' || typeof second.direction.durationMs === 'number'
+      ? (first.direction.durationMs ?? 2500) + (second.direction.durationMs ?? 2500)
+      : undefined
+
+  const mergedBrief = [first.externalBrief?.trim(), second.externalBrief?.trim()]
+    .filter(Boolean)
+    .join(' ')
+
+  const mergedNotes = joinField(first.narrative.notes ?? '', second.narrative.notes ?? '')
+
   const mergedCut: StoryboardCut = {
     ...first,
     narrative: {
@@ -470,14 +574,21 @@ export function opMergeWithNextCut(
       narration: joinField(first.narrative.narration, second.narrative.narration),
       sfx: joinField(first.narrative.sfx, second.narrative.sfx),
       caption: joinField(first.narrative.caption, second.narrative.caption),
+      ...(mergedNotes ? { notes: mergedNotes } : {}),
+    },
+    direction: {
+      ...first.direction,
+      ...(mergedDurationMs !== undefined ? { durationMs: mergedDurationMs } : {}),
     },
     refs: mergedRefs,
     visuals: {
+      ...first.visuals,
       candidates: mergedCandidates,
       ...(activeCandidateId ? { activeCandidateId } : {}),
       ...(first.visuals.sketch ? { sketch: first.visuals.sketch } : second.visuals.sketch ? { sketch: second.visuals.sketch } : {}),
       overlays: [...first.visuals.overlays, ...second.visuals.overlays],
     },
+    ...(mergedBrief ? { externalBrief: mergedBrief } : {}),
   }
 
   const nextCuts = [...doc.cuts]

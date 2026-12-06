@@ -7,8 +7,10 @@ import { BoardMode } from '@/components/BoardMode'
 import { CanvasMode } from '@/components/CanvasMode'
 import { CommandPaletteModal } from '@/components/CommandPaletteModal'
 import { CutInspector } from '@/components/CutInspector'
+import { CutStageModal } from '@/components/CutStageModal'
 import { ExportModal } from '@/components/ExportModal'
 import { FloatingToolbar } from '@/components/FloatingToolbar'
+import { FormatDiagnosticsBanner } from '@/components/FormatDiagnosticsBanner'
 import { ProjectSwitcherModal } from '@/components/ProjectSwitcherModal'
 import { ScriptImportModal } from '@/components/ScriptImportModal'
 import { ScrollMode } from '@/components/ScrollMode'
@@ -17,14 +19,15 @@ import { StoryArcBar } from '@/components/StoryArcBar'
 import { StoryRail } from '@/components/StoryRail'
 import { TopBar } from '@/components/TopBar'
 import { matchFilenameToCutIndex } from '@/core/handoff'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 export default function App() {
   const {
     doc,
     mode,
     selectedCutId,
+    focusCutId,
     leftRailOpen,
     inspectorOpen,
     toast,
@@ -34,6 +37,8 @@ export default function App() {
     setTempPan,
     setLeftRailOpen,
     setInspectorOpen,
+    setFocusCutId,
+    selectCut,
     selectAdjacentCut,
     addCut,
     undo,
@@ -59,7 +64,8 @@ export default function App() {
     scriptImportOpen ||
     animaticOpen ||
     exportOpen ||
-    aetherModalOpen
+    aetherModalOpen ||
+    Boolean(focusCutId)
 
   useEffect(() => {
     void hydrate()
@@ -68,7 +74,9 @@ export default function App() {
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) => {
       const el = target as HTMLElement | null
-      return Boolean(el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable))
+      return Boolean(
+        el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable),
+      )
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -78,7 +86,64 @@ export default function App() {
         setCommandPaletteOpen((v) => !v)
         return
       }
+
+      if (e.key === 'Escape') {
+        if (commandPaletteOpen) {
+          e.preventDefault()
+          setCommandPaletteOpen(false)
+          return
+        }
+        if (animaticOpen) {
+          e.preventDefault()
+          setAnimaticOpen(false)
+          return
+        }
+        if (exportOpen) {
+          e.preventDefault()
+          setExportOpen(false)
+          return
+        }
+        if (scriptImportOpen) {
+          e.preventDefault()
+          setScriptImportOpen(false)
+          return
+        }
+        if (projectsOpen) {
+          e.preventDefault()
+          setProjectsOpen(false)
+          return
+        }
+        if (shortcutsOpen) {
+          e.preventDefault()
+          setShortcutsOpen(false)
+          return
+        }
+        if (aetherModalOpen) {
+          e.preventDefault()
+          setAetherModalOpen(false)
+          return
+        }
+        if (focusCutId) {
+          e.preventDefault()
+          setFocusCutId(null)
+          return
+        }
+        if (window.innerWidth < 1024 && (leftRailOpen || inspectorOpen)) {
+          e.preventDefault()
+          if (leftRailOpen) setLeftRailOpen(false)
+          if (inspectorOpen) setInspectorOpen(false)
+          return
+        }
+        if (isTypingTarget(e.target)) {
+          ;(e.target as HTMLElement).blur()
+          return
+        }
+        selectCut(null)
+        return
+      }
+
       if (anyModalOpen) return
+
       if (mod && e.key.toLowerCase() === 'z') {
         if (isTypingTarget(e.target)) return
         e.preventDefault()
@@ -116,13 +181,26 @@ export default function App() {
         return
       }
 
+      const targetEl = e.target as HTMLElement | null
+      const isInteractiveClickTarget = Boolean(targetEl?.closest('button, a, [role="button"]'))
+
+      if (e.key === 'Enter' && !isInteractiveClickTarget && selectedCutId) {
+        e.preventDefault()
+        setFocusCutId(selectedCutId)
+        return
+      }
+
       const key = e.key.toLowerCase()
       if (key === 'v') setTool('select')
       else if (key === 'h') setTool('pan')
+      else if (key === 'c') addCut()
+      else if (key === 'f') setTool('stamp')
       else if (key === 'b') setTool('sketch')
       else if (key === 't') setTool('bubble')
-      else if (key === 'c') addCut()
-      else if (key === 'j') selectAdjacentCut(1)
+      else if (key === 'e' && selectedCutId) {
+        e.preventDefault()
+        setFocusCutId(selectedCutId)
+      } else if (key === 'j') selectAdjacentCut(1)
       else if (key === 'k') selectAdjacentCut(-1)
       else if (key === '1') setMode('canvas')
       else if (key === '2') setMode('board')
@@ -145,16 +223,27 @@ export default function App() {
     }
   }, [
     addCut,
+    aetherModalOpen,
+    animaticOpen,
     anyModalOpen,
+    commandPaletteOpen,
+    exportOpen,
+    focusCutId,
     inspectorOpen,
     leftRailOpen,
+    projectsOpen,
     redo,
+    scriptImportOpen,
     selectAdjacentCut,
+    selectCut,
+    selectedCutId,
+    setFocusCutId,
     setInspectorOpen,
     setLeftRailOpen,
     setMode,
     setTempPan,
     setTool,
+    shortcutsOpen,
     undo,
   ])
 
@@ -170,9 +259,13 @@ export default function App() {
       const targetCutId = selectedCutId ?? doc.cuts[0]?.id
       if (!targetCutId) return
       e.preventDefault()
-      const url = await fileToDataUrl(file)
-      attachImage(targetCutId, url)
-      showToast(t('app.clipboardPasted'))
+      try {
+        const url = await fileToDataUrl(file)
+        attachImage(targetCutId, url)
+        showToast(t('app.clipboardPasted'))
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+      }
     }
 
     window.addEventListener('paste', onPaste)
@@ -219,9 +312,13 @@ export default function App() {
           matchedIdx !== null ? matchedIdx : Math.min(doc.cuts.length - 1, baseIdx + i)
         const targetCut = doc.cuts[targetIdx]
         if (!targetCut) continue
-        const url = await fileToDataUrl(file)
-        attachImage(targetCut.id, url)
-        attachedCount += 1
+        try {
+          const url = await fileToDataUrl(file)
+          attachImage(targetCut.id, url)
+          attachedCount += 1
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+        }
       }
 
       if (attachedCount > 0) {
@@ -255,15 +352,22 @@ export default function App() {
 
         <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StoryArcBar />
+          <FormatDiagnosticsBanner />
 
           <main
             className={`min-h-0 flex-1 ${
               mode === 'canvas' ? 'overflow-hidden' : 'overflow-y-auto'
             }`}
           >
-            {mode === 'canvas' && <CanvasMode />}
-            {mode === 'board' && <BoardMode />}
-            {mode === 'scroll' && <ScrollMode />}
+            {mode === 'canvas' && (
+              <CanvasMode onOpenScriptImport={() => setScriptImportOpen(true)} />
+            )}
+            {mode === 'board' && (
+              <BoardMode onOpenScriptImport={() => setScriptImportOpen(true)} />
+            )}
+            {mode === 'scroll' && (
+              <ScrollMode onOpenScriptImport={() => setScriptImportOpen(true)} />
+            )}
           </main>
 
           <FloatingToolbar />
@@ -274,7 +378,9 @@ export default function App() {
 
       {toast && (
         <div
-          className={`no-print fixed left-1/2 top-16 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-medium shadow-lg transition ${
+          role="status"
+          aria-live="polite"
+          className={`no-print fixed left-1/2 top-16 z-50 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full px-4 py-1.5 text-center text-xs font-medium shadow-lg transition ${
             toast.tone === 'error'
               ? 'bg-red-600 text-white'
               : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
@@ -283,6 +389,8 @@ export default function App() {
           {toast.message}
         </div>
       )}
+
+      <CutStageModal />
 
       <CommandPaletteModal
         open={commandPaletteOpen}
@@ -300,8 +408,14 @@ export default function App() {
       <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} />
 
       {aetherModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+        <div
+          onClick={() => setAetherModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+          >
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2 font-semibold">
                 <Sparkles className="h-4 w-4 text-indigo-500" />
@@ -310,16 +424,19 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setAetherModalOpen(false)}
+                aria-label={t('inspector.closePanel')}
                 className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <p className="mb-4 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-              {t('app.aetherDesc1')}{' '}
-              {t('app.aetherDesc2')} <strong>{t('app.aetherDesktop')}</strong>{' '}
-              {t('app.aetherDesc3')}{' '}
-              <code className="mx-1 rounded bg-zinc-100 px-1 py-0.5 dark:bg-zinc-800">.auf.json</code>.
+              {t('app.aetherDesc1')} {t('app.aetherDesc2')}{' '}
+              <strong>{t('app.aetherDesktop')}</strong> {t('app.aetherDesc3')}{' '}
+              <code className="mx-1 rounded bg-zinc-100 px-1 py-0.5 dark:bg-zinc-800">
+                .auf.json
+              </code>
+              .
             </p>
             <div className="flex justify-end gap-2">
               <button

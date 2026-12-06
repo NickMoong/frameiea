@@ -1,37 +1,54 @@
 import {
   ArrowUpRight,
+  Captions,
+  Crosshair,
   Eraser,
+  Frame,
   Grid3X3,
   Hand,
   Layers,
   Lock,
   Maximize2,
+  MessageSquare,
   MessageSquarePlus,
   MousePointer2,
   PenTool,
   PlusSquare,
+  Shield,
   Sparkles,
   Square,
+  StickyNote,
+  Trash2,
   Unlock,
   User,
   Users,
 } from 'lucide-react'
+import { getFormatMeta } from '@/core/formats'
+import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import type { StoryStampId } from '@/core/stamps'
-import { useT } from '@/i18n/useT'
 import type { MessageKey } from '@/i18n'
+import { useT } from '@/i18n/useT'
 import {
   useFrameieaStore,
   type FrameieaTool,
   type GuideMode,
   type SketchSubTool,
 } from '@/store/useFrameieaStore'
+import type { CutOverlayType } from '@/types/storyboard'
 
-const TOOLS: { id: FrameieaTool; key: MessageKey; shortcut: string; icon: typeof MousePointer2 }[] = [
-  { id: 'select', key: 'tool.select', shortcut: 'V', icon: MousePointer2 },
-  { id: 'pan', key: 'tool.pan', shortcut: 'H', icon: Hand },
-  { id: 'cut', key: 'tool.cut', shortcut: 'C', icon: PlusSquare },
-  { id: 'sketch', key: 'tool.sketch', shortcut: 'B', icon: PenTool },
-  { id: 'bubble', key: 'tool.bubble', shortcut: 'T', icon: MessageSquarePlus },
+const TOOLS: {
+  id: FrameieaTool
+  key: MessageKey
+  shortKey: MessageKey
+  shortcut: string
+  icon: typeof MousePointer2
+}[] = [
+  { id: 'select', key: 'tool.select', shortKey: 'tool.select', shortcut: 'V', icon: MousePointer2 },
+  { id: 'pan', key: 'tool.pan', shortKey: 'tool.pan', shortcut: 'H', icon: Hand },
+  { id: 'cut', key: 'tool.cut', shortKey: 'tool.cut', shortcut: 'C', icon: PlusSquare },
+  { id: 'stamp', key: 'tool.stamp', shortKey: 'tool.stampShort', shortcut: 'F', icon: Frame },
+  { id: 'sketch', key: 'tool.sketch', shortKey: 'tool.sketch', shortcut: 'B', icon: PenTool },
+  { id: 'bubble', key: 'tool.bubble', shortKey: 'tool.bubbleShort', shortcut: 'T', icon: MessageSquarePlus },
 ]
 
 const SKETCH_MODES: { id: SketchSubTool; key: MessageKey; icon: typeof PenTool }[] = [
@@ -48,6 +65,21 @@ const STAMP_BUTTONS: { id: StoryStampId; key: MessageKey; icon: typeof User }[] 
   { id: 'focus_lines', key: 'stamp.focus_lines', icon: Sparkles },
 ]
 
+const GUIDE_OPTIONS: { id: GuideMode; key: MessageKey; icon: typeof Grid3X3 }[] = [
+  { id: 'none', key: 'guide.none', icon: Square },
+  { id: 'thirds', key: 'guide.thirds', icon: Grid3X3 },
+  { id: 'shorts_safe', key: 'guide.shorts_safe', icon: Shield },
+  { id: 'center_cross', key: 'guide.center_cross', icon: Crosshair },
+]
+
+const OVERLAY_TYPES: { id: CutOverlayType; key: MessageKey; icon: typeof MessageSquare }[] = [
+  { id: 'speech_bubble', key: 'overlayType.speech_bubble', icon: MessageSquare },
+  { id: 'narration_box', key: 'overlayType.narration_box', icon: Square },
+  { id: 'subtitle', key: 'overlayType.subtitle', icon: Captions },
+  { id: 'note', key: 'overlayType.note', icon: StickyNote },
+]
+
+const SHOT_PILLS = ['EWS', 'WS', 'MS', 'CU', 'ECU'] as const
 const SKETCH_COLORS = ['#18181b', '#2563eb', '#dc2626', '#16a34a']
 const SKETCH_WIDTHS = [2, 4, 8]
 
@@ -55,28 +87,37 @@ const GUIDE_KEYS: Record<GuideMode, MessageKey> = {
   none: 'guide.none',
   thirds: 'guide.thirds',
   shorts_safe: 'guide.shorts_safe',
+  center_cross: 'guide.center_cross',
 }
 
 export function FloatingToolbar() {
   const {
     doc,
+    activeFormat,
     selectedCutId,
     tool,
+    overlayToolType,
     tempPan,
     toolLock,
     guideMode,
     onionSkin,
     sketchTool,
     setTool,
+    setOverlayToolType,
     setToolLock,
     setGuideMode,
     setOnionSkin,
     setSketchTool,
     addCut,
     insertStampToCut,
+    updateDirection,
+    updateSketch,
     showToast,
   } = useFrameieaStore()
   const { t } = useT()
+
+  const targetCut =
+    doc.cuts.find((c) => c.id === selectedCutId) ?? doc.cuts[0]
 
   const handleClick = (id: FrameieaTool) => {
     if (id === 'cut') {
@@ -88,26 +129,128 @@ export function FloatingToolbar() {
   }
 
   const cycleGuide = () => {
-    const order: GuideMode[] = ['none', 'thirds', 'shorts_safe']
+    const order: GuideMode[] = ['none', 'thirds', 'shorts_safe', 'center_cross']
     const next = order[(order.indexOf(guideMode) + 1) % order.length]
     setGuideMode(next)
     showToast(t(GUIDE_KEYS[next]))
   }
 
   const handleStamp = (stampId: StoryStampId, label: string) => {
-    const targetId = selectedCutId ?? doc.cuts[0]?.id
-    if (!targetId) {
+    if (!targetCut) {
       showToast(t('toolbar.needCutFirst'), 'error')
       return
     }
-    insertStampToCut(targetId, stampId)
+    insertStampToCut(targetCut.id, stampId)
     showToast(t('toolbar.stampAdded', { label }))
   }
 
+  const handleClearSketch = () => {
+    if (!targetCut) {
+      showToast(t('toolbar.needCutFirst'), 'error')
+      return
+    }
+    const formatMeta = getFormatMeta(activeFormat)
+    const hasCustomRatio =
+      targetCut.direction.aspectRatio !== undefined &&
+      targetCut.direction.aspectRatio !== doc.defaultAspectRatio
+    const effectiveRatio = hasCustomRatio
+      ? targetCut.direction.aspectRatio
+      : formatMeta.targetAspectRatio
+    const viewBox =
+      targetCut.visuals.sketch?.viewBox || getDefaultSketchViewBox(effectiveRatio)
+    updateSketch(targetCut.id, { viewBox, strokes: [] })
+    showToast(t('toolbar.sketchCleared'))
+  }
+
   return (
-    <div className="no-print absolute bottom-4 left-1/2 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-2">
+    <div className="no-print pointer-events-none absolute bottom-3 left-1/2 z-30 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-4 sm:gap-2">
+      {/* Contextual Bar: Frame / Stamp (F) */}
+      {tool === 'stamp' && (
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+          <div className="flex items-center gap-0.5">
+            {STAMP_BUTTONS.map((st) => {
+              const Icon = st.icon
+              const label = t(st.key)
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => handleStamp(st.id, label)}
+                  title={label}
+                  aria-label={label}
+                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="hidden lg:inline">{label}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+
+          <div className="flex items-center gap-0.5">
+            {GUIDE_OPTIONS.map((g) => {
+              const Icon = g.icon
+              const active = guideMode === g.id
+              const label = t(g.key)
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => {
+                    setGuideMode(g.id)
+                    showToast(label)
+                  }}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={active}
+                  className={`rounded-lg p-1.5 transition ${
+                    active
+                      ? 'bg-indigo-600 text-white'
+                      : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+
+          <div className="flex items-center gap-0.5">
+            <span className="hidden px-1 text-[10px] font-semibold uppercase text-zinc-400 sm:inline">
+              {t('toolbar.shotQuickLabel')}
+            </span>
+            {SHOT_PILLS.map((shot) => {
+              const active = (targetCut?.direction.shotSize || 'MS') === shot
+              return (
+                <button
+                  key={shot}
+                  type="button"
+                  disabled={!targetCut}
+                  onClick={() => {
+                    if (!targetCut) return
+                    updateDirection(targetCut.id, { shotSize: shot })
+                  }}
+                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition disabled:opacity-40 ${
+                    active
+                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                      : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                  }`}
+                >
+                  {shot}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Bar: Sketch (B) */}
       {tool === 'sketch' && (
-        <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-zinc-200 bg-white/95 px-2.5 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 sm:gap-2">
           <div className="flex items-center gap-0.5">
             {SKETCH_MODES.map((m) => {
               const Icon = m.icon
@@ -118,6 +261,8 @@ export function FloatingToolbar() {
                   type="button"
                   onClick={() => setSketchTool({ mode: m.id })}
                   title={t(m.key)}
+                  aria-label={t(m.key)}
+                  aria-pressed={active}
                   className={`rounded-lg p-1.5 transition ${
                     active
                       ? 'bg-indigo-600 text-white'
@@ -129,7 +274,9 @@ export function FloatingToolbar() {
               )
             })}
           </div>
+
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+
           <div className="flex items-center gap-1.5">
             {SKETCH_COLORS.map((c) => (
               <button
@@ -148,10 +295,13 @@ export function FloatingToolbar() {
                     : 'border-zinc-300 dark:border-zinc-600'
                 }`}
                 title={t('toolbar.colorTitle', { color: c })}
+                aria-label={t('toolbar.colorTitle', { color: c })}
               />
             ))}
           </div>
+
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+
           <div className="flex items-center gap-1">
             {SKETCH_WIDTHS.map((w) => (
               <button
@@ -164,6 +314,7 @@ export function FloatingToolbar() {
                     : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
                 title={t('toolbar.widthTitle', { width: w })}
+                aria-label={t('toolbar.widthTitle', { width: w })}
               >
                 <span
                   className="rounded-full bg-current"
@@ -172,12 +323,15 @@ export function FloatingToolbar() {
               </button>
             ))}
           </div>
+
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
+
           <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={cycleGuide}
               title={t('toolbar.guideTitle', { label: t(GUIDE_KEYS[guideMode]) })}
+              aria-label={t('toolbar.guideTitle', { label: t(GUIDE_KEYS[guideMode]) })}
               className={`rounded-lg p-1.5 transition ${
                 guideMode !== 'none'
                   ? 'bg-indigo-600 text-white'
@@ -190,6 +344,8 @@ export function FloatingToolbar() {
               type="button"
               onClick={() => setOnionSkin(!onionSkin)}
               title={t('toolbar.onionTitle')}
+              aria-label={t('toolbar.onionTitle')}
+              aria-pressed={onionSkin}
               className={`rounded-lg p-1.5 transition ${
                 onionSkin
                   ? 'bg-indigo-600 text-white'
@@ -198,48 +354,74 @@ export function FloatingToolbar() {
             >
               <Layers className="h-3.5 w-3.5" />
             </button>
-          </div>
-          <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
-          <div className="flex items-center gap-0.5">
-            {STAMP_BUTTONS.map((st) => {
-              const Icon = st.icon
-              const label = t(st.key)
-              return (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => handleStamp(st.id, label)}
-                  title={label}
-                  className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </button>
-              )
-            })}
+            <button
+              type="button"
+              onClick={handleClearSketch}
+              disabled={!targetCut || !(targetCut.visuals.sketch?.strokes.length)}
+              title={t('toolbar.clearSketch')}
+              aria-label={t('toolbar.clearSketch')}
+              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-red-950/40"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       )}
 
-      <div className="flex items-center gap-1 rounded-2xl border border-zinc-200 bg-white/95 p-1.5 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+      {/* Contextual Bar: Bubble / Caption (T) */}
+      {tool === 'bubble' && (
+        <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-zinc-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+          {OVERLAY_TYPES.map((ov) => {
+            const Icon = ov.icon
+            const active = overlayToolType === ov.id
+            const label = t(ov.key)
+            return (
+              <button
+                key={ov.id}
+                type="button"
+                onClick={() => setOverlayToolType(ov.id)}
+                title={label}
+                aria-pressed={active}
+                className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Primary Excalidraw-Style Floating Pill */}
+      <div className="pointer-events-auto flex items-center gap-0.5 rounded-2xl border border-zinc-200 bg-white/95 p-1 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 sm:gap-1 sm:p-1.5">
         {TOOLS.map((item) => {
           const Icon = item.icon
-          const label = t(item.key)
+          const fullLabel = t(item.key)
+          const shortLabel = t(item.shortKey)
           const active = (tempPan && item.id === 'pan') || (!tempPan && tool === item.id)
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => handleClick(item.id)}
-              title={`${label} (${item.shortcut})`}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+              title={`${fullLabel} (${item.shortcut})`}
+              aria-label={`${fullLabel} (${item.shortcut})`}
+              aria-pressed={active}
+              className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 ${
                 active
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span className="hidden sm:inline">{label}</span>
-              <kbd className="rounded bg-black/10 px-1 text-[10px] dark:bg-white/10">{item.shortcut}</kbd>
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="hidden whitespace-nowrap sm:inline">{shortLabel}</span>
+              <kbd className="hidden rounded bg-black/10 px-1 text-[10px] dark:bg-white/10 sm:inline">
+                {item.shortcut}
+              </kbd>
             </button>
           )
         })}
@@ -249,13 +431,16 @@ export function FloatingToolbar() {
           type="button"
           onClick={() => setToolLock(!toolLock)}
           title={toolLock ? t('toolbar.toolLockOff') : t('toolbar.toolLockOn')}
-          className={`rounded-xl p-2 transition ${
+          aria-label={toolLock ? t('toolbar.toolLockOff') : t('toolbar.toolLockOn')}
+          aria-pressed={toolLock}
+          className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:py-2 ${
             toolLock
               ? 'bg-indigo-600 text-white'
               : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
           }`}
         >
           {toolLock ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+          <span className="hidden lg:inline">{t('toolbar.lockShort')}</span>
         </button>
       </div>
     </div>

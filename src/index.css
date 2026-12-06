@@ -14,7 +14,17 @@ body,
   color-scheme: dark;
 }
 
-/* Native thin scrollbars for 3-pane studio layout */
+/* Excalidraw-inspired subtle studio dot grid */
+.studio-dot-grid {
+  background-image: radial-gradient(circle, rgba(161, 161, 170, 0.24) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .studio-dot-grid {
+  background-image: radial-gradient(circle, rgba(82, 82, 91, 0.35) 1px, transparent 1px);
+}
+
+/* Native thin scrollbars for studio workspace */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(161, 161, 170, 0.35) transparent;

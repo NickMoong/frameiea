@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   DndContext,
   PointerSensor,
@@ -9,45 +9,83 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { CopyPlus, Eraser, GripVertical, ImagePlus, PlusSquare, Trash2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  CopyPlus,
+  Eraser,
+  GitMerge,
+  GripVertical,
+  ImagePlus,
+  Maximize2,
+  PlusSquare,
+  Scissors,
+  Trash2,
+} from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
-import { getAspectRatioClass } from '@/core/presets'
+import {
+  aspectRatioHeightFactor,
+  getAspectRatioClass,
+  projectStoryForFormat,
+  type ProjectedCutView,
+} from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
-import { ACT_META, getActLabel } from '@/core/storyArc'
+import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
-import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
+import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
-import type { CutSketch, StoryboardCut } from '@/types/storyboard'
+import type { CutSketch, StoryboardAct, StoryboardCut } from '@/types/storyboard'
+
+export interface BoardModeProps {
+  onOpenScriptImport?: () => void
+}
 
 interface SortableCutCardProps {
   cut: StoryboardCut
   prevSketch?: CutSketch
   idx: number
+  isLast: boolean
   isSelected: boolean
+  projected?: ProjectedCutView
   onUpload: (cutId: string, file?: File) => void
+}
+
+function getNextAct(current?: StoryboardAct): StoryboardAct | undefined {
+  if (!current) return STORY_ACT_ORDER[0]
+  const idx = STORY_ACT_ORDER.indexOf(current)
+  if (idx === -1 || idx === STORY_ACT_ORDER.length - 1) return undefined
+  return STORY_ACT_ORDER[idx + 1]
 }
 
 function SortableCutCard({
   cut,
   prevSketch,
   idx,
+  isLast,
   isSelected,
+  projected,
   onUpload,
 }: SortableCutCardProps) {
   const {
     doc,
     tool,
     toolLock,
+    overlayToolType,
     selectCut,
     setTool,
+    setFocusCutId,
     updateNarrative,
     updateDirection,
     updateSketch,
     addOverlay,
+    setActiveCandidate,
+    insertStampToCut,
+    splitCut,
+    mergeWithNextCut,
     duplicateCut,
     removeCut,
+    showToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
 
@@ -62,7 +100,10 @@ function SortableCutCard({
   }
 
   const visual = getActiveCutVisual(cut)
-  const ratioClass = getAspectRatioClass(cut.direction.aspectRatio ?? doc.defaultAspectRatio)
+  const effectiveRatio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
+  const ratioClass = getAspectRatioClass(effectiveRatio)
+  const maxFrameWidthPx = Math.round(188 / aspectRatioHeightFactor(effectiveRatio))
+  const effectiveDurationMs = projected?.effectiveDurationMs ?? cut.direction.durationMs ?? 2500
   const takeCount = cut.visuals.candidates.length
   const activeTakeIdx =
     takeCount > 0
@@ -73,6 +114,38 @@ function SortableCutCard({
           ),
         )
       : 0
+
+  const handleCycleTake = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (takeCount <= 1) return
+    const nextIdx = (activeTakeIdx + 1) % takeCount
+    const nextCand = cut.visuals.candidates[nextIdx]
+    if (nextCand) setActiveCandidate(cut.id, nextCand.id)
+  }
+
+  const handleFrameClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (tool === 'bubble') {
+      e.stopPropagation()
+      const rect = e.currentTarget.getBoundingClientRect()
+      const x = Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100)
+      const y = Math.round(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100)
+      const defaultText =
+        overlayToolType === 'speech_bubble'
+          ? t('board.defaultBubble')
+          : overlayToolType === 'arrow'
+            ? t('overlayType.note')
+            : t(`overlayType.${overlayToolType}`)
+      addOverlay(cut.id, { type: overlayToolType, x, y, text: defaultText })
+      if (!toolLock) setTool('select')
+      return
+    }
+    if (tool === 'stamp') {
+      e.stopPropagation()
+      insertStampToCut(cut.id, 'bust')
+      showToast(t('toolbar.stampAdded', { label: t('stamp.bust') }))
+      if (!toolLock) setTool('select')
+    }
+  }
 
   return (
     <div
@@ -88,8 +161,9 @@ function SortableCutCard({
           : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
       }`}
     >
-      <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
+      {/* Card Header */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-zinc-500">
           <button
             type="button"
             {...attributes}
@@ -100,21 +174,38 @@ function SortableCutCard({
           >
             <GripVertical className="h-3.5 w-3.5" />
           </button>
-          <span>CUT {String(idx + 1).padStart(2, '0')}</span>
-          {cut.narrative.act && (
+          <span className="shrink-0">CUT {String(idx + 1).padStart(2, '0')}</span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              updateNarrative(cut.id, { act: getNextAct(cut.narrative.act) })
+            }}
+            title={t('inspector.storyAct')}
+            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium transition ${
+              cut.narrative.act
+                ? ACT_META[cut.narrative.act].badgeClass
+                : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400'
+            }`}
+          >
+            {cut.narrative.act ? getActLabel(cut.narrative.act, lang) : t('arc.unassigned')}
+          </button>
+          {projected && projected.warnings.length > 0 && (
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
-                ACT_META[cut.narrative.act].badgeClass
-              }`}
+              className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+              title={projected.warnings.map((w) => t(`diag.${w}`, { detail: '' })).join(' · ')}
             >
-              {getActLabel(cut.narrative.act, lang)}
+              <AlertTriangle className="h-3 w-3" />
             </span>
           )}
         </div>
+
         <div className="flex items-center gap-1">
           <select
             value={cut.direction.shotSize || 'MS'}
+            onClick={(e) => e.stopPropagation()}
             onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
+            aria-label={t('inspector.shotSize')}
             className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
           >
             <option value="EWS">EWS</option>
@@ -123,7 +214,50 @@ function SortableCutCard({
             <option value="CU">CU</option>
             <option value="ECU">ECU</option>
           </select>
-          <div className="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+
+          <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+            {(effectiveDurationMs / 1000).toFixed(1)}s
+          </span>
+
+          <div className="flex items-center gap-0.5 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                selectCut(cut.id)
+                setFocusCutId(cut.id)
+              }}
+              className="rounded p-1 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+              title={t('board.focusStage')}
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                splitCut(cut.id)
+                showToast(t('inspector.splitDone'))
+              }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+              title={t('board.splitBeat')}
+            >
+              <Scissors className="h-3.5 w-3.5" />
+            </button>
+            {!isLast && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  mergeWithNextCut(cut.id)
+                  showToast(t('inspector.mergeDone'))
+                }}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                title={t('board.mergeNext')}
+              >
+                <GitMerge className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={(e) => {
@@ -150,17 +284,9 @@ function SortableCutCard({
         </div>
       </div>
 
+      {/* Aspect-Preserving Centered Frame Container */}
       <div
-        className={`relative mx-auto max-h-64 w-full bg-zinc-100 dark:bg-zinc-950 ${ratioClass}`}
-        onClick={(e) => {
-          if (tool !== 'bubble') return
-          e.stopPropagation()
-          const rect = e.currentTarget.getBoundingClientRect()
-          const x = Math.round(((e.clientX - rect.left) / rect.width) * 100)
-          const y = Math.round(((e.clientY - rect.top) / rect.height) * 100)
-          addOverlay(cut.id, { type: 'speech_bubble', x, y, text: t('board.defaultBubble') })
-          if (!toolLock) setTool('select')
-        }}
+        className="relative flex h-52 w-full items-center justify-center bg-zinc-100/75 p-2.5 dark:bg-zinc-950"
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) e.preventDefault()
         }}
@@ -172,31 +298,61 @@ function SortableCutCard({
           onUpload(cut.id, file)
         }}
       >
-        {visual?.url ? (
-          <img src={visual.url} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <StoryBeatPlaceholder
-            cut={cut}
-            index={idx}
-            defaultAspectRatio={doc.defaultAspectRatio}
-            compact
-            dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+        <div
+          style={{ width: '100%', maxWidth: `${maxFrameWidthPx}px` }}
+          onClick={handleFrameClick}
+          onDoubleClick={(e) => {
+            if (tool !== 'select') return
+            e.stopPropagation()
+            selectCut(cut.id)
+            setFocusCutId(cut.id)
+          }}
+          className={`relative overflow-hidden rounded-lg border border-zinc-200/80 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900 ${ratioClass}`}
+        >
+          {visual?.url ? (
+            <img src={visual.url} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <StoryBeatPlaceholder
+              cut={cut}
+              index={idx}
+              defaultAspectRatio={doc.defaultAspectRatio}
+              projectedAspectRatio={effectiveRatio}
+              projectedDurationMs={projected?.effectiveDurationMs}
+              slideBadge={projected?.slideBadge}
+              compact
+              dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
+            />
+          )}
+
+          <CutSketchCanvas
+            sketch={cut.visuals.sketch}
+            prevSketch={prevSketch}
+            aspectRatio={effectiveRatio}
+            editable={tool === 'sketch'}
+            onChange={(next) => updateSketch(cut.id, next)}
           />
-        )}
-        {takeCount > 1 && (
-          <span className="no-print absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-            Take {activeTakeIdx + 1}/{takeCount}
-          </span>
-        )}
-        <CutSketchCanvas
-          sketch={cut.visuals.sketch}
-          prevSketch={prevSketch}
-          aspectRatio={cut.direction.aspectRatio}
-          editable={tool === 'sketch'}
-          onChange={(next) => updateSketch(cut.id, next)}
-        />
-        <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} compact />
-        <div className="no-print absolute bottom-2 right-2 flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+
+          <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} compact />
+
+          {takeCount > 1 && (
+            <button
+              type="button"
+              onClick={handleCycleTake}
+              className="no-print absolute left-1.5 top-1.5 z-20 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-indigo-600"
+            >
+              {t('board.takeBadge', { current: activeTakeIdx + 1, total: takeCount })}
+            </button>
+          )}
+
+          {projected?.slideBadge && visual?.url && (
+            <span className="no-print absolute right-1.5 top-1.5 z-20 rounded-md bg-indigo-600/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+              {projected.slideBadge}
+            </span>
+          )}
+        </div>
+
+        {/* Frame Floating Actions */}
+        <div className="no-print absolute bottom-2 right-2 z-20 flex items-center gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
           {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
             <button
               type="button"
@@ -204,26 +360,33 @@ function SortableCutCard({
                 e.stopPropagation()
                 updateSketch(cut.id, { viewBox: cut.visuals.sketch!.viewBox, strokes: [] })
               }}
-              className="flex items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] text-white hover:bg-black/80"
+              className="flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] text-white hover:bg-black/85"
               title={t('board.clearSketchTitle')}
             >
               <Eraser className="h-3 w-3" />
               {t('board.clearSketch')}
             </button>
           )}
-          <label className="flex cursor-pointer items-center gap-1 rounded-lg bg-black/65 px-2 py-1 text-[11px] text-white hover:bg-black/80">
+          <label
+            onClick={(e) => e.stopPropagation()}
+            className="flex cursor-pointer items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] text-white hover:bg-black/85"
+          >
             <ImagePlus className="h-3 w-3" />
             {t('board.image')}
             <input
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => onUpload(cut.id, e.target.files?.[0])}
+              onChange={(e) => {
+                onUpload(cut.id, e.target.files?.[0])
+                e.target.value = ''
+              }}
             />
           </label>
         </div>
       </div>
 
+      {/* Inline Story Fields */}
       <div className="flex flex-1 flex-col gap-1.5 p-2.5">
         <textarea
           value={cut.narrative.action}
@@ -243,11 +406,24 @@ function SortableCutCard({
   )
 }
 
-export function BoardMode() {
-  const { doc, selectedCutId, selectCut, addCut, reorderCuts, attachImage, showToast } =
-    useFrameieaStore()
+export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
+  const {
+    doc,
+    activeFormat,
+    selectedCutId,
+    selectCut,
+    addCut,
+    reorderCuts,
+    attachImage,
+    showToast,
+  } = useFrameieaStore()
   const { t } = useT()
   const [dragActive, setDragActive] = useState(false)
+
+  const projection = useMemo(
+    () => projectStoryForFormat(doc, activeFormat),
+    [doc, activeFormat],
+  )
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -257,10 +433,14 @@ export function BoardMode() {
 
   const handleUpload = async (cutId: string, file?: File) => {
     if (!file) return
-    const url = await fileToDataUrl(file)
-    attachImage(cutId, url)
-    selectCut(cutId)
-    showToast(t('board.imageAdded'))
+    try {
+      const url = await fileToDataUrl(file)
+      attachImage(cutId, url)
+      selectCut(cutId)
+      showToast(t('board.imageAdded'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+    }
   }
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -275,25 +455,11 @@ export function BoardMode() {
   }
 
   if (doc.cuts.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          {t('board.empty')}
-        </p>
-        <button
-          type="button"
-          onClick={addCut}
-          className="flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          <PlusSquare className="h-4 w-4" />
-          {t('board.addFirstCut')}
-        </button>
-      </div>
-    )
+    return <EmptyLaunchpad onOpenScriptImport={onOpenScriptImport} />
   }
 
   return (
-    <div className={`mx-auto max-w-6xl px-5 py-6 pb-28 ${dragActive ? 'select-none' : ''}`}>
+    <div className={`mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-5 ${dragActive ? 'select-none' : ''}`}>
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -309,7 +475,9 @@ export function BoardMode() {
                 cut={cut}
                 prevSketch={idx > 0 ? doc.cuts[idx - 1]?.visuals.sketch : undefined}
                 idx={idx}
+                isLast={idx === doc.cuts.length - 1}
                 isSelected={cut.id === selectedCutId}
+                projected={projection.cuts[idx]}
                 onUpload={(id, f) => void handleUpload(id, f)}
               />
             ))}

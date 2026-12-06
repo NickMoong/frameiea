@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { FolderOpen, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { FolderOpen, Plus, Trash2, Upload, X } from 'lucide-react'
+import { importAufJsonFile } from '@/adapters/browserExport'
+import { inferFormatFromDoc } from '@/core/formats'
 import { FRAMEIEA_PRESETS, getPresetDisplay, type FrameieaPresetKey } from '@/core/presets'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 interface ProjectSwitcherModalProps {
   open: boolean
@@ -10,10 +13,31 @@ interface ProjectSwitcherModalProps {
 }
 
 export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProps) {
-  const { doc, projects, createProject, switchProject, deleteProject, showToast } =
-    useFrameieaStore()
+  const {
+    doc,
+    projects,
+    createProject,
+    switchProject,
+    deleteProject,
+    replaceDocument,
+    showToast,
+  } = useFrameieaStore()
   const { t, lang } = useT()
   const [newTitle, setNewTitle] = useState('')
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose, open])
 
   if (!open) return null
 
@@ -24,32 +48,61 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
     onClose()
   }
 
+  const handleImportAuf = async (file?: File) => {
+    if (!file) return
+    try {
+      const imported = await importAufJsonFile(file)
+      replaceDocument(imported)
+      showToast(t('app.docLoaded', { title: imported.title }))
+      onClose()
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    }
+  }
+
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold">
-            <FolderOpen className="h-4 w-4 text-indigo-500" />
-            <span>{t('project.title')}</span>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 font-semibold">
+            <FolderOpen className="h-4 w-4 shrink-0 text-indigo-500" />
+            <span className="truncate">{t('project.title')}</span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              <Upload className="h-3.5 w-3.5 text-indigo-500" />
+              <span>{t('topbar.openAuf')}</span>
+              <input
+                type="file"
+                accept=".json,.auf.json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  void handleImportAuf(file)
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('script.cancel')}
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* New Project by Format Preset */}
         <div className="mb-6">
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               {t('project.newSection')}
             </h3>
@@ -57,7 +110,7 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder={t('project.titlePlaceholder')}
-              className="w-48 rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+              className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700 sm:w-52"
             />
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -70,9 +123,9 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
                   onClick={() => void handleCreate(preset.key)}
                   className="flex flex-col items-start rounded-xl border border-zinc-200 p-3 text-left transition hover:border-indigo-500 hover:bg-indigo-50/40 dark:border-zinc-800 dark:hover:border-indigo-500 dark:hover:bg-indigo-950/20"
                 >
-                  <div className="mb-1 flex w-full items-center justify-between">
+                  <div className="mb-1 flex w-full items-center justify-between gap-2">
                     <span className="text-xs font-semibold">{display.label}</span>
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                    <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                       {display.badge}
                     </span>
                   </div>
@@ -97,6 +150,14 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
           <div className="space-y-1.5">
             {projects.map((p) => {
               const isCurrent = p.id === doc.id
+              const resolvedFormat =
+                p.activeFormat ??
+                inferFormatFromDoc({
+                  activeFormat: p.activeFormat,
+                  preset: p.preset,
+                  defaultAspectRatio: p.defaultAspectRatio,
+                })
+              const formatLabel = t(`format.${resolvedFormat}.short` as MessageKey)
               return (
                 <div
                   key={p.id}
@@ -104,23 +165,27 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
                     void switchProject(p.id)
                     onClose()
                   }}
-                  className={`flex cursor-pointer items-center justify-between rounded-xl border px-3 py-2.5 transition ${
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
                     isCurrent
                       ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20'
                       : 'border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-800/50'
                   }`}
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold">{p.title}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-xs font-semibold">{p.title}</span>
+                      <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        {t('project.formatBadge', { format: formatLabel })}
+                      </span>
                       {isCurrent && (
-                        <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                        <span className="shrink-0 rounded-full bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
                           {t('project.currentBadge')}
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-zinc-500">
-                      {p.preset} · {p.defaultAspectRatio} · {t('project.cutsCount', { count: p.cutCount })} ·{' '}
+                    <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                      {p.preset} · {p.defaultAspectRatio} ·{' '}
+                      {t('project.cutsCount', { count: p.cutCount })} ·{' '}
                       {new Date(p.updatedAt).toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US')}
                     </p>
                   </div>
@@ -131,8 +196,9 @@ export function ProjectSwitcherModal({ open, onClose }: ProjectSwitcherModalProp
                       void deleteProject(p.id)
                       showToast(t('project.deleted'))
                     }}
-                    className="rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                    className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                     title={t('project.deleteTitle')}
+                    aria-label={t('project.deleteTitle')}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

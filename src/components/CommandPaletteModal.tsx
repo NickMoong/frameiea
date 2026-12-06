@@ -4,21 +4,27 @@ import {
   Download,
   FileText,
   FolderOpen,
+  Frame,
   Grid3X3,
   Keyboard,
   Layers,
   LayoutGrid,
+  Maximize2,
+  Merge,
   Network,
   Play,
   PlusSquare,
+  Scissors,
   ScrollText,
   Search,
   Sparkles,
 } from 'lucide-react'
+import { FRAMEIEA_FORMATS, getFormatDisplay } from '@/core/formats'
 import { getStampLabel, STORY_STAMPS } from '@/core/stamps'
 import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
 interface CommandPaletteModalProps {
   open: boolean
@@ -54,9 +60,15 @@ export function CommandPaletteModal({
     selectedCutId,
     onionSkin,
     setMode,
+    setTool,
+    setActiveFormat,
+    setFocusCutId,
     selectCut,
     addCut,
     duplicateCut,
+    splitCut,
+    mergeWithNextCut,
+    autoLayoutCanvas,
     updateNarrative,
     setGuideMode,
     setOnionSkin,
@@ -69,6 +81,8 @@ export function CommandPaletteModal({
   const [activeIndex, setActiveIndex] = useState(0)
 
   const targetCutId = selectedCutId ?? doc.cuts[0]?.id ?? null
+  const targetCutIndex = targetCutId ? doc.cuts.findIndex((c) => c.id === targetCutId) : -1
+  const canMergeNext = targetCutIndex >= 0 && targetCutIndex < doc.cuts.length - 1
 
   const commands = useMemo<CommandItem[]>(() => {
     const list: CommandItem[] = [
@@ -99,17 +113,41 @@ export function CommandPaletteModal({
         icon: ScrollText,
         run: () => setMode('scroll'),
       },
+      ...FRAMEIEA_FORMATS.map((fmt) => {
+        const display = getFormatDisplay(fmt, lang)
+        const shortLabel = t(`format.${fmt.id}.short` as MessageKey)
+        return {
+          id: `format-${fmt.id}`,
+          group: t('cmd.group.format'),
+          title: t('cmd.format.switch', { label: display.label }),
+          keywords: `format projection ${fmt.id} ${fmt.label} ${fmt.labelKo} ${shortLabel}`,
+          icon: Layers,
+          run: () => {
+            setActiveFormat(fmt.id)
+            showToast(t('cmd.format.toast', { label: shortLabel }))
+          },
+        }
+      }),
       {
         id: 'cut-add',
         group: t('cmd.group.cut'),
         title: t('cmd.cut.add'),
-        keywords: 'add cut 컷 추가',
+        keywords: 'add cut beat 컷 비트 추가',
         shortcut: 'C',
         icon: PlusSquare,
         run: () => addCut(),
       },
       ...(targetCutId
         ? [
+            {
+              id: 'cut-stage',
+              group: t('cmd.group.cut'),
+              title: t('cmd.cut.stage'),
+              keywords: 'focus stage cut 컷 스테이지 확대 편집',
+              shortcut: 'E / Enter',
+              icon: Maximize2,
+              run: () => setFocusCutId(targetCutId),
+            },
             {
               id: 'cut-dup',
               group: t('cmd.group.cut'),
@@ -118,6 +156,32 @@ export function CommandPaletteModal({
               icon: CopyPlus,
               run: () => duplicateCut(targetCutId),
             },
+            {
+              id: 'cut-split',
+              group: t('cmd.group.cut'),
+              title: t('cmd.cut.split'),
+              keywords: 'split cut beat 비트 분할 나누기',
+              icon: Scissors,
+              run: () => {
+                splitCut(targetCutId)
+                showToast(t('inspector.splitDone'))
+              },
+            },
+            ...(canMergeNext
+              ? [
+                  {
+                    id: 'cut-merge',
+                    group: t('cmd.group.cut'),
+                    title: t('cmd.cut.merge'),
+                    keywords: 'merge next cut beat 다음 컷 병합 합치기',
+                    icon: Merge,
+                    run: () => {
+                      mergeWithNextCut(targetCutId)
+                      showToast(t('inspector.mergeDone'))
+                    },
+                  },
+                ]
+              : []),
             ...STORY_ACT_ORDER.map((act) => {
               const label = getActLabel(act, lang)
               return {
@@ -133,6 +197,39 @@ export function CommandPaletteModal({
               }
             }),
           ]
+        : []),
+      {
+        id: 'canvas-auto-layout',
+        group: t('cmd.group.canvas'),
+        title: t('cmd.canvas.autoLayout'),
+        keywords: 'canvas auto arrange layout grid 캔버스 자동 정렬 그리드',
+        icon: LayoutGrid,
+        run: () => autoLayoutCanvas(),
+      },
+      {
+        id: 'tool-stamp',
+        group: t('cmd.group.stamp'),
+        title: t('tool.stamp'),
+        keywords: 'frame stamp tool 구도 스탬프 도구 F',
+        shortcut: 'F',
+        icon: Frame,
+        run: () => setTool('stamp'),
+      },
+      ...(targetCutId
+        ? STORY_STAMPS.map((st) => {
+            const label = getStampLabel(st, lang)
+            return {
+              id: `stamp-${st.id}`,
+              group: t('cmd.group.stamp'),
+              title: t('cmd.stamp.insert', { label }),
+              keywords: `stamp 스탬프 ${st.label} ${st.labelKo} ${st.description} ${st.descriptionKo}`,
+              icon: Sparkles,
+              run: () => {
+                insertStampToCut(targetCutId, st.id)
+                showToast(t('cmd.stamp.toast', { label }))
+              },
+            }
+          })
         : []),
       {
         id: 'guide-none',
@@ -159,6 +256,14 @@ export function CommandPaletteModal({
         run: () => setGuideMode('shorts_safe'),
       },
       {
+        id: 'guide-center-cross',
+        group: t('cmd.group.assist'),
+        title: t('cmd.guide.center_cross'),
+        keywords: 'guide center cross 중앙 십자선',
+        icon: Grid3X3,
+        run: () => setGuideMode('center_cross'),
+      },
+      {
         id: 'onion-toggle',
         group: t('cmd.group.assist'),
         title: t('cmd.onion.toggle', { state: onionSkin ? t('cmd.off') : t('cmd.on') }),
@@ -166,22 +271,6 @@ export function CommandPaletteModal({
         icon: Layers,
         run: () => setOnionSkin(!onionSkin),
       },
-      ...(targetCutId
-        ? STORY_STAMPS.map((st) => {
-            const label = getStampLabel(st, lang)
-            return {
-              id: `stamp-${st.id}`,
-              group: t('cmd.group.stamp'),
-              title: t('cmd.stamp.insert', { label }),
-              keywords: `stamp 스탬프 ${st.label} ${st.labelKo} ${st.description}`,
-              icon: Sparkles,
-              run: () => {
-                insertStampToCut(targetCutId, st.id)
-                showToast(t('cmd.stamp.toast', { label }))
-              },
-            }
-          })
-        : []),
       {
         id: 'modal-projects',
         group: t('cmd.group.workflow'),
@@ -210,7 +299,7 @@ export function CommandPaletteModal({
         id: 'modal-export',
         group: t('cmd.group.workflow'),
         title: t('cmd.workflow.export'),
-        keywords: 'export png zip md csv auf 내보내기',
+        keywords: 'export png zip srt md csv auf 내보내기',
         icon: Download,
         run: onOpenExport,
       },
@@ -238,9 +327,13 @@ export function CommandPaletteModal({
     return list
   }, [
     addCut,
+    autoLayoutCanvas,
+    canMergeNext,
     doc.cuts,
     duplicateCut,
     insertStampToCut,
+    lang,
+    mergeWithNextCut,
     onOpenAnimatic,
     onOpenExport,
     onOpenProjects,
@@ -248,17 +341,22 @@ export function CommandPaletteModal({
     onOpenShortcuts,
     onionSkin,
     selectCut,
+    setActiveFormat,
+    setFocusCutId,
     setGuideMode,
     setMode,
     setOnionSkin,
+    setTool,
     showToast,
+    splitCut,
+    t,
     targetCutId,
     updateNarrative,
   ])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return commands.slice(0, 14)
+    if (!q) return commands.slice(0, 16)
     return commands.filter(
       (cmd) =>
         cmd.title.toLowerCase().includes(q) ||
@@ -278,6 +376,26 @@ export function CommandPaletteModal({
     setActiveIndex(0)
   }, [query])
 
+  useEffect(() => {
+    if (activeIndex >= filtered.length && filtered.length > 0) {
+      setActiveIndex(filtered.length - 1)
+    }
+  }, [activeIndex, filtered.length])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [onClose, open])
+
   if (!open) return null
 
   const execute = (item?: CommandItem) => {
@@ -289,14 +407,14 @@ export function CommandPaletteModal({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-3 pt-[10vh] backdrop-blur-sm sm:p-4 sm:pt-[12vh]"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <Search className="h-4 w-4 text-zinc-400" />
+          <Search className="h-4 w-4 shrink-0 text-zinc-400" />
           <input
             autoFocus
             value={query}
@@ -304,10 +422,11 @@ export function CommandPaletteModal({
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
                 e.preventDefault()
+                e.stopPropagation()
                 onClose()
               } else if (e.key === 'ArrowDown') {
                 e.preventDefault()
-                setActiveIndex((i) => Math.min(filtered.length - 1, i + 1))
+                setActiveIndex((i) => Math.min(Math.max(0, filtered.length - 1), i + 1))
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault()
                 setActiveIndex((i) => Math.max(0, i - 1))
@@ -317,9 +436,9 @@ export function CommandPaletteModal({
               }
             }}
             placeholder={t('cmd.placeholder')}
-            className="w-full bg-transparent text-sm focus:outline-none"
+            className="min-w-0 w-full bg-transparent text-sm focus:outline-none"
           />
-          <kbd className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800">
+          <kbd className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800">
             ESC
           </kbd>
         </div>
@@ -344,14 +463,16 @@ export function CommandPaletteModal({
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-zinc-400'}`} />
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-zinc-400'}`}
+                    />
                     <div className="min-w-0">
                       <span className="block truncate font-medium">{item.title}</span>
                     </div>
                   </div>
                   <div className="ml-2 flex shrink-0 items-center gap-2">
                     <span
-                      className={`text-[10px] ${
+                      className={`hidden text-[10px] sm:inline ${
                         active ? 'text-indigo-100' : 'text-zinc-400'
                       }`}
                     >
@@ -360,7 +481,9 @@ export function CommandPaletteModal({
                     {item.shortcut && (
                       <kbd
                         className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          active ? 'bg-indigo-500 text-white' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'
+                          active
+                            ? 'bg-indigo-500 text-white'
+                            : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'
                         }`}
                       >
                         {item.shortcut}

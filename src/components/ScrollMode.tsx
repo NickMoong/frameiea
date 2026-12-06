@@ -1,24 +1,38 @@
-import { useRef, useState } from 'react'
-import { Moon, Plus, Sun } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Maximize2, Moon, Plus, ShieldAlert, Sun } from 'lucide-react'
 import { fileToDataUrl } from '@/adapters/browserStorage'
-import { getAspectRatioClass } from '@/core/presets'
+import {
+  aspectRatioHeightFactor,
+  getAspectRatioClass,
+  getFormatMeta,
+  projectStoryForFormat,
+} from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
-import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
-import { useFrameieaStore } from '@/store/useFrameieaStore'
+import { EmptyLaunchpad, StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
 import { useT } from '@/i18n/useT'
+import { useFrameieaStore } from '@/store/useFrameieaStore'
 
-export function ScrollMode() {
+export interface ScrollModeProps {
+  onOpenScriptImport?: () => void
+}
+
+const WEBTOON_BASIS_WIDTH_PX = 800
+
+export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
   const {
     doc,
+    activeFormat,
     tool,
     toolLock,
+    overlayToolType,
     selectedCutId,
     selectCut,
     setTool,
-    addCut,
+    setFocusCutId,
     insertCutAt,
+    insertStampToCut,
     updateSketch,
     updateDirection,
     addOverlay,
@@ -26,37 +40,57 @@ export function ScrollMode() {
     toggleWebtoonBg,
     showToast,
   } = useFrameieaStore()
-  const { t, lang } = useT()
+  const { t } = useT()
   const isDarkBg = doc.webtoonBackground === 'dark'
 
   const [dragGutter, setDragGutter] = useState<{ cutId: string; px: number } | null>(null)
   const gutterDragRef = useRef<{ cutId: string; startY: number; basePx: number } | null>(null)
-  const defaultStripW =
-    doc.defaultAspectRatio === 'webtoon' || doc.defaultAspectRatio === '9:16' ? 390 : 560
-  const [stripWidth, setStripWidth] = useState<390 | 560 | 720>(defaultStripW)
+  const [stripWidth, setStripWidth] = useState<390 | 560 | 720>(
+    () => getFormatMeta(activeFormat).defaultScrollWidth,
+  )
+  const [showShortsHud, setShowShortsHud] = useState(true)
+
+  useEffect(() => {
+    setStripWidth(getFormatMeta(activeFormat).defaultScrollWidth)
+  }, [activeFormat])
+
+  const projection = useMemo(
+    () => projectStoryForFormat(doc, activeFormat),
+    [doc, activeFormat],
+  )
 
   const handleDropImage = async (cutId: string, e: React.DragEvent) => {
     const file = e.dataTransfer.files?.[0]
     if (!file || !file.type.startsWith('image/')) return
     e.preventDefault()
     e.stopPropagation()
-    const url = await fileToDataUrl(file)
-    attachImage(cutId, url)
-    selectCut(cutId)
-    showToast(t('scroll.imageAdded'))
+    try {
+      const url = await fileToDataUrl(file)
+      attachImage(cutId, url)
+      selectCut(cutId)
+      showToast(t('scroll.imageAdded'))
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
+    }
   }
+
+  if (doc.cuts.length === 0) {
+    return <EmptyLaunchpad onOpenScriptImport={onOpenScriptImport} />
+  }
+
+  let runningWebtoonY = 0
 
   return (
     <div className="min-h-full bg-zinc-200/80 py-6 pb-28 dark:bg-zinc-950">
       <div
         style={{ width: stripWidth }}
-        className="no-print mx-auto mb-4 flex max-w-[calc(100%-2rem)] items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400"
+        className="no-print mx-auto mb-4 flex max-w-[calc(100%-2rem)] flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400"
       >
         <div className="flex items-center gap-1 rounded-lg border border-zinc-300/80 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
           {([
-            { w: 390 as const, label: lang === 'ko' ? '390 모바일' : '390 Mobile' },
-            { w: 560 as const, label: lang === 'ko' ? '560 태블릿' : '560 Tablet' },
-            { w: 720 as const, label: lang === 'ko' ? '720 와이드' : '720 Wide' },
+            { w: 390 as const, label: t('scroll.widthMobile') },
+            { w: 560 as const, label: t('scroll.widthTablet') },
+            { w: 720 as const, label: t('scroll.widthWide') },
           ]).map((opt) => (
             <button
               key={opt.w}
@@ -72,14 +106,31 @@ export function ScrollMode() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={toggleWebtoonBg}
-          className="flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-        >
-          {isDarkBg ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          {isDarkBg ? t('scroll.whiteBg') : t('scroll.darkBg')}
-        </button>
+
+        <div className="flex items-center gap-1.5">
+          {activeFormat === 'shorts' && (
+            <button
+              type="button"
+              onClick={() => setShowShortsHud((v) => !v)}
+              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                showShortsHud
+                  ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300'
+                  : 'border-zinc-300 bg-white text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300'
+              }`}
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              {t('scroll.shortsSafeToggle')}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={toggleWebtoonBg}
+            className="flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            {isDarkBg ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            {isDarkBg ? t('scroll.whiteBg') : t('scroll.darkBg')}
+          </button>
+        </div>
       </div>
 
       <div
@@ -88,44 +139,68 @@ export function ScrollMode() {
           isDarkBg ? 'bg-zinc-950 text-zinc-100' : 'bg-white text-zinc-900'
         }`}
       >
-        {doc.cuts.length === 0 && (
-          <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-xs text-zinc-500">{t('scroll.empty')}</p>
-            <button
-              type="button"
-              onClick={addCut}
-              className="flex items-center gap-1 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t('scroll.addFirstCut')}
-            </button>
-          </div>
-        )}
         {doc.cuts.map((cut, idx) => {
           const visual = getActiveCutVisual(cut)
-          const savedGutter = cut.direction.gutterAfterPx ?? doc.defaultGutterPx ?? 64
+          const projected = projection.cuts[idx]
+          const savedGutter = projected?.effectiveGutterPx ?? cut.direction.gutterAfterPx ?? doc.defaultGutterPx ?? 56
           const gutter = dragGutter?.cutId === cut.id ? dragGutter.px : savedGutter
-          const ratio = cut.direction.aspectRatio ?? doc.defaultAspectRatio
+          const ratio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
           const isSelected = cut.id === selectedCutId
           const prevSketch = idx > 0 ? doc.cuts[idx - 1]?.visuals.sketch : undefined
+
+          const panelHeight800 = Math.round(WEBTOON_BASIS_WIDTH_PX * aspectRatioHeightFactor(ratio))
+          const panelTop800 = runningWebtoonY
+          const panelBottom800 = panelTop800 + panelHeight800
+          runningWebtoonY = panelBottom800 + savedGutter
+
+          const panelSeams =
+            activeFormat === 'webtoon'
+              ? projection.sliceBoundariesPx.filter(
+                  (seam) => seam > panelTop800 && seam <= panelBottom800,
+                )
+              : []
+          const gutterSeams =
+            activeFormat === 'webtoon'
+              ? projection.sliceBoundariesPx.filter(
+                  (seam) => seam > panelBottom800 && seam <= panelBottom800 + savedGutter,
+                )
+              : []
 
           return (
             <div key={cut.id} data-cut-id={cut.id}>
               <div
                 onClick={(e) => {
                   selectCut(cut.id)
-                  if (tool !== 'bubble') return
-                  const rect = e.currentTarget.getBoundingClientRect()
-                  const x = Math.round(((e.clientX - rect.left) / rect.width) * 100)
-                  const y = Math.round(((e.clientY - rect.top) / rect.height) * 100)
-                  addOverlay(cut.id, { type: 'speech_bubble', x, y, text: t('scroll.newBubble') })
-                  if (!toolLock) setTool('select')
+                  if (tool === 'bubble') {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    const x = Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100)
+                    const y = Math.round(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100)
+                    const defaultText =
+                      overlayToolType === 'speech_bubble'
+                        ? t('scroll.newBubble')
+                        : overlayToolType === 'arrow'
+                          ? t('overlayType.note')
+                          : t(`overlayType.${overlayToolType}`)
+                    addOverlay(cut.id, { type: overlayToolType, x, y, text: defaultText })
+                    if (!toolLock) setTool('select')
+                    return
+                  }
+                  if (tool === 'stamp') {
+                    insertStampToCut(cut.id, 'bust')
+                    showToast(t('toolbar.stampAdded', { label: t('stamp.bust') }))
+                    if (!toolLock) setTool('select')
+                  }
+                }}
+                onDoubleClick={() => {
+                  if (tool !== 'select') return
+                  selectCut(cut.id)
+                  setFocusCutId(cut.id)
                 }}
                 onDragOver={(e) => {
                   if (e.dataTransfer.types.includes('Files')) e.preventDefault()
                 }}
                 onDrop={(e) => void handleDropImage(cut.id, e)}
-                className={`relative w-full overflow-hidden border-y transition ${getAspectRatioClass(
+                className={`group relative w-full overflow-hidden border-y transition ${getAspectRatioClass(
                   ratio,
                 )} ${
                   isSelected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-zinc-200/30'
@@ -138,10 +213,14 @@ export function ScrollMode() {
                     cut={cut}
                     index={idx}
                     defaultAspectRatio={doc.defaultAspectRatio}
+                    projectedAspectRatio={ratio}
+                    projectedDurationMs={projected?.effectiveDurationMs}
+                    slideBadge={projected?.slideBadge}
                     darkSurface={isDarkBg}
                     dimmed={Boolean(cut.visuals.sketch?.strokes.length)}
                   />
                 )}
+
                 <CutSketchCanvas
                   sketch={cut.visuals.sketch}
                   prevSketch={prevSketch}
@@ -149,8 +228,57 @@ export function ScrollMode() {
                   editable={tool === 'sketch'}
                   onChange={(next) => updateSketch(cut.id, next)}
                 />
+
                 <CutOverlaysLayer cutId={cut.id} overlays={cut.visuals.overlays} />
+
+                {/* SNS 1/N Slide Badge */}
+                {activeFormat === 'sns' && projected?.slideBadge && (
+                  <span className="no-print pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-md bg-indigo-600/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
+                    {t('scroll.slideBadge', { badge: projected.slideBadge })}
+                  </span>
+                )}
+
+                {/* Shorts HUD Safe-Zone Preview Overlay */}
+                {activeFormat === 'shorts' && showShortsHud && (
+                  <div className="no-print pointer-events-none absolute inset-0 z-10">
+                    <div className="absolute bottom-[6%] left-[4%] h-[22%] w-[72%] rounded-xl border border-dashed border-rose-500/70 bg-rose-500/10" />
+                    <div className="absolute bottom-[18%] right-[3%] h-[42%] w-[16%] rounded-xl border border-dashed border-rose-500/70 bg-rose-500/10" />
+                  </div>
+                )}
+
+                {/* Webtoon 1280px Slice Seam Indicators inside Panel */}
+                {panelSeams.map((seam) => {
+                  const pct = ((seam - panelTop800) / Math.max(1, panelHeight800)) * 100
+                  const seamNum = Math.round(seam / 1280)
+                  return (
+                    <div
+                      key={seam}
+                      style={{ top: `${pct}%` }}
+                      className="no-print pointer-events-none absolute inset-x-0 z-20 flex items-center border-t-2 border-dashed border-amber-500"
+                    >
+                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white shadow">
+                        {t('scroll.sliceSeam', { num: seamNum })}
+                      </span>
+                    </div>
+                  )
+                })}
+
+                {/* Quick Focus Stage button */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    selectCut(cut.id)
+                    setFocusCutId(cut.id)
+                  }}
+                  title={t('board.focusStage')}
+                  className="no-print absolute right-2 top-2 z-20 rounded-lg bg-black/65 p-1.5 text-white opacity-0 transition hover:bg-indigo-600 group-hover:opacity-100"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </button>
               </div>
+
+              {/* Draggable Cut Gutter */}
               <div
                 style={{ height: Math.max(24, gutter) }}
                 title={t('scroll.dragGutter')}
@@ -183,17 +311,37 @@ export function ScrollMode() {
                   gutterDragRef.current = null
                   setDragGutter(null)
                 }}
+                onPointerCancel={() => {
+                  gutterDragRef.current = null
+                  setDragGutter(null)
+                }}
                 className={`no-print group relative flex cursor-ns-resize select-none items-center justify-center gap-2 border-y transition ${
                   dragGutter?.cutId === cut.id
                     ? 'border-dashed border-indigo-500 bg-indigo-500/10'
                     : 'border-transparent hover:border-dashed hover:border-indigo-300/60'
                 }`}
               >
+                {gutterSeams.map((seam) => {
+                  const pct = ((seam - panelBottom800) / Math.max(1, savedGutter)) * 100
+                  const seamNum = Math.round(seam / 1280)
+                  return (
+                    <div
+                      key={seam}
+                      style={{ top: `${Math.max(4, Math.min(96, pct))}%` }}
+                      className="pointer-events-none absolute inset-x-0 flex items-center border-t border-dashed border-amber-500/80"
+                    >
+                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+                        {t('scroll.sliceSeam', { num: seamNum })}
+                      </span>
+                    </div>
+                  )
+                })}
+
                 <div
                   className={`flex items-center gap-2 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[10px] text-white shadow transition dark:bg-zinc-800 ${
                     dragGutter?.cutId === cut.id
                       ? 'opacity-100'
-                      : 'opacity-0 group-hover:opacity-100'
+                      : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
                   }`}
                 >
                   <span className="w-8 text-center font-mono">{gutter}px</span>

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Keyboard, X } from 'lucide-react'
-import { useT } from '@/i18n/useT'
 import type { MessageKey } from '@/i18n'
+import { useT } from '@/i18n/useT'
 
 interface ShortcutsModalProps {
   open: boolean
@@ -15,7 +15,8 @@ const GROUPS: { titleKey: MessageKey; items: { keys: string; labelKey: MessageKe
       { keys: 'Ctrl/Cmd + K', labelKey: 'shortcuts.cmdK' },
       { keys: '1 / 2 / 3', labelKey: 'shortcuts.modes' },
       { keys: 'J / K', labelKey: 'shortcuts.jk' },
-      { keys: 'Space (Hold)', labelKey: 'shortcuts.space' },
+      { keys: 'Space', labelKey: 'shortcuts.space' },
+      { keys: '[ / ]', labelKey: 'shortcuts.brackets' },
       { keys: '?', labelKey: 'shortcuts.help' },
     ],
   },
@@ -24,22 +25,28 @@ const GROUPS: { titleKey: MessageKey; items: { keys: string; labelKey: MessageKe
     items: [
       { keys: 'V / H', labelKey: 'shortcuts.vh' },
       { keys: 'C', labelKey: 'shortcuts.c' },
+      { keys: 'F', labelKey: 'shortcuts.f' },
       { keys: 'B / T', labelKey: 'shortcuts.bt' },
+      { keys: 'E / Enter', labelKey: 'shortcuts.enterE' },
       { keys: 'Ctrl/Cmd + Z', labelKey: 'shortcuts.undo' },
       { keys: 'Ctrl/Cmd + Shift + Z', labelKey: 'shortcuts.redo' },
       { keys: 'Ctrl/Cmd + V', labelKey: 'shortcuts.paste' },
       { keys: 'Delete / Backspace', labelKey: 'shortcuts.del' },
+      { keys: 'Esc', labelKey: 'shortcuts.esc' },
     ],
   },
 ]
 
 export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
   const { t } = useT()
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
+        e.stopPropagation()
+        e.stopImmediatePropagation()
         onClose()
       }
     }
@@ -52,13 +59,13 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-semibold">
             <Keyboard className="h-4 w-4 text-indigo-500" />
             <span>{t('shortcuts.title')}</span>
@@ -66,6 +73,7 @@ export function ShortcutsModal({ open, onClose }: ShortcutsModalProps) {
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('animatic.close')}
             className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
           >
             <X className="h-4 w-4" />
