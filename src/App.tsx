@@ -39,7 +39,7 @@ function shouldOpenStudioFromUrl(): boolean {
 }
 
 export default function App() {
-  const { lang, toggleLang, setActiveFormat, setMode } = useFrameieaStore()
+  const { lang, setLang, setActiveFormat, setMode } = useFrameieaStore()
   const [inStudio, setInStudio] = useState<boolean>(() => shouldOpenStudioFromUrl())
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function App() {
     return (
       <LandingPage
         lang={lang}
-        onToggleLang={toggleLang}
+        onSelectLang={setLang}
         onLaunchStudio={handleLaunchStudio}
       />
     )

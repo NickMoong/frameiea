@@ -49,11 +49,30 @@ async function ensureDesktopInspectorOpen(page: Page) {
 }
 
 test.describe('Frameiea Studio E2E Verification', () => {
-  test('landing page renders cleanly and launches into Studio', async ({ page }) => {
+  test('landing page renders cleanly, switches localized previews, and launches into Studio', async ({
+    page,
+  }) => {
     const guards = attachRuntimeGuards(page)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/')
     await expect(page.getByTestId('landing-launch-studio')).toBeVisible()
+    await expect(page.getByTestId('landing-preview-image')).toHaveAttribute(
+      'src',
+      './previews/en/board.png',
+    )
+
+    // Switch language to Korean and verify localized screenshot updates
+    await page.getByTestId('landing-lang-switcher').click()
+    await page.getByRole('menuitemradio', { name: /한국어/ }).click()
+    await expect(page.getByTestId('landing-preview-image')).toHaveAttribute(
+      'src',
+      './previews/ko/board.png',
+    )
+
+    // Switch back to English before entering Studio
+    await page.getByTestId('landing-lang-switcher').click()
+    await page.getByRole('menuitemradio', { name: /English/ }).click()
+
     await page.getByTestId('landing-launch-studio').click()
     await waitForSaved(page)
     await expect(page.getByRole('textbox', { name: 'Board title' })).toBeVisible()
@@ -344,7 +363,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
 
     // Verify legacy project & cuts restored cleanly with inferred Film 16:9 projection
     await expect(page.getByRole('textbox', { name: 'Board title' })).toHaveValue(
-      'Legacy Aether Neon Episode',
+      'Legacy External Neon Episode',
     )
     const cards = page.locator('main [data-cut-id]')
     await expect(cards).toHaveCount(2)
@@ -362,11 +381,11 @@ test.describe('Frameiea Studio E2E Verification', () => {
     const exportedPath = await exportedDownload.path()
     expect(exportedPath).toBeTruthy()
     const exportedJson = JSON.parse(await fs.readFile(exportedPath!, 'utf-8'))
-    expect(exportedJson.aetherMeta).toEqual({
+    expect(exportedJson.externalMeta).toEqual({
       pipeline: 'legacy-v2',
       customTag: 'keep-me',
     })
-    expect(exportedJson.cuts[0].aetherMeta).toEqual({
+    expect(exportedJson.cuts[0].externalMeta).toEqual({
       nodeRef: 'node-1',
       customTag: 'keep-cut-meta',
     })
@@ -379,7 +398,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
       .locator('.fixed.inset-0.z-50 input[type="file"][accept*=".auf.json"]')
       .setInputFiles(exportedPath!)
     await expect(page.getByRole('textbox', { name: 'Board title' })).toHaveValue(
-      'Legacy Aether Neon Episode',
+      'Legacy External Neon Episode',
     )
     await expect(page.locator('main [data-cut-id]')).toHaveCount(2)
 
