@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileText, Sparkles, X } from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
 import { getFormatMeta } from '@/core/formats'
 import { parseScriptToCuts } from '@/core/scriptImport'
 import type { MessageKey } from '@/i18n'
@@ -64,6 +65,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   const handleApply = () => {
     if (parsedCuts.length === 0) return
     appendImportedCuts(parsedCuts, replaceExisting)
+    trackEvent('script_import', { cuts: parsedCuts.length, format: activeFormat })
     showToast(t('script.created', { count: parsedCuts.length }))
     setRawText('')
     onClose()

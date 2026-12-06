@@ -12,8 +12,11 @@ import {
   Printer,
   Share2,
   Sparkles,
+  Star,
   X,
 } from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
+import { SITE_CONFIG } from '@/config/site'
 import {
   exportAufJson,
   exportBatchPrompts,
@@ -58,10 +61,12 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
   const [previewFormat, setPreviewFormat] = useState<FrameieaFormatId>(activeFormat)
   const [aiTarget, setAiTarget] = useState<ExternalHandoffTarget>('midjourney')
   const [busy, setBusy] = useState(false)
+  const [justExported, setJustExported] = useState(false)
 
   useEffect(() => {
     if (open) {
       setPreviewFormat(activeFormat)
+      setJustExported(false)
     }
   }, [activeFormat, open])
 
@@ -114,7 +119,12 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     }
   }
 
-  const runZip = async (fn: () => Promise<void>, label: string) => {
+  const markExported = (exportType: string) => {
+    setJustExported(true)
+    trackEvent('export_done', { type: exportType, format: previewFormat })
+  }
+
+  const runZip = async (fn: () => Promise<void>, label: string, exportType: string) => {
     if (!hasCuts) {
       showToast(t('export.noCutsError'), 'error')
       return
@@ -122,6 +132,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
     setBusy(true)
     try {
       await fn()
+      markExported(exportType)
       showToast(t('export.zipDone', { label }))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
@@ -141,6 +152,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       return
     }
     exportSrtSubtitles(doc, previewFormat)
+    markExported('srt')
     showToast(t('export.srtSaved'))
   }
 
@@ -155,6 +167,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
         throw new Error('Clipboard unavailable')
       }
       await navigator.clipboard.writeText(text)
+      markExported(`ai_copy_${aiTarget}`)
       showToast(
         t('export.promptsCopied', {
           count: doc.cuts.length,
@@ -172,6 +185,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
       return
     }
     exportBatchPrompts(doc, aiTarget, previewFormat)
+    markExported(`ai_file_${aiTarget}`)
     showToast(t('export.promptsSaved', { target: getAiTargetLabel(aiTarget) }))
   }
 
@@ -307,6 +321,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                   void runZip(
                     () => exportCutsPngZip(doc, 1280, previewFormat, lang),
                     `${t('export.cutsPng')} (${previewFormatShort})`,
+                    'cuts_png_zip',
                   )
                 }
                 className={cardBtnCls}
@@ -324,7 +339,11 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 type="button"
                 disabled={busy || !hasCuts}
                 onClick={() =>
-                  void runZip(() => exportWebtoonZip(doc, 800, lang), t('export.webtoon800'))
+                  void runZip(
+                    () => exportWebtoonZip(doc, 800, lang),
+                    t('export.webtoon800'),
+                    'webtoon_800_zip',
+                  )
                 }
                 className={cardBtnCls}
               >
@@ -339,7 +358,11 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 type="button"
                 disabled={busy || !hasCuts}
                 onClick={() =>
-                  void runZip(() => exportWebtoonZip(doc, 1600, lang), t('export.webtoon1600'))
+                  void runZip(
+                    () => exportWebtoonZip(doc, 1600, lang),
+                    t('export.webtoon1600'),
+                    'webtoon_1600_zip',
+                  )
                 }
                 className={cardBtnCls}
               >
@@ -354,6 +377,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 type="button"
                 disabled={!hasCuts}
                 onClick={() => {
+                  markExported('pdf_print')
                   onClose()
                   window.print()
                 }}
@@ -392,6 +416,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 disabled={!hasCuts}
                 onClick={() => {
                   exportSnsPack(doc, lang)
+                  markExported('sns_pack')
                   showToast(t('export.snsPackSaved'))
                 }}
                 className={cardBtnCls}
@@ -416,6 +441,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 disabled={!hasCuts}
                 onClick={() => {
                   exportMarkdownShotlist(doc, previewFormat)
+                  markExported('markdown')
                   showToast(t('export.mdSaved'))
                 }}
                 className={cardBtnCls}
@@ -432,6 +458,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 disabled={!hasCuts}
                 onClick={() => {
                   exportCsvShotlist(doc, previewFormat)
+                  markExported('csv')
                   showToast(t('export.csvSaved'))
                 }}
                 className={cardBtnCls}
@@ -447,6 +474,7 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
                 type="button"
                 onClick={() => {
                   exportAufJson(doc)
+                  markExported('auf_json')
                   showToast(t('export.aufSaved'))
                 }}
                 className={`${cardBtnCls} sm:col-span-2`}
@@ -556,6 +584,29 @@ export function ExportModal({ open, onClose }: ExportModalProps) {
               </div>
             </div>
           </section>
+
+          {/* Subtle Open-Source Star Footer */}
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[11px] transition ${
+              justExported
+                ? 'border-amber-300/80 bg-amber-50/70 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200'
+                : 'border-zinc-200/80 bg-zinc-50/60 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400'
+            }`}
+          >
+            <span className="min-w-0 flex-1">
+              {justExported ? t('export.starPromptDone') : t('export.starPrompt')}
+            </span>
+            <a
+              href={SITE_CONFIG.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent('github_star_click', { placement: 'export_modal' })}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/70 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-sm transition hover:bg-amber-50 dark:border-amber-500/50 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-amber-950/50"
+            >
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+              {t('export.starButton')}
+            </a>
+          </div>
         </div>
       </div>
     </div>

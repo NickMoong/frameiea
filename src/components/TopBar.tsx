@@ -14,9 +14,12 @@ import {
   ScrollText,
   Search,
   Sparkles,
+  Star,
   Sun,
   Undo2,
 } from 'lucide-react'
+import { trackEvent } from '@/adapters/analytics'
+import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
@@ -125,6 +128,7 @@ export function TopBar({
     const display = getFormatDisplay(meta, lang)
     setActiveFormat(formatId)
     setFormatMenuOpen(false)
+    trackEvent('format_switch', { format: formatId })
     showToast(t('format.switchToast', { label: display.label }))
   }
 
@@ -153,9 +157,11 @@ export function TopBar({
         </button>
 
         <div className="hidden items-center gap-2 font-semibold tracking-tight sm:flex">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white shadow-sm dark:bg-zinc-100 dark:text-zinc-900">
-            F
-          </span>
+          <img
+            src="./favicon.svg"
+            alt="Frameiea"
+            className="h-6 w-6 shrink-0"
+          />
           <span className="hidden text-sm xl:inline">Frameiea</span>
         </div>
 
@@ -213,7 +219,10 @@ export function TopBar({
               <button
                 key={m.id}
                 type="button"
-                onClick={() => setMode(m.id)}
+                onClick={() => {
+                  setMode(m.id)
+                  trackEvent('mode_switch', { mode: m.id })
+                }}
                 title={`${label} (${idx + 1})`}
                 aria-label={`${label} (${idx + 1})`}
                 aria-pressed={active}
@@ -326,7 +335,10 @@ export function TopBar({
 
         <button
           type="button"
-          onClick={onOpenAnimatic}
+          onClick={() => {
+            trackEvent('animatic_play')
+            onOpenAnimatic()
+          }}
           title={t('topbar.animatic')}
           aria-label={t('topbar.animatic')}
           className="flex items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 lg:px-2 lg:py-1"
@@ -345,6 +357,19 @@ export function TopBar({
           <Download className="h-3.5 w-3.5" />
           <span className="hidden whitespace-nowrap lg:inline">{t('topbar.export')}</span>
         </button>
+
+        <a
+          href={SITE_CONFIG.repoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => trackEvent('github_star_click', { placement: 'topbar' })}
+          title={t('topbar.githubStar')}
+          aria-label={t('topbar.githubStar')}
+          className="hidden items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-600 transition hover:border-amber-400/70 hover:bg-amber-50/70 hover:text-amber-700 dark:border-zinc-800 dark:text-zinc-300 dark:hover:border-amber-500/50 dark:hover:bg-amber-950/30 dark:hover:text-amber-300 md:flex xl:px-2 xl:py-1"
+        >
+          <Star className="h-3.5 w-3.5 text-amber-500" />
+          <span className="hidden whitespace-nowrap xl:inline">{t('topbar.githubStarShort')}</span>
+        </a>
 
         <button
           type="button"

@@ -9,8 +9,9 @@
 
 <br />
 
-[![Frameiea 바로 실행하기](https://img.shields.io/badge/LAUNCH_APP-%EB%AC%B4%EB%A3%8C_%C2%B7_%EB%A1%9C%EA%B7%B8%EC%9D%B8_%EC%97%86%EC%9D%8C-6366f1?style=for-the-badge)](https://frameiea.com/)
+[![Frameiea 바로 실행하기](https://img.shields.io/badge/LAUNCH_APP-%EB%AC%B4%EB%A3%8C_%C2%B7_%EB%A1%9C%EA%B7%B8%EC%9D%B8_%EC%97%86%EC%9D%8C-2563eb?style=for-the-badge)](https://frameiea.com/)
 
+[![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
@@ -21,7 +22,7 @@
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/board.png" alt="Frameiea 스튜디오 Board 모드" width="100%" />
+  <img src="docs/screenshots/demo.gif" alt="Frameiea 스튜디오 데모 — Canvas, Board, Scroll, 포맷 전환 & 내보내기" width="100%" />
 </a>
 
 <sub><i>이미지를 클릭하면 설치 없이 바로 실행됩니다. 원고와 이미지는 내 기기에만 안전하게 저장됩니다.</i></sub>

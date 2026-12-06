@@ -9,8 +9,9 @@
 
 <br />
 
-[![Open Frameiea](https://img.shields.io/badge/LAUNCH_APP-Free_%26_No_Login-6366f1?style=for-the-badge)](https://frameiea.com/)
+[![Open Frameiea](https://img.shields.io/badge/LAUNCH_APP-Free_%26_No_Login-2563eb?style=for-the-badge)](https://frameiea.com/)
 
+[![GitHub Stars](https://img.shields.io/github/stars/NickMoong/frameiea?style=flat-square&color=f59e0b)](https://github.com/NickMoong/frameiea/stargazers)
 [![Release](https://img.shields.io/github/v/release/NickMoong/frameiea?style=flat-square&color=8b5cf6)](https://github.com/NickMoong/frameiea/releases)
 [![CI](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml/badge.svg)](https://github.com/NickMoong/frameiea/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
@@ -21,7 +22,7 @@
 <br />
 
 <a href="https://frameiea.com/">
-  <img src="docs/screenshots/board.png" alt="Frameiea Studio Board Mode" width="100%" />
+  <img src="docs/screenshots/demo.gif" alt="Frameiea Studio Demo — Canvas, Board, Scroll, Formats & Export" width="100%" />
 </a>
 
 <sub><i>Click to launch instantly. Your scripts and images stay private on your device.</i></sub>

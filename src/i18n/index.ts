@@ -62,6 +62,11 @@ export const EN_MESSAGES = {
   'topbar.langToggle': 'Switch language (EN / KO)',
   'topbar.formatProjectionTitle': 'Active Format Projection — non-destructive view',
   'topbar.applyFormatAll': 'Apply defaults to all cuts',
+  'topbar.githubStar': 'Star Frameiea on GitHub',
+  'topbar.githubStarShort': 'Star',
+  'export.starPrompt': 'Open-source & 100% local-first. Support Frameiea with a GitHub Star.',
+  'export.starPromptDone': 'Export complete! Saved your time? Give Frameiea a ⭐ on GitHub.',
+  'export.starButton': 'Star on GitHub',
 
   // Modes
   'mode.canvas': 'Canvas',
@@ -518,6 +523,11 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'topbar.export': '내보내기',
   'topbar.toggleInspector': '컷 인스펙터 열기/닫기',
   'topbar.langToggle': '언어 전환 (EN / KO)',
+  'topbar.githubStar': 'GitHub에서 Frameiea에 스타 남기기',
+  'topbar.githubStarShort': 'Star',
+  'export.starPrompt': '100% 무료 오픈소스 · 로컬 저장. GitHub ⭐로 Frameiea를 응원해주세요.',
+  'export.starPromptDone': '내보내기 완료! 작업 시간이 줄었다면 GitHub ⭐로 응원해주세요.',
+  'export.starButton': 'GitHub 스타',
   'topbar.formatProjectionTitle': '활성 포맷 프로젝션 — 비파괴 화면 전환',
   'topbar.applyFormatAll': '전체 컷에 기본값 적용',
 
