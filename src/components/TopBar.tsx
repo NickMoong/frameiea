@@ -5,6 +5,7 @@ import {
   Download,
   LayoutGrid,
   Moon,
+  MoreHorizontal,
   Network,
   PanelLeft,
   PanelRight,
@@ -82,6 +83,8 @@ export function TopBar({
   const formatMenuRef = useRef<HTMLDivElement | null>(null)
   const [langMenuOpen, setLangMenuOpen] = useState(false)
   const langMenuRef = useRef<HTMLDivElement | null>(null)
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false)
+  const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const activeLangMeta =
     SUPPORTED_LANGS.find((item) => item.code === lang) ?? SUPPORTED_LANGS[0]
 
@@ -106,13 +109,16 @@ export function TopBar({
   }, [darkMode])
 
   useEffect(() => {
-    if (!formatMenuOpen && !langMenuOpen) return
+    if (!formatMenuOpen && !langMenuOpen && !moreMenuOpen) return
     const onPointerDown = (e: MouseEvent) => {
       if (formatMenuRef.current && !formatMenuRef.current.contains(e.target as Node)) {
         setFormatMenuOpen(false)
       }
       if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
         setLangMenuOpen(false)
+      }
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false)
       }
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -122,6 +128,7 @@ export function TopBar({
         e.stopImmediatePropagation()
         setFormatMenuOpen(false)
         setLangMenuOpen(false)
+        setMoreMenuOpen(false)
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -130,7 +137,7 @@ export function TopBar({
       window.removeEventListener('mousedown', onPointerDown)
       window.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [formatMenuOpen, langMenuOpen])
+  }, [formatMenuOpen, langMenuOpen, moreMenuOpen])
 
   const activeMeta = getFormatMeta(activeFormat)
   const activeDisplay = getFormatDisplay(activeMeta, lang)
@@ -182,10 +189,10 @@ export function TopBar({
           onClick={() => setLeftRailOpen(!leftRailOpen)}
           title={`${t('rail.outline')} ([)`}
           aria-label={t('rail.outline')}
-          className={`shrink-0 rounded-lg border p-1.5 transition ${
+          className={`shrink-0 rounded-lg p-1.5 transition ${
             leftRailOpen
-              ? 'border-brand/50 bg-brand-subtle text-brand'
-              : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900'
+              ? 'bg-brand-subtle text-brand'
+              : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white'
           }`}
         >
           <PanelLeft className="h-3.5 w-3.5" />
@@ -208,7 +215,7 @@ export function TopBar({
         <input
           value={doc.title}
           onChange={(e) => setTitle(e.target.value)}
-          className="min-w-0 max-w-[9rem] flex-1 rounded-md border border-transparent bg-transparent px-1 py-1 text-xs font-medium hover:border-zinc-200 focus:border-zinc-400 focus:outline-none dark:hover:border-zinc-700 sm:px-1.5"
+          className="hidden min-w-0 max-w-[9rem] flex-1 rounded-md border border-transparent bg-transparent px-1 py-1 text-xs font-medium hover:border-zinc-200 focus:border-zinc-400 focus:outline-none dark:hover:border-zinc-700 sm:block sm:px-1.5"
           aria-label={t('topbar.boardTitleAria')}
         />
 
@@ -296,7 +303,7 @@ export function TopBar({
             <span className="hidden whitespace-nowrap lg:inline">
               {t(FORMAT_SHORT_KEYS[activeFormat])}
             </span>
-            <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+            <ChevronDown className="hidden h-3 w-3 shrink-0 opacity-70 sm:block" />
           </button>
 
           {formatMenuOpen && (
@@ -358,21 +365,8 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Right: Command palette, Animatic, Export, Lang, Theme, Inspector */}
-      <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenCommandPalette}
-          title={t('topbar.cmdPalette')}
-          aria-label={t('topbar.cmdPalette')}
-          className="hidden items-center gap-1.5 rounded-lg border border-zinc-200 p-1.5 text-xs text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900 sm:flex lg:px-2 lg:py-1"
-        >
-          <Search className="h-3.5 w-3.5" />
-          <kbd className="hidden rounded bg-zinc-100 px-1 text-[10px] font-medium dark:bg-zinc-800 xl:inline">
-            Ctrl+K
-          </kbd>
-        </button>
-
+      {/* Right: Streamlined Studio Controls (Animatic, Export, Lang, More menu, Inspector) */}
+      <div className="flex shrink-0 items-center justify-end gap-1">
         <button
           type="button"
           onClick={() => {
@@ -381,22 +375,9 @@ export function TopBar({
           }}
           title={t('topbar.animatic')}
           aria-label={t('topbar.animatic')}
-          className="flex items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 lg:px-2 lg:py-1"
+          className="flex items-center gap-1 rounded-lg p-1.5 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white"
         >
-          <Play className="h-3.5 w-3.5 text-emerald-500" />
-          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.animaticShort')}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void handleCopyShareLink()}
-          title={t('topbar.shareLink')}
-          aria-label={t('topbar.shareLink')}
-          data-testid="share-link-button"
-          className="flex items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 lg:px-2 lg:py-1"
-        >
-          <Share2 className="h-3.5 w-3.5 text-indigo-500" />
-          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.shareLinkShort')}</span>
+          <Play className="h-3.5 w-3.5" />
         </button>
 
         <button
@@ -404,24 +385,13 @@ export function TopBar({
           onClick={onOpenExport}
           title={t('topbar.export')}
           aria-label={t('topbar.export')}
-          className="flex items-center gap-1.5 rounded-lg bg-zinc-900 p-1.5 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200 lg:px-2.5 lg:py-1"
+          className="flex items-center gap-1.5 rounded-lg bg-brand px-2 py-1 text-xs font-medium text-white transition hover:bg-brand-hover lg:px-2.5"
         >
           <Download className="h-3.5 w-3.5" />
-          <span className="hidden whitespace-nowrap lg:inline">{t('topbar.export')}</span>
+          <span className="hidden whitespace-nowrap sm:inline">{t('topbar.export')}</span>
         </button>
 
-        <a
-          href={SITE_CONFIG.repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => trackEvent('github_star_click', { placement: 'topbar' })}
-          title={t('topbar.githubStar')}
-          aria-label={t('topbar.githubStar')}
-          className="hidden items-center gap-1 rounded-lg border border-zinc-200 p-1.5 text-xs font-medium text-zinc-600 transition hover:border-amber-400/70 hover:bg-amber-50/70 hover:text-amber-700 dark:border-zinc-800 dark:text-zinc-300 dark:hover:border-amber-500/50 dark:hover:bg-amber-950/30 dark:hover:text-amber-300 md:flex xl:px-2 xl:py-1"
-        >
-          <Star className="h-3.5 w-3.5 text-amber-500" />
-          <span className="hidden whitespace-nowrap xl:inline">{t('topbar.githubStarShort')}</span>
-        </a>
+        <div className="mx-0.5 hidden h-4 w-px bg-zinc-200 dark:bg-zinc-800 sm:block" />
 
         <div className="relative" ref={langMenuRef}>
           <button
@@ -431,10 +401,10 @@ export function TopBar({
             aria-label={t('topbar.langToggle')}
             aria-expanded={langMenuOpen}
             data-testid="lang-selector"
-            className="flex items-center gap-0.5 rounded-lg border border-zinc-200 px-1.5 py-1 text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900 sm:px-2"
+            className="flex items-center gap-0.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
           >
             <span>{activeLangMeta.shortLabel}</span>
-            <ChevronDown className="h-3 w-3 opacity-60" />
+            <ChevronDown className="hidden h-3 w-3 opacity-60 sm:block" />
           </button>
 
           {langMenuOpen && (
@@ -456,14 +426,14 @@ export function TopBar({
                     }}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
                       active
-                        ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                        ? 'bg-brand-subtle font-semibold text-brand'
                         : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-900'
                     }`}
                   >
                     <span>{item.nativeLabel}</span>
                     <span className="flex items-center gap-1 text-[10px] opacity-60">
                       {item.shortLabel}
-                      {active && <Check className="h-3 w-3 text-indigo-500 opacity-100" />}
+                      {active && <Check className="h-3 w-3 text-brand opacity-100" />}
                     </span>
                   </button>
                 )
@@ -472,25 +442,102 @@ export function TopBar({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setDarkMode((v) => !v)}
-          title={darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}
-          aria-label={darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}
-          className="rounded-lg border border-zinc-200 p-1.5 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
-        >
-          {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-        </button>
+        {/* Overflow menu for secondary utilities (Command Palette, Share, Theme, GitHub) */}
+        <div className="relative" ref={moreMenuRef}>
+          <button
+            type="button"
+            onClick={() => setMoreMenuOpen((v) => !v)}
+            title="More options"
+            aria-label="More options"
+            aria-expanded={moreMenuOpen}
+            className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+
+          {moreMenuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-zinc-200 bg-white p-1 text-xs shadow-xl dark:border-zinc-800 dark:bg-zinc-950"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMoreMenuOpen(false)
+                  onOpenCommandPalette()
+                }}
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <span className="flex items-center gap-2">
+                  <Search className="h-3.5 w-3.5 text-zinc-400" />
+                  <span>{t('topbar.cmdPalette').replace(/\s*\(.*\)$/, '')}</span>
+                </span>
+                <kbd className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                  Ctrl+K
+                </kbd>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="share-link-button"
+                onClick={() => {
+                  setMoreMenuOpen(false)
+                  void handleCopyShareLink()
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <Share2 className="h-3.5 w-3.5 text-zinc-400" />
+                <span>{t('topbar.shareLink')}</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setDarkMode((v) => !v)
+                  setMoreMenuOpen(false)
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                {darkMode ? (
+                  <Sun className="h-3.5 w-3.5 text-zinc-400" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 text-zinc-400" />
+                )}
+                <span>{darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}</span>
+              </button>
+
+              <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+
+              <a
+                href={SITE_CONFIG.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                role="menuitem"
+                onClick={() => {
+                  trackEvent('github_star_click', { placement: 'topbar' })
+                  setMoreMenuOpen(false)
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <Star className="h-3.5 w-3.5 text-amber-500" />
+                <span>{t('topbar.githubStar')}</span>
+              </a>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"
           onClick={() => setInspectorOpen(!inspectorOpen)}
           title={`${t('topbar.toggleInspector')} (])`}
           aria-label={t('topbar.toggleInspector')}
-          className={`rounded-lg border p-1.5 transition ${
+          className={`rounded-lg p-1.5 transition ${
             inspectorOpen
-              ? 'border-indigo-500/60 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
-              : 'border-zinc-200 text-zinc-500 hover:bg-zinc-100 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-900'
+              ? 'bg-brand-subtle text-brand'
+              : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white'
           }`}
         >
           <PanelRight className="h-3.5 w-3.5" />
