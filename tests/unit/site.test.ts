@@ -31,7 +31,7 @@ describe('SITE_CONFIG single source of truth', () => {
   it('exposes valid application metadata and MIT license fields', () => {
     expect(SITE_CONFIG.appName).toBe('Frameiea')
     expect(SITE_CONFIG.licenseName).toBe('MIT')
-    expect(SITE_CONFIG.appVersion).toBe('0.1.0')
+    expect(SITE_CONFIG.appVersion).toBe('0.2.0')
     expect(SITE_CONFIG.appVersion).toMatch(/^\d+\.\d+\.\d+$/)
   })
 })

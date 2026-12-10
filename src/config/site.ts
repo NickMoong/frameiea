@@ -6,7 +6,7 @@ export const SITE_CONFIG = {
   philosophyUrl: 'https://github.com/NickMoong/frameiea/blob/main/PHILOSOPHY.md',
   licenseName: 'MIT',
   appName: 'Frameiea',
-  appVersion: '0.1.0',
+  appVersion: '0.2.0',
 } as const
 
 export type SiteConfig = typeof SITE_CONFIG

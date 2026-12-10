@@ -1,6 +1,6 @@
 {
   "name": "frameiea",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "license": "MIT",
   "description": "Open-source, local-first storyboard & webtoon studio in your browser (AUF v3 & OpenTimelineIO compatible).",

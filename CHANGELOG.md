@@ -11,6 +11,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.2.0] - 2026-12-10
+
+### Added
+- **AUF v3 Open Standard:** `.aufz` archive round-trip with an `auf-asset://` AssetStore, published JSON Schema (`docs/schemas/auf-v3.schema.json`), and a standalone `auf` CLI + SDK bundle (`dist-sdk/`).
+- **Interchange Adapters:** OpenTimelineIO (`.otio` / `.otioz`) export with non-destructive timing conform, and layered PSD/PSB and OpenRaster (`.ora`) adapters (auto PSB upgrade for webtoons over 30,000px).
+- **AI Video Pre-Production Hub:** BYOK AI take generation, A/B take compare, local ComfyUI bridge with C2PA provenance, and Open Community Packs Hub.
+- **MCP Server (`frameiea-mcp`):** Agent integration for Claude Code / Antigravity, including remote `mediaUrl` support.
+- **Series & Scenes:** Scene hierarchy, Series → New Episode inheritance, Series Asset Library, and non-destructive per-format `formatOverrides`.
+- **Review & Collaboration:** Guest pin comments, version snapshots with cut diff, opt-in cloud sync, E2EE short links, zero-backend share links, read-only share viewer with remix, and remixable storyboard sheet PNGs.
+- **Animatic:** Audio track and TTS support, upgraded export/animatic rendering.
+- **5-Language UI:** EN / KO / JA / ZH / ES app and README localization.
+- **Landing & Growth:** Editorial landing page with localized studio previews, 1-click starter templates, SEO landing pages, offline PWA service worker, and privacy-first analytics (GA4 opt-in).
+- **Design System:** "Director's Desk" tokens, Pretendard & JetBrains Mono fonts, custom 1.5px storyboard SVG icons, and Ocean Cobalt G-6 branding.
+
+### Changed
+- Production hosting migrated to Firebase Hosting (custom domain `frameiea.com`) via GitHub Actions.
+- Studio top bar decluttered; secondary tools moved into an overflow menu.
+- GitHub Actions upgraded to v7 (`checkout`, `setup-node`, `upload-artifact`) and `deploy-pages` v5.
+
+### Fixed
+- CLI media bundling when packing projects with external media.
+- `StoryRailProps` type mismatch with `App.tsx` that broke CI.
+
+### Security
+- Added HTTP security headers to hosting configuration.
+
+---
+
 ## [0.1.0] - 2026-12-06
 
 ### Added
@@ -23,3 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Local-First Multi-Project Persistence:** Automatic IndexedDB storage (`idb-keyval`), 40-step Undo/Redo, and resilient `ErrorBoundary` with emergency JSON workspace backup.
 - **English-First Localization (`EN` / `KO`):** Default English UI with instant `EN` / `KO` switching and 100% translation key parity.
 - **Open-Source Readiness:** Added `PHILOSOPHY.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/AUF_V2_SPEC.md`, `docs/CUSTOM_DOMAIN.md`, PWA manifest, SEO metadata, and GitHub Issue/PR templates.
+
+---
+
+[Unreleased]: https://github.com/NickMoong/frameiea/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/NickMoong/frameiea/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/NickMoong/frameiea/releases/tag/v0.1.0
