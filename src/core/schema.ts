@@ -262,6 +262,7 @@ export const CutFormatOverrideSchema = z
   .object({
     aspectRatio: StoryboardAspectRatioSchema.optional(),
     durationMs: z.number().nonnegative().optional(),
+    durationAutoMs: z.number().nonnegative().optional(),
     durationFrames: z.number().int().nonnegative().optional(),
     gutterAfterPx: z.number().min(0).max(320).optional(),
     panelLayout: WebtoonPanelLayoutSchema.optional(),
@@ -303,6 +304,7 @@ export const StoryboardCutDirectionSchema = z
     cameraMove: z.string().optional(),
     transition: z.string().optional(),
     durationMs: z.number().nonnegative().optional(),
+    durationAutoMs: z.number().nonnegative().optional(),
     durationFrames: z.number().int().nonnegative().optional(),
     aspectRatio: StoryboardAspectRatioSchema.optional(),
     gutterAfterPx: z.number().min(0).max(320).optional(),

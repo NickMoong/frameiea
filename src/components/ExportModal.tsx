@@ -43,7 +43,8 @@ import { SITE_CONFIG } from '@/config/site'
 import {
   conformFromOtioFile,
   exportAiVideoPackZip,
-  exportAnimaticWebm,
+  exportAnimaticVideo,
+  getPreferredAnimaticContainer,
   exportAufJson,
   exportAufzArchive,
   exportBatchPrompts,
@@ -120,6 +121,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
   const [showPromptPreview, setShowPromptPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [videoPercent, setVideoPercent] = useState<number | null>(null)
+  const videoContainer = useMemo(() => getPreferredAnimaticContainer(), [])
   const [sectionFilter, setSectionFilter] = useState<ExportSectionTab>('recommended')
   const [e2eeOpen, setE2eeOpen] = useState(false)
   const [justExported, setJustExported] = useState(false)
@@ -613,9 +615,9 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
     setBusy(true)
     setVideoPercent(1)
     try {
-      await exportAnimaticWebm(doc, previewFormat, lang, (p) => setVideoPercent(p.percent))
-      markExported('animatic_webm')
-      showToast(t('animatic.exportVideoDone'))
+      const res = await exportAnimaticVideo(doc, previewFormat, lang, (p) => setVideoPercent(p.percent))
+      markExported(`animatic_${res.container}`)
+      showToast(t('animatic.exportVideoDone', { ext: res.container }))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('animatic.exportUnsupported'), 'error')
     } finally {
@@ -708,8 +710,10 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
             <div className="min-w-0">
               <div className="font-semibold text-sky-700 dark:text-sky-300">
                 {videoPercent !== null
-                  ? t('animatic.exportingVideo', { percent: videoPercent })
-                  : `${t('export.animaticVideo')} (${previewFormatShort})`}
+                  ? t(videoContainer === 'mp4' ? 'animatic.renderingVideo' : 'animatic.exportingVideo', {
+                      percent: videoPercent,
+                    })
+                  : `${t('export.animaticVideo', { ext: videoContainer ?? 'webm' })} (${previewFormatShort})`}
                 {badge}
               </div>
               <div className="text-[11px] text-zinc-600 dark:text-zinc-400">

@@ -351,6 +351,12 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'animatic.hookWarn': '开场钩子 {sec}秒 (>3秒)',
   'animatic.rhythmHealthy': '节奏良好',
   'animatic.rhythmWarnings': '{count} 项节奏提醒',
+  'animatic.autoTime': '自动时长',
+  'animatic.autoTimeHint': '根据台词、旁白和景别重新计算时长。手动调整过的时长会保留，Shift+点击则全部重算',
+  'animatic.autoTimed': '已调整 {count} 格 · {before} 秒 → {after} 秒（Ctrl+Z 撤销）',
+  'animatic.autoTimedNone': '时长已与建议一致。',
+  'animatic.autoTimedKept': '已保留 {count} 格手动时长。',
+  'animatic.autoTimedAllManual': '其余已与建议一致，已保留 {count} 格手动时长。按住 Shift 点击可一并重算。',
 
   // CommandPaletteModal
   'cmd.group.mode': '切换视图',
@@ -528,6 +534,8 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'script.replaceLabel': '替换现有分镜（取消勾选则追加到末尾）',
   'script.cancel': '取消',
   'script.createBtn': '生成 {count} 格',
+  'script.autoTimeLabel': '根据台词与景别自动设定每格时长',
+  'script.runtime': '总计约 {sec} 秒',
 
   // ShortcutsModal
   'shortcuts.title': '键盘快捷键',
@@ -606,9 +614,10 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'share.downloadAufzWithMedia': '下载含媒体的 .aufz',
 
   // Animatic Video & Export Filters
-  'animatic.exportVideo': '导出视频 (.webm)',
+  'animatic.exportVideo': '导出视频 (.{ext})',
   'animatic.exportingVideo': '录制中 {percent}%...',
-  'animatic.exportVideoDone': '已保存可播放动态分镜视频 (.webm)。',
+  'animatic.renderingVideo': '渲染中 {percent}%...',
+  'animatic.exportVideoDone': '已保存可播放动态分镜视频 (.{ext})。',
   'animatic.exportUnsupported': '当前浏览器不支持视频录制导出。',
   'animatic.bgmAttached': '已附加背景音乐“{name}”。',
   'animatic.cutAudioAttached': '已附加分镜音频“{name}”。',
@@ -618,7 +627,7 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'animatic.addBgm': '添加 BGM',
   'animatic.addCutAudio': '分镜音频',
   'animatic.guideVoice': '语音导读 (TTS)',
-  'export.animaticVideo': '可播放动态分镜视频 (.webm)',
+  'export.animaticVideo': '可播放动态分镜视频 (.{ext})',
   'export.animaticVideoDesc': '100% 浏览器本地录制带时间码的视频 — 可直接分享到短视频与社交平台',
   'export.filterAll': '全部格式',
   'export.filterRecommended': '推荐',

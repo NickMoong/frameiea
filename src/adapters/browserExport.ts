@@ -2164,22 +2164,118 @@ export function isAnimaticVideoSupported(): boolean {
   return typeof probe.captureStream === 'function'
 }
 
+/** WebCodecs is present (Chromium, Safari 17+, Firefox 130+). Codec support is confirmed at export time. */
+export function isAnimaticMp4Supported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof document !== 'undefined' &&
+    typeof (globalThis as { VideoEncoder?: unknown }).VideoEncoder === 'function'
+  )
+}
+
+/** Thrown when the browser exposes WebCodecs but cannot encode H.264 at the requested size. */
+export class AnimaticMp4UnsupportedError extends Error {
+  constructor() {
+    super('H.264 video encoding is not available in this browser.')
+    this.name = 'AnimaticMp4UnsupportedError'
+  }
+}
+
+export interface AnimaticVideoResult {
+  bytes: number
+  durationMs: number
+  mimeType: string
+  container: 'mp4' | 'webm'
+}
+
+/** Real-time MediaRecorder capture (legacy path, kept as the universal fallback). */
 export async function exportAnimaticWebm(
   doc: StoryboardDocument,
   formatId?: FrameieaFormatId,
   lang: Lang = 'en',
   onProgress?: (p: AnimaticVideoProgress) => void,
-): Promise<{ bytes: number; durationMs: number; mimeType: string }> {
+): Promise<AnimaticVideoResult> {
+  return renderAnimaticVideo(doc, formatId, lang, onProgress, 'webm')
+}
+
+/**
+ * Offline, frame-accurate H.264/AAC MP4 render via WebCodecs. Runs faster than real time,
+ * never drops frames when the tab is hidden, and plays everywhere (iOS, CapCut, Premiere, Instagram).
+ */
+export async function exportAnimaticMp4(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+  onProgress?: (p: AnimaticVideoProgress) => void,
+): Promise<AnimaticVideoResult> {
+  return renderAnimaticVideo(doc, formatId, lang, onProgress, 'mp4')
+}
+
+/** Best available container: MP4 via WebCodecs, falling back to real-time WebM recording. */
+export async function exportAnimaticVideo(
+  doc: StoryboardDocument,
+  formatId?: FrameieaFormatId,
+  lang: Lang = 'en',
+  onProgress?: (p: AnimaticVideoProgress) => void,
+): Promise<AnimaticVideoResult> {
+  if (isAnimaticMp4Supported()) {
+    try {
+      return await exportAnimaticMp4(doc, formatId, lang, onProgress)
+    } catch (err) {
+      if (!(err instanceof AnimaticMp4UnsupportedError) || !isAnimaticVideoSupported()) throw err
+    }
+  }
+  return exportAnimaticWebm(doc, formatId, lang, onProgress)
+}
+
+/** Preferred container the current browser will most likely produce (for button labels). */
+export function getPreferredAnimaticContainer(): 'mp4' | 'webm' | null {
+  if (isAnimaticMp4Supported()) return 'mp4'
+  if (isAnimaticVideoSupported()) return 'webm'
+  return null
+}
+
+async function waitForVideoSeek(video: HTMLVideoElement, timeSec: number): Promise<void> {
+  const d = video.duration
+  const target = Number.isFinite(d) && d > 0 ? timeSec % d : timeSec
+  if (Math.abs(video.currentTime - target) < 0.0005 && video.readyState >= 2) return
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(done, 2000)
+    function done() {
+      clearTimeout(timer)
+      video.removeEventListener('seeked', done)
+      resolve()
+    }
+    video.addEventListener('seeked', done)
+    video.currentTime = target
+  })
+}
+
+async function renderAnimaticVideo(
+  doc: StoryboardDocument,
+  formatId: FrameieaFormatId | undefined,
+  lang: Lang,
+  onProgress: ((p: AnimaticVideoProgress) => void) | undefined,
+  container: 'mp4' | 'webm',
+): Promise<AnimaticVideoResult> {
   if (doc.cuts.length === 0) {
     throw new Error(t(lang, 'export.noCutsError'))
   }
-  if (!isAnimaticVideoSupported()) {
+  if (container === 'webm' && !isAnimaticVideoSupported()) {
     throw new Error(t(lang, 'animatic.exportUnsupported'))
   }
 
   const effectiveFormat = formatId ?? inferFormatFromDoc(doc)
   const projection = projectStoryForFormat(doc, effectiveFormat)
   const { width, height } = getAnimaticVideoSize(projection.meta.targetAspectRatio)
+  const MP4_FPS = 30
+  const mediabunny = container === 'mp4' ? await import('mediabunny') : null
+  if (mediabunny) {
+    const ok = await mediabunny
+      .canEncodeVideo('avc', { width, height, quality: mediabunny.QUALITY_HIGH, frameRate: MP4_FPS })
+      .catch(() => false)
+    if (!ok) throw new AnimaticMp4UnsupportedError()
+  }
 
   // Pre-render every cut onto offscreen canvases (plus live <video> elements + separated overlay layers for crisp Ken Burns motion)
   const renderedFrames: Array<{
@@ -2456,66 +2552,6 @@ export async function exportAnimaticWebm(
     }
   }
 
-  const hasAudioMix = Boolean(audioCtx && activeAudioClips.length > 0)
-  const preferredMimes = hasAudioMix
-    ? [
-        'video/webm;codecs=vp9,opus',
-        'video/webm;codecs=vp8,opus',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm',
-      ]
-    : [
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm',
-      ]
-  const mimeType =
-    preferredMimes.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ??
-    'video/webm'
-
-  const videoStream = stage.captureStream(30)
-  const audioSources: AudioBufferSourceNode[] = []
-  let stream: MediaStream = videoStream
-
-  if (hasAudioMix && audioCtx) {
-    const dest = audioCtx.createMediaStreamDestination()
-    if (audioCtx.state === 'suspended') {
-      await audioCtx.resume().catch(() => {})
-    }
-    const baseTime = audioCtx.currentTime + 0.05
-    const totalSec = totalDurationMs / 1000
-    for (const item of activeAudioClips) {
-      const srcNode = audioCtx.createBufferSource()
-      srcNode.buffer = item.buffer
-      srcNode.loop = item.loop
-      const gainNode = audioCtx.createGain()
-      gainNode.gain.value = item.gainLinear
-      srcNode.connect(gainNode)
-      gainNode.connect(dest)
-      const clipEndSec =
-        item.maxDurationSec !== undefined
-          ? Math.min(totalSec + 0.1, item.offsetSec + item.maxDurationSec)
-          : totalSec + 0.1
-      srcNode.start(baseTime + item.offsetSec)
-      srcNode.stop(baseTime + clipEndSec)
-      audioSources.push(srcNode)
-    }
-    stream = new MediaStream([
-      ...videoStream.getVideoTracks(),
-      ...dest.stream.getAudioTracks(),
-    ])
-  }
-
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 7_500_000,
-  })
-  const chunks: BlobPart[] = []
-  recorder.ondataavailable = (ev) => {
-    if (ev.data && ev.data.size > 0) chunks.push(ev.data)
-  }
-
   const computeKenBurnsTransform = (move: string, progress01: number) => {
     // Smooth sine-eased progress for organic cinema camera drift
     const tEase = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, progress01)))
@@ -2650,6 +2686,180 @@ export async function exportAnimaticWebm(
     ctx.restore()
   }
 
+  const safeTitle = safeFilenameBase(doc.title, 'frameiea-animatic')
+
+  if (mediabunny) {
+    // --- Offline frame-accurate MP4 path (WebCodecs) ---
+    let audioCodec: 'aac' | 'opus' | null = null
+    const MIX_SAMPLE_RATE = 48_000
+    if (activeAudioClips.length > 0 && typeof OfflineAudioContext !== 'undefined') {
+      for (const codec of ['aac', 'opus'] as const) {
+        const ok = await mediabunny
+          .canEncodeAudio(codec, {
+            numberOfChannels: 2,
+            sampleRate: MIX_SAMPLE_RATE,
+            quality: mediabunny.QUALITY_HIGH,
+          })
+          .catch(() => false)
+        if (ok) {
+          audioCodec = codec
+          break
+        }
+      }
+    }
+
+    let mixedAudio: AudioBuffer | null = null
+    if (audioCodec) {
+      const totalSec = totalDurationMs / 1000
+      const offline = new OfflineAudioContext(
+        2,
+        Math.max(1, Math.ceil(totalSec * MIX_SAMPLE_RATE)),
+        MIX_SAMPLE_RATE,
+      )
+      for (const item of activeAudioClips) {
+        const srcNode = offline.createBufferSource()
+        srcNode.buffer = item.buffer
+        srcNode.loop = item.loop
+        const gainNode = offline.createGain()
+        gainNode.gain.value = item.gainLinear
+        srcNode.connect(gainNode)
+        gainNode.connect(offline.destination)
+        const clipEndSec =
+          item.maxDurationSec !== undefined
+            ? Math.min(totalSec, item.offsetSec + item.maxDurationSec)
+            : totalSec
+        if (clipEndSec <= item.offsetSec) continue
+        srcNode.start(item.offsetSec)
+        srcNode.stop(clipEndSec)
+      }
+      mixedAudio = await offline.startRendering()
+    }
+
+    const target = new mediabunny.BufferTarget()
+    const output = new mediabunny.Output({
+      format: new mediabunny.Mp4OutputFormat({ fastStart: 'in-memory' }),
+      target,
+    })
+    const videoSource = new mediabunny.CanvasSource(stage, {
+      codec: 'avc',
+      quality: mediabunny.QUALITY_HIGH,
+      keyFrameInterval: 2,
+    })
+    output.addVideoTrack(videoSource, { frameRate: MP4_FPS })
+    const audioSource =
+      mixedAudio && audioCodec
+        ? new mediabunny.AudioBufferSource({ codec: audioCodec, quality: mediabunny.QUALITY_HIGH })
+        : null
+    if (audioSource) output.addAudioTrack(audioSource)
+
+    try {
+      await output.start()
+      const totalFrames = Math.max(1, Math.round((totalDurationMs / 1000) * MP4_FPS))
+      let fi = 0
+      let segStartMs = 0
+      for (let n = 0; n < totalFrames; n += 1) {
+        const tMs = (n * 1000) / MP4_FPS
+        while (fi < renderedFrames.length - 1 && tMs >= segStartMs + renderedFrames[fi].durationMs) {
+          segStartMs += renderedFrames[fi].durationMs
+          fi += 1
+        }
+        const frame = renderedFrames[fi]
+        const local = Math.min(frame.durationMs, tMs - segStartMs)
+        if (frame.videoEl) await waitForVideoSeek(frame.videoEl, local / 1000)
+        drawAt(frame, tMs, local, fi > 0 ? renderedFrames[fi - 1] : null)
+        await videoSource.add(n / MP4_FPS, 1 / MP4_FPS)
+        if (n % 5 === 0) {
+          onProgress?.({
+            currentCut: frame.cutIndex + 1,
+            totalCuts: renderedFrames.length,
+            percent: Math.min(97, 20 + Math.round((n / totalFrames) * 77)),
+          })
+        }
+      }
+      if (audioSource && mixedAudio) await audioSource.add(mixedAudio)
+      await output.finalize()
+    } catch (err) {
+      await output.cancel().catch(() => {})
+      throw err
+    } finally {
+      for (const frame of renderedFrames) {
+        if (frame.videoEl) {
+          frame.videoEl.pause()
+          frame.videoEl.removeAttribute('src')
+          frame.videoEl.load()
+        }
+      }
+      if (audioCtx) await audioCtx.close().catch(() => {})
+    }
+
+    if (!target.buffer) throw new Error('MP4 encoding produced no data.')
+    const mp4Blob = new Blob([target.buffer], { type: 'video/mp4' })
+    onProgress?.({ currentCut: renderedFrames.length, totalCuts: renderedFrames.length, percent: 100 })
+    triggerDownload(mp4Blob, `${safeTitle}_${effectiveFormat}_animatic.mp4`)
+    return { bytes: mp4Blob.size, durationMs: totalDurationMs, mimeType: 'video/mp4', container: 'mp4' }
+  }
+
+  // --- Real-time MediaRecorder WebM path ---
+  const hasAudioMix = Boolean(audioCtx && activeAudioClips.length > 0)
+  const preferredMimes = hasAudioMix
+    ? [
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ]
+    : [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
+      ]
+  const mimeType =
+    preferredMimes.find((m) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m)) ??
+    'video/webm'
+
+  const videoStream = stage.captureStream(30)
+  const audioSources: AudioBufferSourceNode[] = []
+  let stream: MediaStream = videoStream
+
+  if (hasAudioMix && audioCtx) {
+    const dest = audioCtx.createMediaStreamDestination()
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume().catch(() => {})
+    }
+    const baseTime = audioCtx.currentTime + 0.05
+    const totalSec = totalDurationMs / 1000
+    for (const item of activeAudioClips) {
+      const srcNode = audioCtx.createBufferSource()
+      srcNode.buffer = item.buffer
+      srcNode.loop = item.loop
+      const gainNode = audioCtx.createGain()
+      gainNode.gain.value = item.gainLinear
+      srcNode.connect(gainNode)
+      gainNode.connect(dest)
+      const clipEndSec =
+        item.maxDurationSec !== undefined
+          ? Math.min(totalSec + 0.1, item.offsetSec + item.maxDurationSec)
+          : totalSec + 0.1
+      srcNode.start(baseTime + item.offsetSec)
+      srcNode.stop(baseTime + clipEndSec)
+      audioSources.push(srcNode)
+    }
+    stream = new MediaStream([
+      ...videoStream.getVideoTracks(),
+      ...dest.stream.getAudioTracks(),
+    ])
+  }
+
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: 7_500_000,
+  })
+  const chunks: BlobPart[] = []
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data)
+  }
+
   const recordingDone = new Promise<Blob>((resolve, reject) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }))
     recorder.onerror = () => reject(new Error('Animatic video recording failed.'))
@@ -2716,8 +2926,7 @@ export async function exportAnimaticWebm(
   for (const track of stream.getTracks()) track.stop()
 
   onProgress?.({ currentCut: renderedFrames.length, totalCuts: renderedFrames.length, percent: 100 })
-  const safeTitle = safeFilenameBase(doc.title, 'frameiea-animatic')
   triggerDownload(blob, `${safeTitle}_${effectiveFormat}_animatic.webm`)
 
-  return { bytes: blob.size, durationMs: totalDurationMs, mimeType }
+  return { bytes: blob.size, durationMs: totalDurationMs, mimeType, container: 'webm' }
 }

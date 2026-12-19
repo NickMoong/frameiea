@@ -351,6 +351,12 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'animatic.hookWarn': 'Gancho {sec}s (>3s)',
   'animatic.rhythmHealthy': 'Ritmo OK',
   'animatic.rhythmWarnings': '{count} aviso(s) de ritmo',
+  'animatic.autoTime': 'Auto-duración',
+  'animatic.autoTimeHint': 'Recalcula la duración según diálogo, narración y tipo de plano. Mantiene los ajustes manuales; Shift+clic recalcula todo',
+  'animatic.autoTimed': '{count} planos ajustados · {before} s → {after} s (Ctrl+Z para deshacer)',
+  'animatic.autoTimedNone': 'La duración ya coincide con la sugerencia.',
+  'animatic.autoTimedKept': 'Se mantuvieron {count} ajustes manuales.',
+  'animatic.autoTimedAllManual': 'El resto ya coincide; se mantuvieron {count} ajustes manuales. Shift+clic para recalcularlos también.',
 
   // CommandPaletteModal
   'cmd.group.mode': 'Cambiar vista',
@@ -528,6 +534,8 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'script.replaceLabel': 'Reemplazar planos actuales (desmarca para añadir al final)',
   'script.cancel': 'Cancelar',
   'script.createBtn': 'Crear {count} planos',
+  'script.autoTimeLabel': 'Duración automática según diálogo y tipo de plano',
+  'script.runtime': '≈ {sec} s en total',
 
   // ShortcutsModal
   'shortcuts.title': 'Atajos de teclado',
@@ -606,9 +614,10 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'share.downloadAufzWithMedia': 'Descargar .aufz con medios',
 
   // Animatic Video & Export Filters
-  'animatic.exportVideo': 'Exportar video (.webm)',
+  'animatic.exportVideo': 'Exportar video (.{ext})',
   'animatic.exportingVideo': 'Grabando {percent}%...',
-  'animatic.exportVideoDone': 'Video animatic (.webm) guardado.',
+  'animatic.renderingVideo': 'Renderizando {percent}%...',
+  'animatic.exportVideoDone': 'Video animatic (.{ext}) guardado.',
   'animatic.exportUnsupported': 'Este navegador no admite la grabación de video.',
   'animatic.bgmAttached': 'Pista BGM "{name}" adjuntada.',
   'animatic.cutAudioAttached': 'Audio del plano "{name}" adjuntado.',
@@ -618,7 +627,7 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'animatic.addBgm': 'Añadir BGM',
   'animatic.addCutAudio': 'Audio del plano',
   'animatic.guideVoice': 'Voz guía (TTS)',
-  'export.animaticVideo': 'Video Animatic reproducible (.webm)',
+  'export.animaticVideo': 'Video Animatic reproducible (.{ext})',
   'export.animaticVideoDesc': 'Video temporizado 100% en navegador con código de tiempo — listo para Shorts, X y Discord',
   'export.filterAll': 'Todos',
   'export.filterRecommended': 'Recomendado',

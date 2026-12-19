@@ -167,6 +167,9 @@ export default defineConfig({
             if (normalized.includes('/node_modules/ag-psd/')) {
               return 'psd-vendor'
             }
+            if (normalized.includes('/node_modules/mediabunny/')) {
+              return 'media-vendor'
+            }
             if (normalized.includes('/node_modules/jszip/') || normalized.includes('/node_modules/zod/')) {
               return 'export-vendor'
             }

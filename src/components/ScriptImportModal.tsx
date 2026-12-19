@@ -39,6 +39,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   const { t, lang } = useT()
   const [rawText, setRawText] = useState('')
   const [replaceExisting, setReplaceExisting] = useState(false)
+  const [autoTime, setAutoTime] = useState(true)
 
   useEffect(() => {
     if (!open) return
@@ -54,10 +55,24 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose, open])
 
-  const targetRatio = getFormatMeta(activeFormat).targetAspectRatio
+  const formatMeta = getFormatMeta(activeFormat)
+  const targetRatio = formatMeta.targetAspectRatio
   const parsedCuts = useMemo(
-    () => parseScriptToCuts(rawText, targetRatio),
-    [rawText, targetRatio],
+    () => parseScriptToCuts(rawText, targetRatio, { autoTime, formatId: activeFormat }),
+    [rawText, targetRatio, autoTime, activeFormat],
+  )
+  const totalRuntimeSec = useMemo(
+    () =>
+      parsedCuts.reduce(
+        (sum, c) =>
+          sum +
+          (c.formatOverrides?.[activeFormat]?.durationMs ??
+            c.direction.durationMs ??
+            formatMeta.defaultDurationMs),
+        0,
+      ) /
+      1000,
+    [parsedCuts, activeFormat, formatMeta.defaultDurationMs],
   )
 
   if (!open) return null
@@ -65,7 +80,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   const handleApply = () => {
     if (parsedCuts.length === 0) return
     appendImportedCuts(parsedCuts, replaceExisting)
-    trackEvent('script_import', { cuts: parsedCuts.length, format: activeFormat })
+    trackEvent('script_import', { cuts: parsedCuts.length, format: activeFormat, autoTime })
     showToast(t('script.created', { count: parsedCuts.length }))
     setRawText('')
     onClose()
@@ -141,6 +156,21 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
             <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
               {t('script.detected', { count: parsedCuts.length })}
             </span>
+            {parsedCuts.length > 0 && (
+              <span data-testid="script-runtime" className="tabular-nums text-zinc-500 dark:text-zinc-400">
+                {t('script.runtime', { sec: totalRuntimeSec.toFixed(1) })}
+              </span>
+            )}
+            <label className="flex cursor-pointer items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
+              <input
+                type="checkbox"
+                data-testid="script-autotime"
+                checked={autoTime}
+                onChange={(e) => setAutoTime(e.target.checked)}
+                className="accent-indigo-600"
+              />
+              {t('script.autoTimeLabel')}
+            </label>
             <label className="flex cursor-pointer items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
               <input
                 type="checkbox"

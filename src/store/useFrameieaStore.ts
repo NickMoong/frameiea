@@ -121,6 +121,7 @@ import {
   makeStoryboardId,
   reindexCuts,
 } from '@/core/schema'
+import { opAutoTimeCuts, type AutoTimeResult } from '@/core/pacing'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import { buildStampStrokes, type StoryStampId } from '@/core/stamps'
 import { SUPPORTED_LANGS, getInitialLang, saveLang, t, type Lang } from '@/i18n'
@@ -496,6 +497,8 @@ interface FrameieaState {
   appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean) => void
   updateNarrative: (cutId: string, patch: Partial<StoryboardCutNarrative>) => void
   updateDirection: (cutId: string, patch: Partial<StoryboardCutDirection>) => void
+  /** Re-time cuts from dialogue/narration/shot size for the active format (undoable). Manual durations are kept unless `force`. */
+  autoTimeCuts: (opts?: { cutIds?: string[]; onlyUntimed?: boolean; force?: boolean }) => AutoTimeResult
   updateExternalBrief: (cutId: string, brief: string) => void
   addCutRef: (cutId: string, ref: CellRef) => void
   removeCutRef: (cutId: string, refId: string) => void
@@ -1745,6 +1748,16 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     updateDirection: (cutId, patch) => {
       const next = opUpdateCutDirection(get().doc, cutId, patch)
       commitDoc(next)
+    },
+
+    autoTimeCuts: (opts) => {
+      const { doc, activeFormat } = get()
+      const res = opAutoTimeCuts(doc, getFormatMeta(activeFormat).defaultDurationMs, {
+        formatId: activeFormat,
+        ...opts,
+      })
+      if (res.changedCount > 0) commitDoc(res.doc)
+      return res
     },
 
     updateExternalBrief: (cutId, brief) => {

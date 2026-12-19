@@ -351,6 +351,12 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'animatic.hookWarn': '훅 {sec}초 (3초 초과)',
   'animatic.rhythmHealthy': '리듬 양호',
   'animatic.rhythmWarnings': '호흡 점검 {count}건',
+  'animatic.autoTime': '길이 자동',
+  'animatic.autoTimeHint': '대사·나레이션·샷 크기로 컷 길이를 다시 계산해요. 직접 맞춘 길이는 그대로 두고, Shift+클릭하면 전부 다시 계산해요',
+  'animatic.autoTimed': '{count}개 컷 길이 조정 · {before}초 → {after}초 (Ctrl+Z로 되돌리기)',
+  'animatic.autoTimedNone': '이미 추천 길이와 같아요.',
+  'animatic.autoTimedKept': '직접 맞춘 {count}개는 유지했어요.',
+  'animatic.autoTimedAllManual': '나머지는 이미 추천 길이예요. 직접 맞춘 {count}개는 유지했어요. Shift+클릭하면 이것도 다시 계산해요.',
 
   // CommandPaletteModal
   'cmd.group.mode': '모드 전환',
@@ -528,6 +534,8 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'script.replaceLabel': '기존 컷 교체하기 (체크 해제 시 뒤에 추가)',
   'script.cancel': '취소',
   'script.createBtn': '{count}개 컷 생성',
+  'script.autoTimeLabel': '대사·샷 크기로 컷 길이 자동 설정',
+  'script.runtime': '총 약 {sec}초',
 
   // ShortcutsModal
   'shortcuts.title': '키보드 단축키',
@@ -606,9 +614,10 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'share.downloadAufzWithMedia': '미디어 포함 .aufz 저장',
 
   // Animatic Video & Export Filters
-  'animatic.exportVideo': '영상 내보내기 (.webm)',
+  'animatic.exportVideo': '영상 내보내기 (.{ext})',
   'animatic.exportingVideo': '녹화 중 {percent}%...',
-  'animatic.exportVideoDone': '재생 가능한 애니매틱 영상(.webm)을 저장했습니다.',
+  'animatic.renderingVideo': '렌더링 중 {percent}%...',
+  'animatic.exportVideoDone': '재생 가능한 애니매틱 영상(.{ext})을 저장했습니다.',
   'animatic.exportUnsupported': '현재 브라우저에서는 영상 녹화 내보내기를 지원하지 않습니다.',
   'animatic.bgmAttached': 'BGM 트랙 "{name}"을 첨부했습니다.',
   'animatic.cutAudioAttached': '컷 오디오 "{name}"을 첨부했습니다.',
@@ -618,7 +627,7 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'animatic.addBgm': 'BGM 추가',
   'animatic.addCutAudio': '컷 오디오',
   'animatic.guideVoice': '가이드 보이스 (TTS)',
-  'export.animaticVideo': '애니매틱 영상 내보내기 (.webm)',
+  'export.animaticVideo': '애니매틱 영상 내보내기 (.{ext})',
   'export.animaticVideoDesc': '브라우저에서 100% 로컬 녹화 — 쇼츠·X·디스코드에 바로 공유 가능한 타임코드 영상',
   'export.filterAll': '전체 보기',
   'export.filterRecommended': '추천',

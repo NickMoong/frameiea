@@ -204,6 +204,8 @@ export interface CutFocalPoint {
 export interface CutFormatOverride {
   aspectRatio?: StoryboardAspectRatio
   durationMs?: number
+  /** Last value written by the pacing engine; `durationMs` equal to it means "auto", anything else is manual. */
+  durationAutoMs?: number
   durationFrames?: number
   gutterAfterPx?: number
   panelLayout?: WebtoonPanelLayout
@@ -231,6 +233,8 @@ export interface StoryboardCutDirection {
   cameraMove?: string
   transition?: string
   durationMs?: number
+  /** Last value written by the pacing engine; `durationMs` equal to it means "auto", anything else is manual. */
+  durationAutoMs?: number
   /** Optional exact integer frame count at `doc.timing.fps` (zero-drift NLE sync). */
   durationFrames?: number
   aspectRatio?: StoryboardAspectRatio

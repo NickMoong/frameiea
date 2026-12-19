@@ -351,6 +351,12 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'animatic.hookWarn': 'フック {sec}秒 (>3秒)',
   'animatic.rhythmHealthy': 'テンポ良好',
   'animatic.rhythmWarnings': 'ペース確認 {count}件',
+  'animatic.autoTime': '尺を自動',
+  'animatic.autoTimeHint': 'セリフ・ナレーション・ショットサイズから尺を再計算。手動で調整した尺は保持し、Shift+クリックで全カットを再計算',
+  'animatic.autoTimed': '{count}カットの尺を調整 · {before}秒 → {after}秒（Ctrl+Zで元に戻す）',
+  'animatic.autoTimedNone': 'すでに推奨の尺と同じです。',
+  'animatic.autoTimedKept': '手動調整の{count}カットは保持しました。',
+  'animatic.autoTimedAllManual': '他のカットは推奨の尺と同じです。手動調整の{count}カットは保持しました。Shift+クリックで再計算できます。',
 
   // CommandPaletteModal
   'cmd.group.mode': 'ビュー切替',
@@ -528,6 +534,8 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'script.replaceLabel': '既存のカットを置き換える（外すと末尾に追加）',
   'script.cancel': 'キャンセル',
   'script.createBtn': '{count}カットを作成',
+  'script.autoTimeLabel': 'セリフとショットサイズからカット尺を自動設定',
+  'script.runtime': '合計 約{sec}秒',
 
   // ShortcutsModal
   'shortcuts.title': 'キーボードショートカット',
@@ -606,9 +614,10 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'share.downloadAufzWithMedia': 'メディア同梱 .aufz 保存',
 
   // Animatic Video & Export Filters
-  'animatic.exportVideo': '動画を書き出し (.webm)',
+  'animatic.exportVideo': '動画を書き出し (.{ext})',
   'animatic.exportingVideo': '録画中 {percent}%...',
-  'animatic.exportVideoDone': '再生可能なアニマティック動画 (.webm) を保存しました。',
+  'animatic.renderingVideo': 'レンダリング中 {percent}%...',
+  'animatic.exportVideoDone': '再生可能なアニマティック動画 (.{ext}) を保存しました。',
   'animatic.exportUnsupported': 'このブラウザでは動画の書き出しに対応していません。',
   'animatic.bgmAttached': 'BGMトラック「{name}」を添付しました。',
   'animatic.cutAudioAttached': 'カット音声「{name}」を添付しました。',
@@ -618,7 +627,7 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'animatic.addBgm': 'BGM追加',
   'animatic.addCutAudio': 'カット音声',
   'animatic.guideVoice': 'ガイド音声 (TTS)',
-  'export.animaticVideo': 'アニマティック動画 (.webm)',
+  'export.animaticVideo': 'アニマティック動画 (.{ext})',
   'export.animaticVideoDesc': 'ブラウザ完結でタイムコード付き動画を録画 — Shorts・X・Discordへ即共有',
   'export.filterAll': 'すべて',
   'export.filterRecommended': 'おすすめ',

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,11 +15,12 @@ import {
   Trash2,
   Video,
   Volume2,
+  Wand2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
-import { exportAnimaticWebm, isAnimaticVideoSupported } from '@/adapters/browserExport'
+import { exportAnimaticVideo, getPreferredAnimaticContainer } from '@/adapters/browserExport'
 import { CutSketchCanvas } from '@/components/CutSketchCanvas'
 import { CutVisualMedia } from '@/components/CutVisualMedia'
 import { StoryBeatPlaceholder } from '@/components/StoryBeatPlaceholder'
@@ -63,6 +64,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     selectedCutId,
     setActiveCandidate,
     updateDirection,
+    autoTimeCuts,
     setCutFormatOverride,
     attachAudioFile,
     removeAudioClip,
@@ -77,7 +79,8 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   const [ttsEnabled, setTtsEnabled] = useState(false)
   const [clipAudioMuted, setClipAudioMuted] = useState(false)
   const [recordingPercent, setRecordingPercent] = useState<number | null>(null)
-  const canRecordVideo = useMemo(() => isAnimaticVideoSupported(), [])
+  const videoContainer = useMemo(() => getPreferredAnimaticContainer(), [])
+  const canRecordVideo = videoContainer !== null
   const canSpeakTts = useMemo(() => isSpeechSynthesisSupported(), [])
   const hasAnyVideoTake = useMemo(
     () => doc.cuts.some((c) => c.visuals.candidates.some((cand) => cand.kind === 'video')),
@@ -311,16 +314,40 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
     }
   }
 
+  const handleAutoTime = (e: MouseEvent<HTMLButtonElement>) => {
+    // Plain click keeps hand-tuned durations; Shift+click re-times every cut.
+    const force = e.shiftKey
+    const res = autoTimeCuts({ force })
+    const keptNote =
+      res.skippedManualCount > 0 ? ` ${t('animatic.autoTimedKept', { count: res.skippedManualCount })}` : ''
+    if (res.changedCount === 0) {
+      showToast(
+        res.skippedManualCount > 0
+          ? t('animatic.autoTimedAllManual', { count: res.skippedManualCount })
+          : t('animatic.autoTimedNone'),
+      )
+      return
+    }
+    trackEvent('animatic_auto_time', { cuts: res.changedCount, format: activeFormat, force })
+    showToast(
+      t('animatic.autoTimed', {
+        count: res.changedCount,
+        before: (res.totalBeforeMs / 1000).toFixed(1),
+        after: (res.totalAfterMs / 1000).toFixed(1),
+      }) + keptNote,
+    )
+  }
+
   const handleExportVideo = async () => {
     if (recordingPercent !== null || doc.cuts.length === 0) return
     setPlaying(false)
     setRecordingPercent(1)
     try {
-      await exportAnimaticWebm(doc, activeFormat, lang, (p) => {
+      const res = await exportAnimaticVideo(doc, activeFormat, lang, (p) => {
         setRecordingPercent(p.percent)
       })
-      trackEvent('export_done', { type: 'animatic_webm', format: activeFormat })
-      showToast(t('animatic.exportVideoDone'))
+      trackEvent('export_done', { type: `animatic_${res.container}`, format: activeFormat })
+      showToast(t('animatic.exportVideoDone', { ext: res.container }))
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('animatic.exportUnsupported'), 'error')
     } finally {
@@ -405,8 +432,10 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               <Video className="h-3.5 w-3.5" />
               <span>
                 {recordingPercent !== null
-                  ? t('animatic.exportingVideo', { percent: recordingPercent })
-                  : t('animatic.exportVideo')}
+                  ? t(videoContainer === 'mp4' ? 'animatic.renderingVideo' : 'animatic.exportingVideo', {
+                      percent: recordingPercent,
+                    })
+                  : t('animatic.exportVideo', { ext: videoContainer ?? 'webm' })}
               </span>
             </button>
           )}
@@ -778,6 +807,16 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                   {s}x
                 </button>
               ))}
+              <button
+                type="button"
+                data-testid="animatic-auto-time"
+                onClick={handleAutoTime}
+                title={t('animatic.autoTimeHint')}
+                className="ml-1 inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t('animatic.autoTime')}</span>
+              </button>
             </div>
 
             <div className="flex items-center gap-2">

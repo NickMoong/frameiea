@@ -349,6 +349,12 @@ export const EN_MESSAGES = {
   'animatic.hookWarn': 'Hook {sec}s (>3s)',
   'animatic.rhythmHealthy': 'Rhythm OK',
   'animatic.rhythmWarnings': '{count} pacing check(s)',
+  'animatic.autoTime': 'Auto-time',
+  'animatic.autoTimeHint': 'Re-time cuts from dialogue, narration and shot size. Hand-tuned cuts are kept — Shift+click to re-time all',
+  'animatic.autoTimed': 'Re-timed {count} cuts · {before}s → {after}s (Ctrl+Z to undo)',
+  'animatic.autoTimedNone': 'Timing already matches the suggestion.',
+  'animatic.autoTimedKept': 'Kept {count} hand-tuned.',
+  'animatic.autoTimedAllManual': 'Other cuts already match; kept {count} hand-tuned. Shift+click to re-time those too.',
 
   // CommandPaletteModal
   'cmd.group.mode': 'Switch Mode',
@@ -526,6 +532,8 @@ export const EN_MESSAGES = {
   'script.replaceLabel': 'Replace existing cuts (uncheck to append)',
   'script.cancel': 'Cancel',
   'script.createBtn': 'Create {count} Cuts',
+  'script.autoTimeLabel': 'Auto-time cuts from dialogue & shot size',
+  'script.runtime': '≈ {sec}s total',
 
   // ShortcutsModal
   'shortcuts.title': 'Keyboard Shortcuts',
@@ -604,9 +612,10 @@ export const EN_MESSAGES = {
   'share.downloadAufzWithMedia': 'Download .aufz with Media',
 
   // Animatic Video & Export Filters
-  'animatic.exportVideo': 'Export Video (.webm)',
+  'animatic.exportVideo': 'Export Video (.{ext})',
   'animatic.exportingVideo': 'Recording {percent}%...',
-  'animatic.exportVideoDone': 'Saved playable animatic video (.webm).',
+  'animatic.renderingVideo': 'Rendering {percent}%...',
+  'animatic.exportVideoDone': 'Saved playable animatic video (.{ext}).',
   'animatic.exportUnsupported': 'Video recording is not supported in this browser.',
   'animatic.bgmAttached': 'Attached BGM track "{name}".',
   'animatic.cutAudioAttached': 'Attached cut audio "{name}".',
@@ -616,7 +625,7 @@ export const EN_MESSAGES = {
   'animatic.addBgm': 'Add BGM',
   'animatic.addCutAudio': 'Cut Audio',
   'animatic.guideVoice': 'Guide Voice (TTS)',
-  'export.animaticVideo': 'Playable Animatic Video (.webm)',
+  'export.animaticVideo': 'Playable Animatic Video (.{ext})',
   'export.animaticVideoDesc': '100% in-browser timed video with overlays & timecode — ready for Shorts, X & Discord',
   'export.filterAll': 'All Formats',
   'export.filterRecommended': 'Recommended',

@@ -1,6 +1,8 @@
+import { applyAutoDuration } from '@/core/pacing'
 import { createEmptyCut, makeStoryboardId } from '@/core/schema'
 import type {
   CutOverlay,
+  FrameieaFormatId,
   StoryboardAspectRatio,
   StoryboardCut,
 } from '@/types/storyboard'
@@ -14,6 +16,13 @@ const LABELED_DIALOGUE_REGEX = /^(?:대사|D)\s*[:：]\s*(.+)$/i
 const SPEAKER_QUOTE_REGEX = /^[^:："\n]{1,20}\s*[:：]\s*["“「](.+?)["”」]$/
 const WRAPPED_QUOTE_REGEX = /^["“「](.+?)["”」]$/
 
+export interface ParseScriptOptions {
+  /** Estimate a duration from dialogue/narration/shot size for cuts without an explicit `[Ns]`. */
+  autoTime?: boolean
+  /** Format whose tempo the estimate follows (shorts are punchier, carousels slower). */
+  formatId?: FrameieaFormatId
+}
+
 /**
  * Convert raw script or story text into an array of cuts split on blank lines or `---` dividers.
  * Runs 100% locally in the browser without requiring any AI API key.
@@ -21,6 +30,7 @@ const WRAPPED_QUOTE_REGEX = /^["“「](.+?)["”」]$/
 export function parseScriptToCuts(
   rawText: string,
   _defaultAspectRatio?: StoryboardAspectRatio,
+  options: ParseScriptOptions = {},
 ): StoryboardCut[] {
   const normalized = rawText.trim()
   if (!normalized) return []
@@ -120,7 +130,7 @@ export function parseScriptToCuts(
       })
     }
 
-    return createEmptyCut(idx, {
+    const cut = createEmptyCut(idx, {
       direction: {
         shotSize,
         ...(durationMs !== undefined ? { durationMs } : {}),
@@ -137,5 +147,10 @@ export function parseScriptToCuts(
         overlays,
       },
     })
+    // Explicit `[Ns]` stays manual; estimates are marked auto so a later re-time may refine them.
+    if (durationMs === undefined && options.autoTime) {
+      return applyAutoDuration(cut, { formatId: options.formatId }).cut
+    }
+    return cut
   })
 }

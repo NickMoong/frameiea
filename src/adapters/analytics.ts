@@ -20,6 +20,7 @@ export type AnalyticsEventName =
   | 'export_done'
   | 'script_import'
   | 'animatic_play'
+  | 'animatic_auto_time'
   | 'github_star_click'
   | 'share_link_created'
   | 'share_viewer_opened'
