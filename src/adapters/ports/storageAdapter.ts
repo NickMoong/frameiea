@@ -35,6 +35,8 @@ export interface DocumentRevision {
 export interface LoadedWorkspaceDocument {
   doc: StoryboardDocument
   revision: DocumentRevision
+  /** Number of referenced images/audio clips whose stored bytes are missing or unreadable. */
+  unreadableAssetCount?: number
 }
 
 export type SaveDocumentResult =

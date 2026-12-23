@@ -30,6 +30,7 @@ import {
 import { trackEvent } from '@/adapters/analytics'
 import { isFileSystemAccessSupported } from '@/adapters/fileSystemWorkspace'
 import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
+import { resolvePublicUrl } from '@/config/publicUrl'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
 import { getReviewComments } from '@/core/review'
@@ -82,6 +83,7 @@ export function TopBar({
     past,
     future,
     saveStatus,
+    retrySave,
     boundFolderName,
     optimizeRasterAssets,
     leftRailOpen,
@@ -237,7 +239,7 @@ export function TopBar({
           className="hidden items-center gap-2 rounded-lg px-1 py-0.5 font-semibold tracking-tight transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80 sm:flex"
         >
           <img
-            src="./favicon.svg?v=2"
+            src={resolvePublicUrl('./favicon.svg?v=2')}
             alt="Frameiea"
             className="h-6 w-6 shrink-0"
           />
@@ -251,20 +253,34 @@ export function TopBar({
           aria-label={t('topbar.boardTitleAria')}
         />
 
-        <span
-          data-save-status={saveStatus}
-          title={
-            boundFolderName
-              ? `${saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')} · ${boundFolderName}`
-              : saveStatus === 'saving'
-                ? t('topbar.saving')
-                : t('topbar.saved')
-          }
-          aria-label={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
-          className={`inline-block h-2 w-2 shrink-0 rounded-full ${
-            saveStatus === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-emerald-500'
-          }`}
-        />
+        {saveStatus === 'error' ? (
+          <button
+            type="button"
+            data-save-status="error"
+            onClick={retrySave}
+            title={t('topbar.retrySaveTitle')}
+            aria-label={`${t('topbar.saveFailed')}. ${t('topbar.retrySaveTitle')}`}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow hover:bg-red-500"
+          >
+            <span aria-hidden="true">!</span>
+            <span className="hidden sm:inline">{t('topbar.saveFailed')}</span>
+          </button>
+        ) : (
+          <span
+            data-save-status={saveStatus}
+            title={
+              boundFolderName
+                ? `${saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')} · ${boundFolderName}`
+                : saveStatus === 'saving'
+                  ? t('topbar.saving')
+                  : t('topbar.saved')
+            }
+            aria-label={saveStatus === 'saving' ? t('topbar.saving') : t('topbar.saved')}
+            className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+              saveStatus === 'saving' ? 'animate-pulse bg-amber-400' : 'bg-emerald-500'
+            }`}
+          />
+        )}
 
         {boundFolderName && (
           <span

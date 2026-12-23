@@ -18,6 +18,7 @@
 import { get as idbGet, set as idbSet } from 'idb-keyval'
 import { assetStore, resolveAssetBytesForPack } from '@/adapters/assetStore'
 import {
+  CLOUD_OFFLINE_QUEUE_KEY,
   computeDocumentRevision,
   formatConflictTimestamp,
   indexedDbWorkspace,
@@ -50,9 +51,9 @@ import { getBoardPrivacyMode, type BoardPrivacyMode } from '@/core/review'
 import { makeStoryboardId, parseStoryboardDocument, serializeStoryboardDocument } from '@/core/schema'
 import type { StoryboardDocument } from '@/types/storyboard'
 
+export { CLOUD_OFFLINE_QUEUE_KEY }
 export const CLOUD_CONFIG_STORAGE_KEY = 'frameiea:cloud-config:v1'
 export const CLOUD_SANDBOX_KV_KEY = 'frameiea:cloud-sandbox:v1'
-export const CLOUD_OFFLINE_QUEUE_KEY = 'frameiea:cloud-offline-queue:v1'
 
 export type CloudTransportMode = 'local_sandbox' | 'remote_http'
 

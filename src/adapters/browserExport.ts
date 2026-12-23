@@ -78,6 +78,7 @@ import { embedStoryboardInPngBytes, extractStoryboardFromPngBytes, isPngBytes } 
 import { getActiveCutVisual, parseStoryboardDocument, serializeStoryboardDocument } from '@/core/schema'
 import { parseSketchViewBox, renderSketchStroke } from '@/core/sketchSvg'
 import { getActLabel } from '@/core/storyArc'
+import { planWebtoonSlices } from '@/core/webtoonSlices'
 import { t, type Lang } from '@/i18n'
 import type {
   CutOverlay,
@@ -440,6 +441,11 @@ export type UnifiedFileImportResult =
  * `.otio`, `.otioz`, `.fountain`, `.fdx`, `.canvas`, and Frameiea Remix `.png` files —
  * resilient to stripped extensions or OS MIME quirks.
  */
+/** Conform results are the open board with changes merged in, not a separate board to open. */
+export function isInPlaceImport(kind: UnifiedFileImportResult['kind']): boolean {
+  return kind === 'otio_conform' || kind === 'fountain_conform' || kind === 'csv_conform'
+}
+
 export async function importUnifiedStoryboardFile(
   file: File,
   existingDoc: StoryboardDocument,
@@ -679,6 +685,19 @@ function aspectRatioHeightFactor(ratio?: StoryboardAspectRatio): number {
     default:
       return 3 / 4
   }
+}
+
+function cutRenderHeight(width: number, ratio?: StoryboardAspectRatio): number {
+  return Math.round(width * aspectRatioHeightFactor(ratio))
+}
+
+function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error('The browser could not render this image'))),
+      'image/png',
+    )
+  })
 }
 
 async function loadImage(src: string): Promise<HTMLImageElement> {
@@ -1248,7 +1267,7 @@ export async function renderCutToCanvas(
   const cleanKeyframe = opts?.cleanKeyframe === true
   const ratio =
     cut.direction.aspectRatio ?? (formatId ? getFormatMeta(formatId).targetAspectRatio : 'webtoon')
-  const height = Math.round(width * aspectRatioHeightFactor(ratio))
+  const height = cutRenderHeight(width, ratio)
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -1578,56 +1597,56 @@ export async function exportWebtoonZip(
   const projection = projectStoryForFormat(doc, 'webtoon')
   const scaleFactor = sliceWidth / 800
 
-  const cutCanvases: { canvas: HTMLCanvasElement; gutter: number }[] = []
-  for (let i = 0; i < doc.cuts.length; i += 1) {
-    const cut = doc.cuts[i]
-    const view = projection.cuts[i]
-    const cutForRender: StoryboardCut = {
-      ...cut,
-      direction: {
-        ...cut.direction,
-        aspectRatio: view?.effectiveAspectRatio ?? 'webtoon',
-      },
+  const cutsForRender = doc.cuts.map((cut, i): StoryboardCut => ({
+    ...cut,
+    direction: {
+      ...cut.direction,
+      aspectRatio: projection.cuts[i]?.effectiveAspectRatio ?? 'webtoon',
+    },
+  }))
+  const slices = planWebtoonSlices(
+    cutsForRender.map((cut, i) => ({
+      height: cutRenderHeight(sliceWidth, cut.direction.aspectRatio),
+      gutter: Math.round(
+        (projection.cuts[i]?.effectiveGutterPx ?? doc.defaultGutterPx ?? 56) * scaleFactor,
+      ),
+    })),
+    sliceMaxHeight,
+  )
+
+  // Only the cuts touching the current slice are kept in memory.
+  let rendered = new Map<number, HTMLCanvasElement>()
+  for (let i = 0; i < slices.length; i += 1) {
+    const { height, parts } = slices[i]
+    const canvas = document.createElement('canvas')
+    canvas.width = sliceWidth
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Canvas 2D is unavailable')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, sliceWidth, height)
+
+    const current = new Map<number, HTMLCanvasElement>()
+    for (const { cutIndex, y } of parts) {
+      const cutCanvas =
+        rendered.get(cutIndex) ??
+        (await renderCutToCanvas(
+          cutsForRender[cutIndex],
+          cutIndex,
+          doc.cuts.length,
+          sliceWidth,
+          bg,
+          'webtoon',
+          lang,
+        ))
+      current.set(cutIndex, cutCanvas)
+      ctx.drawImage(cutCanvas, 0, y)
     }
-    const c = await renderCutToCanvas(
-      cutForRender,
-      i,
-      doc.cuts.length,
-      sliceWidth,
-      bg,
-      'webtoon',
-      lang,
-    )
-    const baseGutter = view?.effectiveGutterPx ?? doc.defaultGutterPx ?? 56
-    cutCanvases.push({ canvas: c, gutter: Math.round(baseGutter * scaleFactor) })
-  }
+    rendered = current
 
-  const totalH =
-    cutCanvases.reduce((acc, item) => acc + item.canvas.height + item.gutter, 0) || sliceMaxHeight
-  const master = document.createElement('canvas')
-  master.width = sliceWidth
-  master.height = totalH
-  const mctx = master.getContext('2d')!
-  mctx.fillStyle = bg
-  mctx.fillRect(0, 0, sliceWidth, totalH)
-
-  let y = 0
-  for (const item of cutCanvases) {
-    mctx.drawImage(item.canvas, 0, y)
-    y += item.canvas.height + item.gutter
-  }
-
-  let idx = 1
-  for (let sy = 0; sy < totalH; sy += sliceMaxHeight) {
-    const sh = Math.min(sliceMaxHeight, totalH - sy)
-    const slice = document.createElement('canvas')
-    slice.width = sliceWidth
-    slice.height = sh
-    slice.getContext('2d')!.drawImage(master, 0, sy, sliceWidth, sh, 0, 0, sliceWidth, sh)
-    const rawBlob = await new Promise<Blob>((res) => slice.toBlob((b) => res(b!), 'image/png'))
-    const blob = idx === 1 ? await embedStoryboardIntoPngBlob(rawBlob, doc) : rawBlob
-    zip.file(`cut_slice_${String(idx).padStart(3, '0')}.png`, blob)
-    idx += 1
+    const rawBlob = await canvasToPngBlob(canvas)
+    const blob = i === 0 ? await embedStoryboardIntoPngBlob(rawBlob, doc) : rawBlob
+    zip.file(`cut_slice_${String(i + 1).padStart(3, '0')}.png`, blob)
   }
 
   const zipBlob = await zip.generateAsync({ type: 'blob' })

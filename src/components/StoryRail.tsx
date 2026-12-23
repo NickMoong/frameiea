@@ -14,7 +14,7 @@ import {
   X,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
-import { importUnifiedStoryboardFile } from '@/adapters/browserExport'
+import { importUnifiedStoryboardFile, isInPlaceImport } from '@/adapters/browserExport'
 import { getDocumentSeriesTitle } from '@/adapters/indexedDbWorkspace'
 import { AssetImg } from '@/components/AssetImg'
 import { getFormatDisplay, getFormatMeta } from '@/core/formats'
@@ -51,6 +51,7 @@ export function StoryRail({
     removeScene,
     assignCutToScene,
     replaceDocument,
+    importDocument,
     resetSample,
     showToast,
   } = useFrameieaStore()
@@ -96,7 +97,11 @@ export function StoryRail({
         showToast(t('share.pngNoBoardError'), 'error')
         return
       }
-      replaceDocument(result.doc)
+      const outcome = isInPlaceImport(result.kind)
+        ? null
+        : await importDocument(result.doc)
+      if (outcome?.status === 'blocked') return
+      if (!outcome) replaceDocument(result.doc)
       if (result.kind === 'aufz') {
         trackEvent('aufz_loaded', {
           cuts: result.doc.cuts.length,
@@ -140,6 +145,9 @@ export function StoryRail({
         showToast(t('app.docLoaded', { title: result.doc.title }))
       } else {
         showToast(t('app.docLoaded', { title: result.doc.title }))
+      }
+      if (outcome?.status === 'copied') {
+        showToast(t('store.importedAsCopy', { title: outcome.title }))
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')

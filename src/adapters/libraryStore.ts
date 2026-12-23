@@ -134,7 +134,7 @@ export class ProjectLibraryStore {
         uris.add(item.imageUri)
       }
     }
-    await Promise.all([...uris].map((u) => this.assets.resolveObjectUrl(u)))
+    await Promise.allSettled([...uris].map((u) => this.assets.resolveObjectUrl(u)))
   }
 
   async collectReferencedAssetUris(): Promise<Set<string>> {

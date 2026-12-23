@@ -1,11 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FolderOpen, FolderSync, Layers, PackagePlus, Plus, Sparkles, Trash2, Unlink, Upload, X } from 'lucide-react'
+import {
+  ArchiveRestore,
+  FolderOpen,
+  FolderSync,
+  Layers,
+  PackagePlus,
+  Plus,
+  Sparkles,
+  Trash2,
+  Unlink,
+  Upload,
+  X,
+} from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
-import { importUnifiedStoryboardFile } from '@/adapters/browserExport'
+import { importUnifiedStoryboardFile, isInPlaceImport } from '@/adapters/browserExport'
 import { collectInstalledTemplates } from '@/adapters/communityHubStore'
 import { isFileSystemAccessSupported } from '@/adapters/fileSystemWorkspace'
-import { getDocumentSeriesTitle } from '@/adapters/indexedDbWorkspace'
+import { getDocumentSeriesTitle, isQuotaExceededError } from '@/adapters/indexedDbWorkspace'
 import type { ProjectSummary } from '@/adapters/ports/storageAdapter'
+import { InvalidBackupError } from '@/adapters/workspaceBackup'
 import { inferFormatFromDoc } from '@/core/formats'
 import { FRAMEIEA_PRESETS, getPresetDisplay, type FrameieaPresetKey } from '@/core/presets'
 import {
@@ -42,6 +55,8 @@ export function ProjectSwitcherModal({
     switchProject,
     deleteProject,
     replaceDocument,
+    importDocument,
+    restoreBackup,
     loadCommunityTemplate,
     showToast,
   } = useFrameieaStore()
@@ -98,11 +113,12 @@ export function ProjectSwitcherModal({
 
   const handleCreate = async (presetKey: FrameieaPresetKey) => {
     const trimmedSeries = newSeriesTitle.trim()
-    await createProject(
+    const created = await createProject(
       presetKey,
       newTitle.trim() || undefined,
       trimmedSeries ? { seriesTitle: trimmedSeries, episodeId: 'EP.01' } : undefined,
     )
+    if (!created) return
     setNewTitle('')
     setNewSeriesTitle('')
     showToast(t('project.created'))
@@ -110,10 +126,11 @@ export function ProjectSwitcherModal({
   }
 
   const handleAddEpisode = async (projectId: string, seriesTitle: string) => {
-    await createEpisodeInSeries({
+    const created = await createEpisodeInSeries({
       projectId,
       seriesTitle: seriesTitle || undefined,
     })
+    if (!created) return
     showToast(t('series.episodeCreated'))
     onClose()
   }
@@ -134,7 +151,11 @@ export function ProjectSwitcherModal({
         showToast(t('share.pngNoBoardError'), 'error')
         return
       }
-      replaceDocument(result.doc)
+      const outcome = isInPlaceImport(result.kind)
+        ? null
+        : await importDocument(result.doc)
+      if (outcome?.status === 'blocked') return
+      if (!outcome) replaceDocument(result.doc)
       if (result.kind === 'aufz') {
         trackEvent('aufz_loaded', {
           cuts: result.doc.cuts.length,
@@ -179,9 +200,34 @@ export function ProjectSwitcherModal({
       } else {
         showToast(t('app.docLoaded', { title: result.doc.title }))
       }
+      if (outcome?.status === 'copied') {
+        showToast(t('store.importedAsCopy', { title: outcome.title }))
+      }
       onClose()
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('app.loadFailed'), 'error')
+    }
+  }
+
+  const handleRestoreBackup = async (file?: File) => {
+    if (!file) return
+    try {
+      const { restored, copies, assets, unreadable, missingAssets } = await restoreBackup(file)
+      const failed = unreadable + missingAssets
+      if (failed > 0) {
+        showToast(t('backup.partlyRestored', { projects: restored + copies, failed }), 'error')
+      } else {
+        showToast(t('backup.restored', { projects: restored, copies, assets }))
+      }
+    } catch (err) {
+      showToast(
+        err instanceof InvalidBackupError
+          ? t('backup.invalid')
+          : isQuotaExceededError(err)
+            ? t('storage.quotaExceeded')
+            : t('app.loadFailed'),
+        'error',
+      )
     }
   }
 
@@ -211,6 +257,21 @@ export function ProjectSwitcherModal({
                   const file = e.target.files?.[0]
                   e.target.value = ''
                   void handleImportAuf(file)
+                }}
+              />
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              <ArchiveRestore className="h-3.5 w-3.5 text-indigo-500" />
+              <span>{t('backup.restoreBtn')}</span>
+              <input
+                type="file"
+                data-testid="restore-backup-input"
+                accept=".zip,.json,application/zip,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  void handleRestoreBackup(file)
                 }}
               />
             </label>
@@ -504,8 +565,9 @@ export function ProjectSwitcherModal({
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
-                              void deleteProject(p.id)
-                              showToast(t('project.deleted'))
+                              void deleteProject(p.id).then((deleted) => {
+                                if (deleted) showToast(t('project.deleted'))
+                              })
                             }}
                             className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                             title={t('project.deleteTitle')}

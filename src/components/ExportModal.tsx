@@ -113,6 +113,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
     cloudConfig,
     updateStyleBible,
     replaceDocument,
+    importDocument,
     showToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
@@ -432,8 +433,13 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       const { doc: restored, restoredAssetsCount } = await decryptEncryptedAufzBundle(bytes, key)
-      replaceDocument(restored)
-      showToast(t('app.aufzLoaded', { title: restored.title, assets: restoredAssetsCount }))
+      const outcome = await importDocument(restored)
+      if (outcome.status === 'blocked') return
+      showToast(
+        outcome.status === 'copied'
+          ? t('store.importedAsCopy', { title: outcome.title })
+          : t('app.aufzLoaded', { title: restored.title, assets: restoredAssetsCount }),
+      )
       onClose()
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('e2ee.decryptFailed'), 'error')

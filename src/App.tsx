@@ -4,6 +4,7 @@ import {
   extractComfyMetadataFromFile,
   extractStoryboardFromPngFile,
   importUnifiedStoryboardFile,
+  isInPlaceImport,
   isProjectImportFilename,
   isZipFile,
 } from '@/adapters/browserExport'
@@ -178,6 +179,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
     redo,
     attachImageFile,
     replaceDocument,
+    importDocument,
     showToast,
   } = useFrameieaStore()
   const { t } = useT()
@@ -293,7 +295,11 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
         return
       }
       const e2eeLink = parseE2eeShareLocation(window.location.pathname, window.location.hash)
-      if (e2eeLink && cloudConfig.shareApiUrl) {
+      if (e2eeLink) {
+        if (!cloudConfig.shareApiUrl) {
+          showToast(t('share.endpointMissing'), 'error')
+          return
+        }
         try {
           const adapter = new E2EEShortLinkShareAdapter({
             endpointUrl: cloudConfig.shareApiUrl,
@@ -572,7 +578,11 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
         try {
           const result = await importUnifiedStoryboardFile(projectFile, doc)
           if (result.kind !== 'png_plain') {
-            replaceDocument(result.doc)
+            const outcome = isInPlaceImport(result.kind)
+              ? null
+              : await importDocument(result.doc)
+            if (outcome?.status === 'blocked') return
+            if (!outcome) replaceDocument(result.doc)
             if (result.kind === 'aufz') {
               showToast(
                 t('app.aufzLoaded', {
@@ -613,6 +623,9 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
               )
             } else {
               showToast(t('app.docLoaded', { title: result.doc.title }))
+            }
+            if (outcome?.status === 'copied') {
+              showToast(t('store.importedAsCopy', { title: outcome.title }))
             }
           }
         } catch (err) {
@@ -722,7 +735,7 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
       window.removeEventListener('dragover', onDragOver)
       window.removeEventListener('drop', onDrop)
     }
-  }, [attachImageFile, doc, replaceDocument, selectedCutId, showToast, t])
+  }, [attachImageFile, doc, importDocument, replaceDocument, selectedCutId, showToast, t])
 
   return (
     <div className="studio-shell flex h-screen w-screen flex-col overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
@@ -891,14 +904,19 @@ function StudioWorkspace({ onGoHome }: { onGoHome: () => void }) {
                 )
               }
             }}
-            onRemix={(importedDoc, source) => {
-              replaceDocument(importedDoc)
+            onRemix={async (importedDoc, source) => {
+              const outcome = await importDocument(importedDoc)
+              if (outcome.status === 'blocked') return
               if (source === 'png') {
                 trackEvent('png_remix_loaded', { cuts: importedDoc.cuts.length, source: 'drop' })
               } else {
                 trackEvent('share_link_imported', { cuts: importedDoc.cuts.length })
               }
-              showToast(t('share.importedToast', { title: importedDoc.title }))
+              showToast(
+                outcome.status === 'copied'
+                  ? t('store.importedAsCopy', { title: outcome.title })
+                  : t('share.importedToast', { title: importedDoc.title }),
+              )
               setSharedDocPreview(null)
               if (window.location.hash.startsWith(SHARE_HASH_PREFIX)) {
                 window.history.replaceState(

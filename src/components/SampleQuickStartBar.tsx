@@ -19,8 +19,8 @@ export function SampleQuickStartBar({
   const { t } = useT()
 
   const handleStartBlank = () => {
-    void createProject(activeFormat).then(() => {
-      showToast(t('quickstart.blankCreatedToast'))
+    void createProject(activeFormat).then((created) => {
+      if (created) showToast(t('quickstart.blankCreatedToast'))
     })
   }
 

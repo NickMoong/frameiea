@@ -9,6 +9,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Restore Backup** in the Projects window. It brings back the emergency backup from the error screen, and also reads the JSON backups of v0.2.0. Restoring never overwrites a board: a different version is added as a copy.
+- Top bar shows **Not saved** when storage rejects an edit. Saving is retried automatically, and a click retries at once.
+
+### Changed
+- Importing a file whose board already exists here in a different version opens it as a copy instead of overwriting the stored board.
+- Opening another board while a local folder is linked unlinks the folder first, so the folder keeps its own board.
+- Deleting a project also deletes its version snapshots.
+- Builds use an absolute base path. Set `FRAMEIEA_BASE_PATH` when hosting under a sub-path (see `docs/CUSTOM_DOMAIN.md`).
+
+### Fixed
+- Share links (`/s/…`) and other nested routes opened a blank page.
+- Failed saves were reported as saved.
+- Edits made within 250 ms of switching, creating, importing, or deleting a project were lost.
+- Deleting a project removed images still used by snapshots or by boards that could not be read.
+- One unreadable image kept a whole board from opening, and an unreadable board was silently replaced by a sample.
+- The emergency backup left out all images and audio.
+- Long webtoon exports produced blank slices.
+- Undoing an import could create a false conflict copy.
+
 ---
 
 ## [0.2.0] - 2026-12-10
