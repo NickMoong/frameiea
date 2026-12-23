@@ -586,6 +586,8 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'storage.folderOpened': 'Carpeta local "{folder}" abierta.',
   'storage.folderLinked': 'Carpeta local "{folder}" vinculada para autoguardado.',
   'storage.folderBindError': 'No se pudo vincular la carpeta local.',
+  'storage.folderUnreadable': 'No se pudo vincular "{folder}": su {file} está dañado o es de una versión más reciente. No se cambió nada. Repara o mueve ese archivo y vuelve a vincular la carpeta.',
+  'storage.unreadableCopied': 'No se pudo leer el archivo del tablero en la carpeta vinculada. Se conservó como "{file}" y se guardó tu tablero actual.',
   'storage.folderDisconnected': 'Carpeta local "{folder}" desconectada.',
   'storage.folderConnectedTitle': 'Autoguardando en "{folder}"',
   'storage.folderSectionTitle': 'Sincronización local (iCloud / Dropbox / Git)',
@@ -841,6 +843,12 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'cloud.conflictToast': 'Cambio remoto detectado — se creó copia de conflicto Safe LWW.',
   'cloud.queuedToast': 'Sin conexión — guardado en cola para sincronizar al reconectar.',
   'cloud.syncError': 'Error de sincronización en la nube.',
+  'cloud.noAddress': 'Introduce primero la dirección de la API del espacio en la nube.',
+  'cloud.assetRejected': 'La nube rechazó un archivo de imagen o audio (HTTP {status}). Este tablero no se sincronizó.',
+  'cloud.assetsMissing': 'Sincronizado, pero {count} archivo(s) de imagen o audio no se pudieron leer en este navegador y faltan en la nube.',
+  'cloud.migrateFailedToast': 'No se pudieron subir {failed} de {total} tablero(s) a la nube. Tus tableros locales no han cambiado.',
+  'cloud.migrateQueuedToast': 'Sin conexión — {count} tablero(s) en cola para sincronizar al reconectar.',
+  'cloud.queueFailedToast': 'No se pudieron sincronizar {count} tablero(s) en cola. Siguen en la cola.',
 
   'e2ee.panelTitle': 'Enlace E2EE de conocimiento cero (AES-256-GCM con medios)',
   'e2ee.panelDesc':

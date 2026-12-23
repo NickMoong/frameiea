@@ -41,7 +41,7 @@ describe('saving', () => {
 
     studio.hooks.failSet = undefined
     studio.state().retrySave()
-    await sleep(50)
+    await savesSettled()
     expect(studio.state().saveStatus).toBe('saved')
     expect(studio.stored(studio.state().doc.id)?.title).toBe('Unsaved')
   })

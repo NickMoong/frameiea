@@ -586,6 +586,8 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'storage.folderOpened': '已打开本地分镜文件夹“{folder}”。',
   'storage.folderLinked': '已关联本地文件夹“{folder}”用于自动保存。',
   'storage.folderBindError': '无法关联本地文件夹。',
+  'storage.folderUnreadable': '无法关联文件夹“{folder}”：其中的 {file} 已损坏或来自更新的版本。文件夹内容未作更改。请修复或移走该文件后重新关联。',
+  'storage.unreadableCopied': '无法读取关联文件夹中的分镜文件，已将其保留为“{file}”，并保存了当前分镜。',
   'storage.folderDisconnected': '已断开本地文件夹“{folder}”连接。',
   'storage.folderConnectedTitle': '正在自动保存到“{folder}”',
   'storage.folderSectionTitle': '本地文件夹同步 (iCloud / Dropbox / Git)',
@@ -841,6 +843,12 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'cloud.conflictToast': '检测到远程修改 — 已自动生成 Safe LWW 冲突副本。',
   'cloud.queuedToast': '当前离线 — 已加入队列，联网后自动同步。',
   'cloud.syncError': '云端同步失败。',
+  'cloud.noAddress': '请先填写云端工作区 API 地址。',
+  'cloud.assetRejected': '云端拒绝了一个图片或音频文件（HTTP {status}）。此分镜未同步。',
+  'cloud.assetsMissing': '已同步，但有 {count} 个图片或音频文件无法在此浏览器中读取，未上传至云端。',
+  'cloud.migrateFailedToast': '{total} 个项目中有 {failed} 个未能上传至云端。本地项目保持不变。',
+  'cloud.migrateQueuedToast': '当前离线 — 已将 {count} 个项目加入队列，联网后自动同步。',
+  'cloud.queueFailedToast': '队列中有 {count} 个项目未能同步，仍保留在队列中。',
 
   'e2ee.panelTitle': '零知识 E2EE 加密分享（含媒体 AES-256-GCM）',
   'e2ee.panelDesc':

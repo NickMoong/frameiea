@@ -11,7 +11,8 @@
  *
  * Safe LWW guarantee: If `board.auf.json` on disk changed externally since the last known revision,
  * this adapter NEVER overwrites it — it writes `board.conflict-<timestamp>.auf.json` alongside
- * and returns `{ status: 'conflict_copied', ... }`.
+ * and returns `{ status: 'conflict_copied', ... }`. A `board.auf.json` that cannot be read (damaged,
+ * or written by a newer version) is first kept byte for byte as `board.unreadable-<timestamp>.auf.json`.
  */
 import {
   assetStore as defaultAssetStore,
@@ -50,6 +51,8 @@ export const FOLDER_SYNC_STATE_FILE = 'sync-state.json'
 export interface FsWritableLike {
   write(data: string | Uint8Array | Blob | ArrayBuffer): Promise<void>
   close(): Promise<void>
+  /** Discards what was written so far and leaves the file as it was. */
+  abort?(): Promise<void>
 }
 
 export interface FsFileHandleLike {
@@ -65,6 +68,17 @@ export interface FsDirectoryHandleLike {
   getFileHandle(name: string, options?: { create?: boolean }): Promise<FsFileHandleLike>
   getDirectoryHandle(name: string, options?: { create?: boolean }): Promise<FsDirectoryHandleLike>
   removeEntry?(name: string, options?: { recursive?: boolean }): Promise<void>
+}
+
+/** The folder's board file exists but is damaged, or was written by a newer version. */
+export class UnreadableBoardFileError extends Error {
+  readonly folder: string
+
+  constructor(folder: string, reason: string) {
+    super(`${FOLDER_BOARD_FILENAME}: ${reason}`)
+    this.name = 'UnreadableBoardFileError'
+    this.folder = folder
+  }
 }
 
 interface FolderSyncState {
@@ -104,18 +118,25 @@ function isNotFoundError(err: unknown): boolean {
   return name === 'NotFoundError'
 }
 
-async function readTextFileIfExists(
+async function getFileIfExists(
   dir: FsDirectoryHandleLike,
   filename: string,
-): Promise<string | null> {
+): Promise<Awaited<ReturnType<FsFileHandleLike['getFile']>> | null> {
   try {
     const handle = await dir.getFileHandle(filename)
-    const file = await handle.getFile()
-    return await file.text()
+    return await handle.getFile()
   } catch (err) {
     if (isNotFoundError(err)) return null
     throw err
   }
+}
+
+async function readTextFileIfExists(
+  dir: FsDirectoryHandleLike,
+  filename: string,
+): Promise<string | null> {
+  const file = await getFileIfExists(dir, filename)
+  return file ? file.text() : null
 }
 
 async function writeFileAtomic(
@@ -124,17 +145,36 @@ async function writeFileAtomic(
   content: string | Uint8Array,
 ): Promise<void> {
   const handle = await dir.getFileHandle(filename, { create: true })
-  const writable = await handle.createWritable()
   try {
-    await writable.write(content)
-  } finally {
+    const writable = await handle.createWritable()
+    try {
+      await writable.write(content)
+    } catch (err) {
+      // Closing would replace the file by the part that got through.
+      await writable.abort?.().catch(() => undefined)
+      throw err
+    }
     await writable.close()
+  } catch (err) {
+    // Do not leave a new, empty file behind on every retry.
+    const file = await handle.getFile().catch(() => null)
+    if (file?.size === 0) await dir.removeEntry?.(filename).catch(() => undefined)
+    throw err
   }
 }
 
-function formatConflictFilename(date = new Date()): string {
+/** A name for keeping another version next to the board, never one that is already taken. */
+async function unusedCopyFilename(
+  dir: FsDirectoryHandleLike,
+  kind: 'conflict' | 'unreadable',
+  date = new Date(),
+): Promise<string> {
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `board.conflict-${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}.auf.json`
+  const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
+  for (let n = 1; ; n += 1) {
+    const name = `board.${kind}-${stamp}${n > 1 ? `-${n}` : ''}.auf.json`
+    if (!(await getFileIfExists(dir, name))) return name
+  }
 }
 
 function extractAssetFilename(uri: string): string | null {
@@ -202,14 +242,9 @@ export class FileSystemWorkspaceAdapter implements WorkspaceStorageAdapter {
       if (!filename) continue
 
       // Content-addressed immutability: skip if file already exists on disk (zero redundant cloud sync)
-      let alreadyExists = false
-      try {
-        await assetsDir.getFileHandle(filename)
-        alreadyExists = true
-      } catch (err) {
-        if (!isNotFoundError(err)) throw err
-      }
-      if (alreadyExists) continue
+      // An empty file is what a failed write leaves behind.
+      const existing = await getFileIfExists(assetsDir, filename)
+      if (existing && existing.size > 0) continue
 
       const resolved = await resolveAssetBytesForPack(uri, this.assets)
       if (!resolved) continue
@@ -260,7 +295,7 @@ export class FileSystemWorkspaceAdapter implements WorkspaceStorageAdapter {
     if (!raw) return null
     const parsed = parseStoryboardDocument(raw)
     if (!parsed.ok) {
-      throw new Error(parsed.reason || `Invalid ${FOLDER_BOARD_FILENAME}`)
+      throw new UnreadableBoardFileError(this.label, parsed.reason)
     }
     const revision = await computeDocumentRevision(raw, parsed.doc.updatedAt)
     await this.hydrateAssetsFromFolder(parsed.doc)
@@ -332,15 +367,17 @@ export class FileSystemWorkspaceAdapter implements WorkspaceStorageAdapter {
     await this.syncAssetsToFolder(preparedDoc)
 
     // Safe LWW conflict detection against external Dropbox/iCloud/Git edits on disk
-    const existingDiskRaw = await readTextFileIfExists(this.root, FOLDER_BOARD_FILENAME)
-    if (existingDiskRaw) {
+    let unreadableCopyPath: string | undefined
+    const existingFile = await getFileIfExists(this.root, FOLDER_BOARD_FILENAME)
+    const existingDiskRaw = await existingFile?.text()
+    if (existingFile && existingDiskRaw) {
       const diskRev = await computeDocumentRevision(existingDiskRaw, Date.now())
       const syncState = await this.readSyncState()
       const baselineRev = expectedBaseRev ?? syncState?.rev
-      if (baselineRev && diskRev.rev !== baselineRev && diskRev.rev !== nextRevision.rev) {
+      if (diskRev.rev !== baselineRev && diskRev.rev !== nextRevision.rev) {
         const parsedDisk = parseStoryboardDocument(existingDiskRaw)
         if (parsedDisk.ok) {
-          const conflictFilename = formatConflictFilename()
+          const conflictFilename = await unusedCopyFilename(this.root, 'conflict')
           const conflictTitle = `${preparedDoc.title || 'Untitled'} (Conflict Copy ${formatConflictTimestamp()})`
           const conflictDoc: StoryboardDocument = {
             ...preparedDoc,
@@ -364,6 +401,13 @@ export class FileSystemWorkspaceAdapter implements WorkspaceStorageAdapter {
             projects: [toProjectSummary(parsedDisk.doc, diskRev.rev)],
           }
         }
+        // Keep the exact bytes: they may still be repaired by hand. If that fails, so does the save.
+        unreadableCopyPath = await unusedCopyFilename(this.root, 'unreadable')
+        await writeFileAtomic(
+          this.root,
+          unreadableCopyPath,
+          new Uint8Array(await existingFile.arrayBuffer()),
+        )
       }
     }
 
@@ -378,6 +422,7 @@ export class FileSystemWorkspaceAdapter implements WorkspaceStorageAdapter {
       status: 'saved',
       revision: nextRevision,
       projects: [toProjectSummary(preparedDoc, nextRevision.rev)],
+      ...(unreadableCopyPath ? { unreadableCopyPath } : {}),
     }
   }
 

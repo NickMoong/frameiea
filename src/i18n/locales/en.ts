@@ -584,6 +584,8 @@ export const EN_MESSAGES = {
   'storage.folderOpened': 'Opened local storyboard folder "{folder}".',
   'storage.folderLinked': 'Linked local folder "{folder}" for auto-save.',
   'storage.folderBindError': 'Could not link local folder.',
+  'storage.folderUnreadable': 'Could not link "{folder}": its {file} is damaged or from a newer version. Nothing was changed. Repair or move that file, then link again.',
+  'storage.unreadableCopied': 'The board file in the linked folder could not be read. It was kept as "{file}", and your current board was saved.',
   'storage.folderDisconnected': 'Disconnected local folder "{folder}" (saved to browser).',
   'storage.folderConnectedTitle': 'Auto-saving to "{folder}"',
   'storage.folderSectionTitle': 'Local Folder Sync (iCloud / Dropbox / Git)',
@@ -839,6 +841,12 @@ export const EN_MESSAGES = {
   'cloud.conflictToast': 'Remote edit detected — saved Safe LWW conflict copy.',
   'cloud.queuedToast': 'Offline — queued board for automatic sync on reconnect.',
   'cloud.syncError': 'Cloud sync failed.',
+  'cloud.noAddress': 'Enter the cloud workspace API address first.',
+  'cloud.assetRejected': 'The cloud refused an image or audio file (HTTP {status}). This board was not synced.',
+  'cloud.assetsMissing': 'Synced, but {count} image or audio file(s) could not be read in this browser and are missing in the cloud.',
+  'cloud.migrateFailedToast': '{failed} of {total} board(s) could not be uploaded to the cloud. Your local boards are unchanged.',
+  'cloud.migrateQueuedToast': 'Offline — queued {count} board(s) for automatic sync on reconnect.',
+  'cloud.queueFailedToast': '{count} queued board(s) could not be synced. They stay in the queue.',
 
   'e2ee.panelTitle': 'Zero-Knowledge E2EE Share (AES-256-GCM with Media)',
   'e2ee.panelDesc':

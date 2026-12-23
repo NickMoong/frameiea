@@ -16,8 +16,13 @@ export interface AuthSession {
 
 export interface LocalMigrationSummary {
   migrated: number
+  /** Boards that could not be read from this browser. */
   skipped: number
   failed: number
+  /** Boards waiting in the offline queue. */
+  queued: number
+  /** Images/audio of migrated boards that could not be read here, so they were not uploaded. */
+  missingAssets: number
 }
 
 export interface AuthAdapter {

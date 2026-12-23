@@ -89,7 +89,17 @@ export function CloudWorkspaceModal({ open, onClose }: CloudWorkspaceModalProps)
     setBusy(true)
     try {
       const res = await migrateLocalProjectsToCloud()
-      showToast(t('cloud.migratedToast', { count: res.migrated }))
+      const failed = res.failed + res.skipped
+      if (failed > 0) {
+        const total = failed + res.migrated + res.queued
+        showToast(t('cloud.migrateFailedToast', { failed, total }), 'error')
+      } else if (res.missingAssets > 0) {
+        showToast(t('cloud.assetsMissing', { count: res.missingAssets }), 'error')
+      } else if (res.queued > 0) {
+        showToast(t('cloud.migrateQueuedToast', { count: res.queued }))
+      } else {
+        showToast(t('cloud.migratedToast', { count: res.migrated }))
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('cloud.syncError'), 'error')
     } finally {

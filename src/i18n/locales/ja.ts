@@ -586,6 +586,8 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'storage.folderOpened': 'ローカルフォルダ「{folder}」を開きました。',
   'storage.folderLinked': 'ローカルフォルダ「{folder}」を自動保存に連携しました。',
   'storage.folderBindError': 'ローカルフォルダを連携できませんでした。',
+  'storage.folderUnreadable': 'フォルダ「{folder}」を連携できませんでした。{file} が破損しているか、新しいバージョンで作成されています。フォルダの内容は変更していません。ファイルを修復または移動してから、もう一度連携してください。',
+  'storage.unreadableCopied': '連携フォルダのボードファイルを読み込めなかったため、「{file}」として保管し、現在のボードを保存しました。',
   'storage.folderDisconnected': 'ローカルフォルダ「{folder}」の連携を解除しました。',
   'storage.folderConnectedTitle': '「{folder}」へ自動保存中',
   'storage.folderSectionTitle': 'ローカルフォルダ同期 (iCloud / Dropbox / Git)',
@@ -841,6 +843,12 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'cloud.conflictToast': '競合を検出 — Safe LWW競合コピーを作成しました。',
   'cloud.queuedToast': 'オフライン中 — 再接続時に自動同期するようキューへ保存しました。',
   'cloud.syncError': 'クラウド同期に失敗しました。',
+  'cloud.noAddress': '先にクラウドワークスペースAPIのアドレスを入力してください。',
+  'cloud.assetRejected': 'クラウドが画像または音声ファイルを受け付けませんでした（HTTP {status}）。このボードは同期されていません。',
+  'cloud.assetsMissing': '同期しましたが、画像または音声 {count} 件はこのブラウザで読み込めず、クラウドに保存されていません。',
+  'cloud.migrateFailedToast': '{total}件中{failed}件のボードをクラウドにアップロードできませんでした。ローカルのボードはそのままです。',
+  'cloud.migrateQueuedToast': 'オフライン中 — {count}件のボードを再接続時に自動同期するようキューへ保存しました。',
+  'cloud.queueFailedToast': '待機中のボード {count} 件を同期できませんでした。キューに残っています。',
 
   'e2ee.panelTitle': 'ゼロ知識E2EE暗号化共有（メディア込 AES-256-GCM）',
   'e2ee.panelDesc':

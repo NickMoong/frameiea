@@ -20,6 +20,7 @@ import {
   generateWithOpenAiCompatibleByok,
 } from '@/adapters/byokAiAdapter'
 import {
+  CloudSyncError,
   defaultCloudSyncAdapter,
   ensureVaultKey,
   loadCloudConfig,
@@ -31,7 +32,9 @@ import { generateCutViaComfyUI } from '@/adapters/comfyuiBridge'
 import { communityHubStore } from '@/adapters/communityHubStore'
 import {
   FileSystemWorkspaceAdapter,
+  FOLDER_BOARD_FILENAME,
   pickLocalWorkspaceDirectory,
+  UnreadableBoardFileError,
 } from '@/adapters/fileSystemWorkspace'
 import {
   formatConflictTimestamp,
@@ -39,7 +42,7 @@ import {
   isQuotaExceededError,
 } from '@/adapters/indexedDbWorkspace'
 import { projectLibraryStore, type ProjectLibraryItem } from '@/adapters/libraryStore'
-import type { AuthProvider } from '@/adapters/ports/authAdapter'
+import type { AuthProvider, LocalMigrationSummary } from '@/adapters/ports/authAdapter'
 import type {
   ProjectSummary,
   StorageBackendKind,
@@ -617,10 +620,11 @@ interface FrameieaState {
     opts?: { email?: string; displayName?: string },
   ) => Promise<void>
   signOutCloud: () => Promise<void>
-  syncActiveBoardToCloud: () => Promise<'saved' | 'conflict_copied' | 'queued' | 'error'>
-  migrateLocalProjectsToCloud: (
-    projectIds?: string[],
-  ) => Promise<{ migrated: number; skipped: number }>
+  /** `partial`: synced, but without images that could not be read here (already reported). */
+  syncActiveBoardToCloud: () => Promise<
+    'saved' | 'partial' | 'conflict_copied' | 'queued' | 'error'
+  >
+  migrateLocalProjectsToCloud: (projectIds?: string[]) => Promise<LocalMigrationSummary>
   flushCloudQueue: () => Promise<void>
   refreshCloudProjects: () => Promise<void>
 }
@@ -668,6 +672,16 @@ const knownRevs = new Map<string, string>()
 
 function rememberRev(kind: StorageBackendKind, docId: string, rev: string | null | undefined): void {
   if (rev) knownRevs.set(`${kind}:${docId}`, rev)
+}
+
+function describeCloudError(err: unknown, lang: Lang): string {
+  if (err instanceof CloudSyncError) {
+    if (err.code === 'no_address') return t(lang, 'cloud.noAddress')
+    if (err.code === 'asset_rejected') {
+      return t(lang, 'cloud.assetRejected', { status: err.httpStatus ?? 0 })
+    }
+  }
+  return err instanceof Error ? err.message : t(lang, 'cloud.syncError')
 }
 
 /** True when two boards differ in nothing but their timestamp. */
@@ -796,6 +810,12 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         markSaveSucceeded()
         if (result.status === 'saved') {
           rememberRev(adapter.kind, docToSave.id, result.revision.rev)
+          if (result.unreadableCopyPath) {
+            get().showToast(
+              t(get().lang, 'storage.unreadableCopied', { file: result.unreadableCopyPath }),
+              'error',
+            )
+          }
           set((state) => ({
             ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
             ...(state.doc.id === docToSave.id
@@ -808,6 +828,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         } else {
           // Safe LWW conflict detected: preserve conflict copy and notify user without data loss
           rememberRev(adapter.kind, docToSave.id, result.latestRemoteRevision.rev)
+          rememberRev(adapter.kind, result.latestRemoteDoc.id, result.latestRemoteRevision.rev)
           const lang = get().lang
           get().showToast(
             t(lang, 'storage.conflictCopied', {
@@ -1214,7 +1235,14 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         return true
       } catch (err) {
         get().showToast(
-          err instanceof Error ? err.message : t(get().lang, 'storage.folderBindError'),
+          err instanceof UnreadableBoardFileError
+            ? t(get().lang, 'storage.folderUnreadable', {
+                folder: err.folder,
+                file: FOLDER_BOARD_FILENAME,
+              })
+            : err instanceof Error
+              ? err.message
+              : t(get().lang, 'storage.folderBindError'),
           'error',
         )
         return false
@@ -2427,23 +2455,25 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       try {
         const res = await defaultCloudSyncAdapter.saveProject(doc)
         const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        const missing = res.status === 'saved' ? (res.missingAssetCount ?? 0) : 0
         set({
           cloudProjects: res.projects,
           pendingCloudOps: queue.length,
-          cloudSyncStatus: 'synced',
+          cloudSyncStatus: missing > 0 ? 'error' : 'synced',
         })
-        return res.status === 'conflict_copied' ? 'conflict_copied' : 'saved'
+        if (missing > 0) {
+          get().showToast(t(get().lang, 'cloud.assetsMissing', { count: missing }), 'error')
+          return 'partial'
+        }
+        return res.status
       } catch (err) {
         const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
-        if (queue.length > 0) {
+        if (err instanceof CloudSyncError && err.code === 'offline') {
           set({ pendingCloudOps: queue.length, cloudSyncStatus: 'offline_queued' })
           return 'queued'
         }
-        set({ cloudSyncStatus: 'error' })
-        get().showToast(
-          err instanceof Error ? err.message : t(get().lang, 'cloud.syncError'),
-          'error',
-        )
+        set({ pendingCloudOps: queue.length, cloudSyncStatus: 'error' })
+        get().showToast(describeCloudError(err, get().lang), 'error')
         return 'error'
       }
     },
@@ -2453,22 +2483,37 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       try {
         const summary = await progressiveAuthAdapter.migrateLocalProjects(projectIds ?? [])
         const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
-        set({ cloudProjects, cloudSyncStatus: 'synced' })
+        const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        const incomplete = summary.failed + summary.skipped + summary.missingAssets > 0
+        set({
+          cloudProjects,
+          pendingCloudOps: queue.length,
+          cloudSyncStatus: incomplete ? 'error' : summary.queued > 0 ? 'offline_queued' : 'synced',
+        })
         return summary
       } catch (err) {
         set({ cloudSyncStatus: 'error' })
-        throw err
+        throw new Error(describeCloudError(err, get().lang))
       }
     },
 
     flushCloudQueue: async () => {
       const result = await defaultCloudSyncAdapter.flushOfflineQueue()
       const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
-      set({
-        cloudProjects,
-        pendingCloudOps: result.remaining,
-        cloudSyncStatus: result.remaining > 0 ? 'offline_queued' : 'synced',
-      })
+      set({ cloudProjects, pendingCloudOps: result.remaining })
+      if (result.failed > 0 || result.missingAssets > 0) {
+        set({ cloudSyncStatus: 'error' })
+        get().showToast(
+          result.failed > 0
+            ? t(get().lang, 'cloud.queueFailedToast', { count: result.failed })
+            : t(get().lang, 'cloud.assetsMissing', { count: result.missingAssets }),
+          'error',
+        )
+      } else if (result.remaining > 0) {
+        set({ cloudSyncStatus: 'offline_queued' })
+      } else if (result.flushed > 0) {
+        set({ cloudSyncStatus: 'synced' })
+      }
     },
   }
 })

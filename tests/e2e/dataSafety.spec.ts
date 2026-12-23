@@ -137,3 +137,138 @@ test('long webtoons export without blank slices', async ({ page }, testInfo) => 
   }
   expect(blank).toEqual([])
 })
+
+test('a damaged board file in a linked folder is kept, on a real file system', async ({ page }) => {
+  // The browser's private file system has the same folder handles as a folder picked by the user.
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      showDirectoryPicker: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle('My folder', { create: true }),
+    })
+  })
+  const listFiles = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('My folder', { create: true })
+      const files: Record<string, string> = {}
+      for await (const entry of (dir as unknown as { values(): AsyncIterable<FileSystemHandle> }).values()) {
+        if (entry.kind === 'file') files[entry.name] = await (await (entry as FileSystemFileHandle).getFile()).text()
+      }
+      return files
+    })
+  const damageBoard = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory()
+      const dir = await root.getDirectoryHandle('My folder', { create: true })
+      const file = await dir.getFileHandle('board.auf.json', { create: true })
+      const writable = await file.createWritable()
+      await writable.write('{"title": "Cut o')
+      await writable.close()
+    })
+  const linkFolder = async () => {
+    const projects = await openProjects(page)
+    await projects.getByRole('button', { name: 'Link Local Folder' }).click()
+  }
+
+  await openStudio(page)
+  await damageBoard()
+  await linkFolder()
+  await expect(page.getByRole('status').filter({ hasText: 'Could not link "My folder"' })).toBeVisible()
+  expect(await listFiles()).toEqual({ 'board.auf.json': '{"title": "Cut o' })
+  await page.keyboard.press('Escape')
+
+  await page.evaluate(async () => {
+    await (await navigator.storage.getDirectory()).removeEntry('My folder', { recursive: true })
+  })
+  await linkFolder()
+  await expect.poll(async () => Object.keys(await listFiles())).toEqual(['board.auf.json'])
+  await damageBoard()
+  await page.getByRole('textbox', { name: 'Board title' }).fill('Edited afterwards')
+  await expect(page.getByRole('status').filter({ hasText: 'board.unreadable-' })).toBeVisible()
+  await expect(saveStatus(page)).toHaveAttribute('data-save-status', 'saved')
+  const { 'board.auf.json': saved, ...copies } = await listFiles()
+  expect(saved).toContain('Edited afterwards')
+  expect(Object.values(copies)).toEqual(['{"title": "Cut o'])
+})
+
+test('the cloud window reports boards whose images did not arrive', async ({ page }) => {
+  let assetStatus = 413
+  const stored: unknown[] = []
+  await page.route('https://cloud.test/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (path === '/auth/session') {
+      return route.fulfill({ headers, json: { session: { uid: 'u1', provider: 'github', displayName: 'Tester' } } })
+    }
+    if (path.startsWith('/assets/')) return route.fulfill({ status: assetStatus, headers })
+    if (request.method() === 'PUT') stored.push(request.postDataJSON().summary)
+    return route.fulfill({ headers, json: { projects: stored } })
+  })
+
+  await openStudio(page)
+  const board = {
+    formatVersion: 2,
+    id: 'sb_with_image',
+    projectId: 'p',
+    title: 'Board with image',
+    preset: 'standard',
+    fps: 24,
+    defaultAspectRatio: '16:9',
+    updatedAt: 1735689600000,
+    cuts: [
+      {
+        id: 'cut_1',
+        order: 0,
+        narrative: { act: 'intro', action: '', dialogue: '', narration: '', sfx: '', caption: '' },
+        direction: { shotSize: 'CU', cameraAngle: 'Low', cameraMove: 'Static', durationMs: 2000, aspectRatio: '16:9' },
+        refs: [],
+        visuals: {
+          candidates: [
+            {
+              id: 'take-1',
+              kind: 'image',
+              url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+              source: 'upload',
+              createdAt: 1,
+            },
+          ],
+          overlays: [],
+        },
+      },
+    ],
+  }
+  const projects = await openProjects(page)
+  await projects.locator('input[type="file"][accept*=".auf.json"]').setInputFiles({
+    name: 'image.auf.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(board)),
+  })
+  await expect(page.getByRole('textbox', { name: 'Board title' })).toHaveValue('Board with image')
+  await expect(saveStatus(page)).toHaveAttribute('data-save-status', 'saved')
+  // Opened from storage, the board refers to its image instead of containing it.
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Board title' })).toHaveValue('Board with image')
+
+  await page.getByRole('button', { name: 'More options' }).click()
+  await page.getByTestId('menu-advanced-toggle').click()
+  await page.getByTestId('menu-cloud-workspace-btn').click()
+  const cloud = page.getByTestId('cloud-workspace-modal')
+  const message = (text: string | RegExp) => page.getByRole('status').filter({ hasText: text })
+  await cloud.getByTestId('cloud-mode-remote').click()
+  await cloud.getByTestId('cloud-api-url-input').fill('https://cloud.test')
+  await cloud.getByTestId('auth-signin-github').click()
+  await expect(cloud.getByTestId('auth-signout-btn')).toBeVisible()
+
+  await cloud.getByTestId('cloud-sync-now-btn').click()
+  await expect(message('HTTP 413')).toBeVisible()
+  expect(stored).toHaveLength(0)
+  await cloud.getByTestId('cloud-migrate-local-btn').click()
+  await expect(message(/1 of \d board\(s\) could not be uploaded/)).toBeVisible()
+
+  assetStatus = 200
+  await cloud.getByTestId('cloud-sync-now-btn').click()
+  await expect(message('Synced board to Cloud')).toBeVisible()
+  expect(stored).toContainEqual(expect.objectContaining({ title: 'Board with image' }))
+})

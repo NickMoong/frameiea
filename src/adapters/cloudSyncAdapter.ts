@@ -71,6 +71,21 @@ export interface CloudEndpointConfig {
   authToken?: string
 }
 
+export type CloudSyncErrorCode = 'offline' | 'no_address' | 'asset_rejected'
+
+/** A cloud failure the app explains in the user's language. */
+export class CloudSyncError extends Error {
+  readonly code: CloudSyncErrorCode
+  readonly httpStatus?: number
+
+  constructor(code: CloudSyncErrorCode, message: string, httpStatus?: number) {
+    super(message)
+    this.name = 'CloudSyncError'
+    this.code = code
+    this.httpStatus = httpStatus
+  }
+}
+
 export interface QueuedCloudEdit {
   docId: string
   doc: StoryboardDocument
@@ -228,6 +243,14 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
     this.config = next
   }
 
+  /** Base URL of the chosen server, or null for the local sandbox. Throws if the server has no address. */
+  getRemoteBaseUrl(): string | null {
+    if (this.config.mode !== 'remote_http') return null
+    const base = this.config.apiBaseUrl.trim().replace(/\/+$/, '')
+    if (!base) throw new CloudSyncError('no_address', 'No cloud server address is set.')
+    return base
+  }
+
   private async readSandbox(): Promise<CloudSandboxState> {
     const raw = await this.kv.get<CloudSandboxState>(CLOUD_SANDBOX_KV_KEY)
     if (raw && typeof raw === 'object' && raw.records && raw.assets) {
@@ -252,28 +275,40 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
     return next
   }
 
-  async flushOfflineQueue(): Promise<{ flushed: number; remaining: number; conflicts: number }> {
-    if (!this.isOnlineFn()) {
-      const queue = await this.getOfflineQueue()
-      return { flushed: 0, remaining: queue.length, conflicts: 0 }
-    }
+  private async dequeue(edit: QueuedCloudEdit): Promise<void> {
     const queue = await this.getOfflineQueue()
-    if (queue.length === 0) return { flushed: 0, remaining: 0, conflicts: 0 }
+    await this.kv.set(
+      CLOUD_OFFLINE_QUEUE_KEY,
+      queue.filter((q) => q.docId !== edit.docId || q.queuedAt !== edit.queuedAt),
+    )
+  }
 
-    let flushed = 0
-    let conflicts = 0
-    const failed: QueuedCloudEdit[] = []
-    for (const item of queue) {
+  /** Sends what is waiting. Boards that fail stay queued. */
+  async flushOfflineQueue(): Promise<{
+    flushed: number
+    failed: number
+    remaining: number
+    conflicts: number
+    missingAssets: number
+  }> {
+    const result = { flushed: 0, failed: 0, conflicts: 0, missingAssets: 0 }
+    const queue = await this.getOfflineQueue()
+    if (!this.isOnlineFn()) return { ...result, remaining: queue.length }
+
+    for (const { docId } of queue) {
+      // Look again: the board may have been synced or queued anew while the others were sent.
+      const item = (await this.getOfflineQueue()).find((q) => q.docId === docId)
+      if (!item) continue
       try {
         const res = await this.saveProject(item.doc, item.expectedBaseRev)
-        if (res.status === 'conflict_copied') conflicts += 1
-        flushed += 1
+        result.flushed += 1
+        if (res.status === 'conflict_copied') result.conflicts += 1
+        else result.missingAssets += res.missingAssetCount ?? 0
       } catch {
-        failed.push(item)
+        result.failed += 1
       }
     }
-    await this.kv.set(CLOUD_OFFLINE_QUEUE_KEY, failed)
-    return { flushed, remaining: failed.length, conflicts }
+    return { ...result, remaining: (await this.getOfflineQueue()).length }
   }
 
   private authHeaders(): Record<string, string> {
@@ -332,21 +367,27 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
     return parsed.ok ? parsed.doc : null
   }
 
+  /**
+   * Stores the board's images and audio in `target`: the sandbox, or the server at that base URL.
+   * Throws when one is refused. Returns how many could not be read in this browser.
+   */
   private async uploadReferencedAssets(
     doc: StoryboardDocument,
     encryptAssets: boolean,
-    sandbox?: CloudSandboxState,
-  ): Promise<void> {
-    const uris = collectReferencedAssetUris(doc)
-    if (uris.length === 0) return
-
-    for (const uri of uris) {
-      const resolved = await resolveAssetBytesForPack(uri, this.assets)
-      if (!resolved) continue
+    target: CloudSandboxState | string,
+  ): Promise<number> {
+    let missing = 0
+    for (const uri of collectReferencedAssetUris(doc)) {
       const shaKey = uri.replace(/^auf-asset:\/\/assets\//, '').replace(/\.[^.]+$/, '')
+      if (typeof target !== 'string' && target.assets[shaKey]) continue
 
-      if (this.config.mode === 'local_sandbox' && sandbox) {
-        if (sandbox.assets[shaKey]) continue
+      const resolved = await resolveAssetBytesForPack(uri, this.assets).catch(() => null)
+      if (!resolved) {
+        missing += 1
+        continue
+      }
+
+      if (typeof target !== 'string') {
         let bytesToStore = resolved.bytes
         if (encryptAssets) {
           if (!this.config.vaultKeyBase64Url) {
@@ -355,12 +396,12 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
           const enc = await encryptBytesE2ee(resolved.bytes, this.config.vaultKeyBase64Url)
           bytesToStore = enc.envelopeBytes
         }
-        sandbox.assets[shaKey] = {
+        target.assets[shaKey] = {
           mime: resolved.mime,
           encrypted: encryptAssets,
           dataBase64Url: bytesToBase64Url(bytesToStore),
         }
-      } else if (this.config.mode === 'remote_http' && this.config.apiBaseUrl) {
+      } else {
         let bytesToSend = resolved.bytes
         if (encryptAssets) {
           if (!this.config.vaultKeyBase64Url) {
@@ -371,8 +412,7 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
         }
         const copy = new Uint8Array(bytesToSend.byteLength)
         copy.set(bytesToSend)
-        const base = this.config.apiBaseUrl.replace(/\/+$/, '')
-        await this.fetchImpl(`${base}/assets/${encodeURIComponent(shaKey)}`, {
+        const res = await this.fetchImpl(`${target}/assets/${encodeURIComponent(shaKey)}`, {
           method: 'PUT',
           headers: {
             ...this.authHeaders(),
@@ -383,8 +423,16 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
             type: encryptAssets ? 'application/octet-stream' : resolved.mime,
           }),
         })
+        if (!res.ok) {
+          throw new CloudSyncError(
+            'asset_rejected',
+            `Cloud upload of an image or audio file failed (HTTP ${res.status}).`,
+            res.status,
+          )
+        }
       }
     }
+    return missing
   }
 
   private async restoreReferencedAssetsFromSandbox(
@@ -409,8 +457,8 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
   }
 
   async listProjects(): Promise<ProjectSummary[]> {
-    if (this.config.mode === 'remote_http' && this.config.apiBaseUrl) {
-      const base = this.config.apiBaseUrl.replace(/\/+$/, '')
+    const base = this.getRemoteBaseUrl()
+    if (base) {
       const res = await this.fetchImpl(`${base}/projects`, {
         method: 'GET',
         headers: this.authHeaders(),
@@ -426,8 +474,8 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
   }
 
   async loadProject(id: string): Promise<LoadedWorkspaceDocument | null> {
-    if (this.config.mode === 'remote_http' && this.config.apiBaseUrl) {
-      const base = this.config.apiBaseUrl.replace(/\/+$/, '')
+    const base = this.getRemoteBaseUrl()
+    if (base) {
       const res = await this.fetchImpl(`${base}/projects/${encodeURIComponent(id)}`, {
         method: 'GET',
         headers: this.authHeaders(),
@@ -453,6 +501,7 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
     doc: StoryboardDocument,
     expectedBaseRev?: string,
   ): Promise<SaveDocumentResult> {
+    const base = this.getRemoteBaseUrl()
     if (!this.isOnlineFn()) {
       await this.enqueueOfflineEdit({
         docId: doc.id,
@@ -460,16 +509,29 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
         expectedBaseRev,
         queuedAt: Date.now(),
       })
-      throw new Error('Offline — edit queued for automatic cloud sync when reconnected.')
+      throw new CloudSyncError(
+        'offline',
+        'Offline — edit queued for automatic cloud sync when reconnected.',
+      )
     }
+    const queued = (await this.getOfflineQueue()).find((q) => q.docId === doc.id)
+    const result = await this.writeProject(doc, expectedBaseRev, base)
+    // The cloud holds this version now. Sending the queued older one later would undo it.
+    if (queued) await this.dequeue(queued)
+    return result
+  }
 
+  private async writeProject(
+    doc: StoryboardDocument,
+    expectedBaseRev: string | undefined,
+    base: string | null,
+  ): Promise<SaveDocumentResult> {
     const serializedForRev = serializeStoryboardDocument(doc, { pretty: false })
     const nextRevision = await computeDocumentRevision(serializedForRev, doc.updatedAt)
     const encoded = await this.encodeRecordPayload(doc)
 
-    if (this.config.mode === 'remote_http' && this.config.apiBaseUrl) {
-      await this.uploadReferencedAssets(doc, encoded.encrypted)
-      const base = this.config.apiBaseUrl.replace(/\/+$/, '')
+    if (base) {
+      const missing = await this.uploadReferencedAssets(doc, encoded.encrypted, base)
       const summary = toProjectSummary(doc, nextRevision.rev)
       const res = await this.fetchImpl(`${base}/projects/${encodeURIComponent(doc.id)}`, {
         method: 'PUT',
@@ -515,7 +577,12 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
         throw new Error(`Cloud sync failed (HTTP ${res.status}).`)
       }
       const projects = await this.listProjects()
-      return { status: 'saved', revision: nextRevision, projects }
+      return {
+        status: 'saved',
+        revision: nextRevision,
+        projects,
+        ...(missing > 0 ? { missingAssetCount: missing } : {}),
+      }
     }
 
     // Local E2EE Cloud Sandbox transport
@@ -560,7 +627,7 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
       }
     }
 
-    await this.uploadReferencedAssets(doc, encoded.encrypted, sandbox)
+    const missing = await this.uploadReferencedAssets(doc, encoded.encrypted, sandbox)
     sandbox.records[doc.id] = {
       id: doc.id,
       summary: toProjectSummary(doc, nextRevision.rev),
@@ -573,12 +640,17 @@ export class CloudSyncWorkspaceAdapter implements WorkspaceStorageAdapter {
     const projects = Object.values(sandbox.records)
       .map((r) => r.summary)
       .sort((a, b) => b.updatedAt - a.updatedAt)
-    return { status: 'saved', revision: nextRevision, projects }
+    return {
+      status: 'saved',
+      revision: nextRevision,
+      projects,
+      ...(missing > 0 ? { missingAssetCount: missing } : {}),
+    }
   }
 
   async deleteProject(id: string): Promise<ProjectSummary[]> {
-    if (this.config.mode === 'remote_http' && this.config.apiBaseUrl) {
-      const base = this.config.apiBaseUrl.replace(/\/+$/, '')
+    const base = this.getRemoteBaseUrl()
+    if (base) {
       await this.fetchImpl(`${base}/projects/${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: this.authHeaders(),
@@ -704,28 +776,29 @@ export class ProgressiveAuthAdapter implements AuthAdapter {
    */
   async migrateLocalProjects(projectIds: string[]): Promise<LocalMigrationSummary> {
     const adapter = this.getCloudSync()
+    adapter.getRemoteBaseUrl() // Without an address every single board would fail.
     const ids =
       projectIds.length > 0
         ? projectIds
         : (await this.localWorkspace.listProjects()).map((p) => p.id)
 
-    let migrated = 0
-    let skipped = 0
-    let failed = 0
+    const summary = { migrated: 0, skipped: 0, failed: 0, queued: 0, missingAssets: 0 }
     for (const id of ids) {
-      const loaded = await this.localWorkspace.loadProject(id)
-      if (!loaded) {
-        skipped += 1
-        continue
-      }
       try {
-        await adapter.saveProject(loaded.doc)
-        migrated += 1
-      } catch {
-        failed += 1
+        const loaded = await this.localWorkspace.loadProject(id)
+        if (!loaded) {
+          summary.skipped += 1
+          continue
+        }
+        const res = await adapter.saveProject(loaded.doc)
+        summary.migrated += 1
+        if (res.status === 'saved') summary.missingAssets += res.missingAssetCount ?? 0
+      } catch (err) {
+        if (err instanceof CloudSyncError && err.code === 'offline') summary.queued += 1
+        else summary.failed += 1
       }
     }
-    return { migrated, skipped, failed }
+    return summary
   }
 }
 

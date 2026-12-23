@@ -44,6 +44,10 @@ export type SaveDocumentResult =
       status: 'saved'
       revision: DocumentRevision
       projects: ProjectSummary[]
+      /** Referenced images/audio whose bytes could not be read here, so they were not stored. */
+      missingAssetCount?: number
+      /** Where the previous, unreadable board file was kept before this save replaced it. */
+      unreadableCopyPath?: string
     }
   | {
       /**

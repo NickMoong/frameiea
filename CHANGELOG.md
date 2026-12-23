@@ -45,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invisible delete buttons in the outline reacted to taps on phones.
 - Typing 4.5 into a duration field gave 4.0.
 - A window that could not be downloaded replaced the whole studio with the error screen.
+- A damaged `board.auf.json` in a linked folder was overwritten by the next save. It is now kept unchanged as `board.unreadable-<time>.auf.json`, and a folder with such a file is not linked.
+- A linked folder without sync information could have its board overwritten, and two conflict copies within one second replaced each other.
+- An image that was only partly written to a linked folder was never written again.
+- Cloud sync reported success although the server had refused an image, an image could not be read, or no server address was set.
+- "Migrate Local Boards" did not mention boards that failed or were only queued.
+- A cloud error was shown as "queued" while another board was waiting, and the queue could replace a newer synced board by an older one.
 
 ---
 

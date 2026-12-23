@@ -586,6 +586,8 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'storage.folderOpened': '로컬 스토리보드 폴더 "{folder}"을 열었습니다.',
   'storage.folderLinked': '로컬 폴더 "{folder}"을 자동저장으로 연결했습니다.',
   'storage.folderBindError': '로컬 폴더를 연결하지 못했습니다.',
+  'storage.folderUnreadable': '"{folder}" 폴더를 연결하지 못했습니다. {file} 파일이 손상되었거나 더 새로운 버전에서 만들어졌습니다. 폴더 내용은 바꾸지 않았습니다. 파일을 고치거나 옮긴 뒤 다시 연결해 주세요.',
+  'storage.unreadableCopied': '연결된 폴더의 보드 파일을 읽을 수 없어 "{file}"(으)로 보존하고 현재 보드를 저장했습니다.',
   'storage.folderDisconnected': '로컬 폴더 "{folder}" 연결을 해제했습니다 (브라우저 저장으로 전환).',
   'storage.folderConnectedTitle': '"{folder}" 폴더 자동저장 중',
   'storage.folderSectionTitle': '로컬 폴더 동기화 (iCloud / Dropbox / Git)',
@@ -841,6 +843,12 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'cloud.conflictToast': '원격 변경 감지 — 덮어쓰지 않고 Safe LWW 충돌 사본을 생성했습니다.',
   'cloud.queuedToast': '오프라인 상태 — 재연결 시 자동 동기화되도록 대기열에 저장했습니다.',
   'cloud.syncError': '클라우드 동기화에 실패했습니다.',
+  'cloud.noAddress': '클라우드 워크스페이스 API 주소를 먼저 입력해 주세요.',
+  'cloud.assetRejected': '클라우드가 이미지 또는 오디오 파일을 받지 않았습니다(HTTP {status}). 이 보드는 동기화되지 않았습니다.',
+  'cloud.assetsMissing': '동기화했지만 이미지 또는 오디오 {count}개는 이 브라우저에서 읽지 못해 클라우드에 올리지 못했습니다.',
+  'cloud.migrateFailedToast': '보드 {total}개 중 {failed}개를 클라우드에 올리지 못했습니다. 로컬 보드는 그대로 있습니다.',
+  'cloud.migrateQueuedToast': '오프라인 상태 — 보드 {count}개를 재연결 시 자동 동기화되도록 대기열에 저장했습니다.',
+  'cloud.queueFailedToast': '대기 중인 보드 {count}개를 동기화하지 못했습니다. 대기열에 그대로 남아 있습니다.',
 
   'e2ee.panelTitle': '영지식 E2EE 암호화 공유 (미디어 포함 AES-256-GCM)',
   'e2ee.panelDesc':
