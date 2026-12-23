@@ -80,7 +80,7 @@ describe('importing a file', () => {
   it('creates no false conflict copy when the import is undone', async () => {
     const studio = await openStudio()
     studio.state().setTitle('A1')
-    studio.state().setTitle('A2')
+    studio.state().updateDocMeta({ title: 'A2' })
     await savesSettled()
     await studio.state().importDocument(createPresetDocument('film', 'Imported', 'en'))
     await savesSettled()

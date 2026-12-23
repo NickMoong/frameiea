@@ -33,6 +33,7 @@ import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
 import { resolvePublicUrl } from '@/config/publicUrl'
 import { SITE_CONFIG } from '@/config/site'
 import { FRAMEIEA_FORMATS, getFormatDisplay, getFormatMeta } from '@/core/formats'
+import { moveFocusWithArrows } from '@/core/keyboard'
 import { getReviewComments } from '@/core/review'
 import { SUPPORTED_LANGS, type MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
@@ -105,6 +106,7 @@ export function TopBar({
     undo,
     redo,
     showToast,
+    showUndoToast,
   } = useFrameieaStore()
   const { t } = useT()
   const fsSupported = isFileSystemAccessSupported()
@@ -140,6 +142,16 @@ export function TopBar({
     }
   }, [darkMode])
 
+  /** Closes the open menu and puts focus back on its button, where the next window returns it. */
+  const closeMenus = () => {
+    const openMenu = formatMenuOpen ? formatMenuRef : langMenuOpen ? langMenuRef : moreMenuRef
+    openMenu.current?.querySelector('button')?.focus()
+    setFormatMenuOpen(false)
+    setLangMenuOpen(false)
+    setMoreMenuOpen(false)
+    setAdvancedMenuOpen(false)
+  }
+
   useEffect(() => {
     if (!formatMenuOpen && !langMenuOpen && !moreMenuOpen) return
     const onPointerDown = (e: MouseEvent) => {
@@ -159,10 +171,7 @@ export function TopBar({
         e.preventDefault()
         e.stopPropagation()
         e.stopImmediatePropagation()
-        setFormatMenuOpen(false)
-        setLangMenuOpen(false)
-        setMoreMenuOpen(false)
-        setAdvancedMenuOpen(false)
+        closeMenus()
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -180,15 +189,15 @@ export function TopBar({
     const meta = getFormatMeta(formatId)
     const display = getFormatDisplay(meta, lang)
     setActiveFormat(formatId)
-    setFormatMenuOpen(false)
+    closeMenus()
     trackEvent('format_switch', { format: formatId })
     showToast(t('format.switchToast', { label: display.label }))
   }
 
   const handleApplyAll = () => {
     applyFormatToAllCuts(activeFormat)
-    setFormatMenuOpen(false)
-    showToast(t('format.applyAllDone', { label: activeDisplay.label }))
+    closeMenus()
+    showUndoToast(t('format.applyAllDone', { label: activeDisplay.label }))
   }
 
   const handleCopyShareLink = async () => {
@@ -223,7 +232,7 @@ export function TopBar({
           onClick={() => setLeftRailOpen(!leftRailOpen)}
           title={`${t('rail.outline')} ([)`}
           aria-label={t('rail.outline')}
-          className={`shrink-0 rounded-lg p-1.5 transition ${
+          className={`tap shrink-0 rounded-lg p-1.5 transition ${
             leftRailOpen
               ? 'bg-brand-subtle text-brand'
               : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white'
@@ -235,7 +244,8 @@ export function TopBar({
         <button
           type="button"
           onClick={onGoHome}
-          title="Frameiea Home"
+          title={t('topbar.home')}
+          aria-label={t('topbar.home')}
           className="hidden items-center gap-2 rounded-lg px-1 py-0.5 font-semibold tracking-tight transition hover:bg-zinc-100 dark:hover:bg-zinc-800/80 sm:flex"
         >
           <img
@@ -260,13 +270,14 @@ export function TopBar({
             onClick={retrySave}
             title={t('topbar.retrySaveTitle')}
             aria-label={`${t('topbar.saveFailed')}. ${t('topbar.retrySaveTitle')}`}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white shadow hover:bg-red-500"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white shadow hover:bg-red-500"
           >
             <span aria-hidden="true">!</span>
             <span className="hidden sm:inline">{t('topbar.saveFailed')}</span>
           </button>
         ) : (
           <span
+            role="img"
             data-save-status={saveStatus}
             title={
               boundFolderName
@@ -286,7 +297,7 @@ export function TopBar({
           <span
             data-testid="bound-folder-badge"
             title={t('storage.folderBadgeTitle', { folder: boundFolderName })}
-            className="hidden max-w-[8rem] items-center gap-1 truncate rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 xl:inline-flex"
+            className="hidden max-w-[8rem] items-center gap-1 truncate rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 xl:inline-flex"
           >
             <FolderSync className="h-3 w-3 shrink-0" />
             <span className="truncate">{boundFolderName}</span>
@@ -297,20 +308,20 @@ export function TopBar({
           <button
             type="button"
             onClick={() => setReviewPinMode(false)}
-            className="hidden items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[10px] font-semibold text-white shadow hover:bg-indigo-500 sm:inline-flex"
+            className="hidden items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:bg-indigo-500 sm:inline-flex"
           >
             <span>{t('review.exitPinModeBtn')}</span>
           </button>
         )}
 
-        <div className="ml-0.5 hidden items-center gap-0.5 lg:flex">
+        <div className="ml-0.5 hidden items-center gap-0.5 md:flex">
           <button
             type="button"
             onClick={undo}
             disabled={past.length === 0}
             title={t('topbar.undo')}
             aria-label={t('topbar.undo')}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
+            className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
           >
             <Undo2 className="h-3.5 w-3.5" />
           </button>
@@ -320,7 +331,7 @@ export function TopBar({
             disabled={future.length === 0}
             title={t('topbar.redo')}
             aria-label={t('topbar.redo')}
-            className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
+            className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 disabled:opacity-30 dark:hover:bg-zinc-800"
           >
             <Redo2 className="h-3.5 w-3.5" />
           </button>
@@ -330,7 +341,7 @@ export function TopBar({
       {/* Center: Mode switcher + Format Projection Pill */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <nav
-          aria-label={t('mode.board')}
+          aria-label={t('topbar.viewModes')}
           className="flex items-center gap-0.5 rounded-xl border border-zinc-200 bg-zinc-100 p-0.5 dark:border-zinc-800 dark:bg-zinc-900"
         >
           {MODES.map((m, idx) => {
@@ -348,10 +359,10 @@ export function TopBar({
                 title={`${label} (${idx + 1})`}
                 aria-label={`${label} (${idx + 1})`}
                 aria-pressed={active}
-                className={`flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium transition sm:px-2 lg:px-2.5 ${
+                className={`tap flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium transition sm:px-2 lg:px-2.5 ${
                   active
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -362,7 +373,7 @@ export function TopBar({
         </nav>
 
         {/* Format Projection Switcher */}
-        <div ref={formatMenuRef} className="relative">
+        <div ref={formatMenuRef} onKeyDown={moveFocusWithArrows} className="relative">
           <button
             type="button"
             data-testid="format-projection-switcher"
@@ -371,7 +382,7 @@ export function TopBar({
             aria-label={t('format.projectionLabel')}
             aria-expanded={formatMenuOpen}
             aria-haspopup="menu"
-            className="flex items-center gap-1 rounded-lg border border-brand/35 bg-brand-subtle px-1.5 py-1 text-[11px] font-semibold text-brand transition hover:border-brand/60 sm:px-2 lg:px-2.5"
+            className="tap flex items-center gap-1 rounded-lg border border-brand/35 bg-brand-subtle px-1.5 py-1 text-[11px] font-semibold text-brand transition hover:border-brand/60 sm:px-2 lg:px-2.5"
           >
             <Ratio className="h-3.5 w-3.5 shrink-0" />
             <span className="lg:hidden">{activeMeta.shortBadge}</span>
@@ -386,7 +397,7 @@ export function TopBar({
               role="menu"
               className="fixed left-2 right-2 top-[52px] z-50 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:absolute sm:left-1/2 sm:right-auto sm:top-full sm:mt-1.5 sm:w-72 sm:-translate-x-1/2"
             >
-              <div className="flex items-center justify-between px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <div className="flex items-center justify-between px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 <span>{t('format.projectionLabel')}</span>
                 <span className="font-mono text-brand">{activeMeta.shortBadge}</span>
               </div>
@@ -413,11 +424,11 @@ export function TopBar({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                           <span className="truncate">{display.label}</span>
-                          <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                          <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                             {fmt.shortBadge}
                           </span>
                         </div>
-                        <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-zinc-500 dark:text-zinc-400">
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
                           {display.description}
                         </p>
                       </div>
@@ -464,7 +475,7 @@ export function TopBar({
           }}
           title={t('topbar.animatic')}
           aria-label={t('topbar.animatic')}
-          className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white xl:px-2"
+          className="tap flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800/80 dark:hover:text-white xl:px-2"
         >
           <Play className="h-3.5 w-3.5 shrink-0" />
           <span className="hidden whitespace-nowrap xl:inline">{t('topbar.animaticShort')}</span>
@@ -475,7 +486,7 @@ export function TopBar({
           onClick={onOpenExport}
           title={t('topbar.export')}
           aria-label={t('topbar.export')}
-          className="flex items-center gap-1.5 rounded-lg bg-brand px-2 py-1 text-xs font-medium text-white transition hover:bg-brand-hover lg:px-2.5"
+          className="tap flex items-center gap-1.5 rounded-lg bg-brand-solid px-2 py-1 text-xs font-medium text-white transition hover:bg-brand-solid-hover lg:px-2.5"
         >
           <Download className="h-3.5 w-3.5" />
           <span className="hidden whitespace-nowrap sm:inline">{t('topbar.export')}</span>
@@ -483,7 +494,7 @@ export function TopBar({
 
         <div className="mx-0.5 hidden h-4 w-px bg-zinc-200 dark:bg-zinc-800 sm:block" />
 
-        <div className="relative" ref={langMenuRef}>
+        <div className="relative max-[379px]:hidden" ref={langMenuRef} onKeyDown={moveFocusWithArrows}>
           <button
             type="button"
             onClick={() => setLangMenuOpen((v) => !v)}
@@ -491,7 +502,7 @@ export function TopBar({
             aria-label={t('topbar.langToggle')}
             aria-expanded={langMenuOpen}
             data-testid="lang-selector"
-            className="flex items-center gap-0.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
+            className="tap flex items-center gap-0.5 rounded-lg px-1.5 py-1 text-[11px] font-semibold text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
           >
             <span>{activeLangMeta.shortLabel}</span>
             <ChevronDown className="hidden h-3 w-3 opacity-60 sm:block" />
@@ -512,7 +523,7 @@ export function TopBar({
                     aria-checked={active}
                     onClick={() => {
                       setLang(item.code)
-                      setLangMenuOpen(false)
+                      closeMenus()
                     }}
                     className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
                       active
@@ -521,7 +532,7 @@ export function TopBar({
                     }`}
                   >
                     <span>{item.nativeLabel}</span>
-                    <span className="flex items-center gap-1 text-[10px] opacity-60">
+                    <span className="flex items-center gap-1 text-[11px] opacity-60">
                       {item.shortLabel}
                       {active && <Check className="h-3 w-3 text-brand opacity-100" />}
                     </span>
@@ -533,7 +544,7 @@ export function TopBar({
         </div>
 
         {/* Overflow menu for secondary utilities (Primary + Collapsible Advanced Drawer) */}
-        <div className="relative" ref={moreMenuRef}>
+        <div className="relative" ref={moreMenuRef} onKeyDown={moveFocusWithArrows}>
           <button
             type="button"
             onClick={() => {
@@ -545,10 +556,10 @@ export function TopBar({
                 setAdvancedMenuOpen(false)
               }
             }}
-            title="More options"
-            aria-label="More options"
+            title={t('topbar.moreOptions')}
+            aria-label={t('topbar.moreOptions')}
             aria-expanded={moreMenuOpen}
-            className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
+            className="tap rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
@@ -563,8 +574,7 @@ export function TopBar({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setMoreMenuOpen(false)
-                    setAdvancedMenuOpen(false)
+                    closeMenus()
                     onOpenScriptImport()
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900 md:hidden"
@@ -578,17 +588,16 @@ export function TopBar({
                 type="button"
                 role="menuitem"
                 onClick={() => {
-                  setMoreMenuOpen(false)
-                  setAdvancedMenuOpen(false)
+                  closeMenus()
                   onOpenCommandPalette()
                 }}
                 className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >
-                <span className="flex items-center gap-2">
-                  <Search className="h-3.5 w-3.5 text-zinc-400" />
+                <span className="flex items-center gap-2 text-left">
+                  <Search className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                   <span>{t('topbar.cmdPalette').replace(/\s*\(.*\)$/, '')}</span>
                 </span>
-                <kbd className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                <kbd className="rounded bg-zinc-100 px-1 py-0.5 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                   Ctrl+K
                 </kbd>
               </button>
@@ -598,14 +607,13 @@ export function TopBar({
                 role="menuitem"
                 data-testid="share-link-button"
                 onClick={() => {
-                  setMoreMenuOpen(false)
-                  setAdvancedMenuOpen(false)
+                  closeMenus()
                   void handleCopyShareLink()
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >
-                <Share2 className="h-3.5 w-3.5 text-zinc-400" />
-                <span>{t('topbar.shareLink')}</span>
+                <Share2 className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+                <span className="text-left">{t('topbar.shareLink')}</span>
               </button>
 
               <button
@@ -613,18 +621,40 @@ export function TopBar({
                 role="menuitem"
                 onClick={() => {
                   setDarkMode((v) => !v)
-                  setMoreMenuOpen(false)
-                  setAdvancedMenuOpen(false)
+                  closeMenus()
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >
                 {darkMode ? (
-                  <Sun className="h-3.5 w-3.5 text-zinc-400" />
+                  <Sun className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                 ) : (
-                  <Moon className="h-3.5 w-3.5 text-zinc-400" />
+                  <Moon className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                 )}
                 <span>{darkMode ? t('topbar.lightMode') : t('topbar.darkMode')}</span>
               </button>
+
+              <div className="flex flex-wrap gap-1 px-2 py-1.5 min-[380px]:hidden">
+                {SUPPORTED_LANGS.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={item.code === lang}
+                    aria-label={item.nativeLabel}
+                    onClick={() => {
+                      setLang(item.code)
+                      closeMenus()
+                    }}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                      item.code === lang
+                        ? 'bg-brand-subtle text-brand'
+                        : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300'
+                    }`}
+                  >
+                    {item.shortLabel}
+                  </button>
+                ))}
+              </div>
 
               {(onOpenCommunityHub || onOpenReviewHistory) && (
                 <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
@@ -636,8 +666,7 @@ export function TopBar({
                   role="menuitem"
                   data-testid="menu-community-hub-btn"
                   onClick={() => {
-                    setMoreMenuOpen(false)
-                    setAdvancedMenuOpen(false)
+                    closeMenus()
                     onOpenCommunityHub('stamps')
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
@@ -653,8 +682,7 @@ export function TopBar({
                   role="menuitem"
                   data-testid="menu-review-history-btn"
                   onClick={() => {
-                    setMoreMenuOpen(false)
-                    setAdvancedMenuOpen(false)
+                    closeMenus()
                     onOpenReviewHistory('review')
                   }}
                   className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
@@ -664,7 +692,7 @@ export function TopBar({
                     <span>{t('review.menuItem')}</span>
                   </span>
                   {openReviewCount > 0 && (
-                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
                       {openReviewCount}
                     </span>
                   )}
@@ -697,8 +725,7 @@ export function TopBar({
                         role="menuitem"
                         onClick={() => {
                           disconnectLocalFolder()
-                          setMoreMenuOpen(false)
-                          setAdvancedMenuOpen(false)
+                          closeMenus()
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
                       >
@@ -712,13 +739,12 @@ export function TopBar({
                         type="button"
                         role="menuitem"
                         onClick={() => {
-                          setMoreMenuOpen(false)
-                          setAdvancedMenuOpen(false)
+                          closeMenus()
                           void bindLocalFolder()
                         }}
                         className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
                       >
-                        <FolderSync className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                        <FolderSync className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
                         <span>{t('storage.linkFolder')}</span>
                       </button>
                     )
@@ -740,14 +766,14 @@ export function TopBar({
                     className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
                   >
                     <span className="flex items-center gap-2">
-                      <ImageDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                      <ImageDown className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
                       <span>{t('storage.optimizeImagesLabel')}</span>
                     </span>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
                         optimizeRasterAssets
-                          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                          : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
                       }`}
                     >
                       {optimizeRasterAssets ? 'WebP' : t('storage.losslessBadge')}
@@ -760,8 +786,7 @@ export function TopBar({
                       role="menuitem"
                       data-testid="menu-ai-settings-btn"
                       onClick={() => {
-                        setMoreMenuOpen(false)
-                        setAdvancedMenuOpen(false)
+                        closeMenus()
                         onOpenAiSettings()
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
@@ -777,8 +802,7 @@ export function TopBar({
                       role="menuitem"
                       data-testid="menu-cloud-workspace-btn"
                       onClick={() => {
-                        setMoreMenuOpen(false)
-                        setAdvancedMenuOpen(false)
+                        closeMenus()
                         onOpenCloudWorkspace()
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
@@ -790,7 +814,7 @@ export function TopBar({
                       {cloudConfig.session ? (
                         <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
                       ) : !cloudConfig.apiBaseUrl ? (
-                        <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[9px] font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <span className="shrink-0 rounded bg-zinc-200/80 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                           {t('topbar.cloudLocalBadge')}
                         </span>
                       ) : null}
@@ -808,8 +832,7 @@ export function TopBar({
                 role="menuitem"
                 onClick={() => {
                   trackEvent('github_star_click', { placement: 'topbar' })
-                  setMoreMenuOpen(false)
-                  setAdvancedMenuOpen(false)
+                  closeMenus()
                 }}
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
               >
@@ -825,7 +848,7 @@ export function TopBar({
           onClick={() => setInspectorOpen(!inspectorOpen)}
           title={`${t('topbar.toggleInspector')} (])`}
           aria-label={t('topbar.toggleInspector')}
-          className={`rounded-lg p-1.5 transition ${
+          className={`tap rounded-lg p-1.5 transition ${
             inspectorOpen
               ? 'bg-brand-subtle text-brand'
               : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/80 dark:hover:text-white'

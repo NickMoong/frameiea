@@ -167,6 +167,14 @@ export interface ToastMessage {
   id: number
   message: string
   tone: 'info' | 'error'
+  /** Offers an undo button for as long as this exact document is still the open one. */
+  undoFor?: StoryboardDocument
+}
+
+export interface ConfirmRequest {
+  title: string
+  body: string
+  confirmLabel: string
 }
 
 function makeSampleVisual(url: string, label: string) {
@@ -403,6 +411,7 @@ interface FrameieaState {
   activeDocRev: string | null
   optimizeRasterAssets: boolean
   toast: ToastMessage | null
+  confirmRequest: ConfirmRequest | null
   hydrate: () => Promise<void>
   setOptimizeRasterAssets: (enabled: boolean) => void
   bindLocalFolder: () => Promise<boolean>
@@ -430,7 +439,12 @@ interface FrameieaState {
   setCanvasPosition: (cutId: string, pos: { x: number; y: number }) => void
   autoLayoutCanvas: () => void
   showToast: (message: string, tone?: 'info' | 'error') => void
+  /** Like `showToast`, with a button that takes back the change just made. */
+  showUndoToast: (message: string) => void
   clearToast: () => void
+  /** Asks before something that cannot be undone. Resolves `true` when the user agrees. */
+  askConfirm: (request: ConfirmRequest) => Promise<boolean>
+  answerConfirm: (accepted: boolean) => void
   undo: () => void
   redo: () => void
   setTitle: (title: string) => void
@@ -620,6 +634,10 @@ const MAX_HISTORY = 40
 const SAVE_RETRY_DELAYS_MS = [3_000, 10_000, 30_000]
 const TOAST_MS = 2_400
 const ERROR_TOAST_MS = 6_000
+const UNDO_TOAST_MS = 7_000
+/** Typing in one field counts as one undo step until the user pauses or has typed for a while. */
+const TYPING_PAUSE_MS = 1_000
+const TYPING_STEP_MS = 6_000
 const AI_TARGET_STORAGE_KEY = 'frameiea:ai-target:v1'
 const REVIEWER_NICKNAME_KEY = 'frameiea:reviewer-name:v1'
 let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -640,6 +658,7 @@ function saveReviewerNickname(name: string): void {
   }
 }
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let resolveConfirm: ((accepted: boolean) => void) | null = null
 let activeFolderAdapter: FileSystemWorkspaceAdapter | null = null
 let saveQueue: Promise<void> = Promise.resolve()
 let saveRetryTimer: ReturnType<typeof setTimeout> | null = null
@@ -932,6 +951,47 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     persistSoon(next)
   }
 
+  let typing: { field: string; startedAt: number; lastAt: number; doc: StoryboardDocument } | null =
+    null
+
+  /** Commits a keystroke or slider step, folding quick successive ones into one undo step. */
+  const commitTyping = (
+    field: string,
+    next: StoryboardDocument,
+    extra?: Partial<FrameieaState>,
+  ) => {
+    const prev = get().doc
+    if (next === prev) return
+    const now = Date.now()
+    const continues =
+      typing !== null &&
+      typing.field === field &&
+      typing.doc === prev &&
+      now - typing.lastAt < TYPING_PAUSE_MS &&
+      now - typing.startedAt < TYPING_STEP_MS
+    if (continues) {
+      set({ doc: next, future: [], ...extra })
+      persistSoon(next)
+    } else {
+      commitDoc(next, extra)
+    }
+    typing = {
+      field,
+      startedAt: continues && typing ? typing.startedAt : now,
+      lastAt: now,
+      doc: next,
+    }
+  }
+
+  const presentToast = (toast: Omit<ToastMessage, 'id'>, durationMs: number) => {
+    const id = Date.now()
+    set({ toast: { ...toast, id } })
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => {
+      if (get().toast?.id === id) set({ toast: null })
+    }, durationMs)
+  }
+
   /** Replaces the open board as an undoable step. A linked folder keeps the board it belongs to. */
   const openReplacement = (doc: StoryboardDocument) => {
     const { doc: hydratedDoc, positions } = hydrateCanvasViewState(doc)
@@ -997,6 +1057,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     activeDocRev: null,
     optimizeRasterAssets: getOptimizeRasterPreference(),
     toast: null,
+    confirmRequest: null,
 
     hydrate: async () => {
       clearPendingSaveTimer()
@@ -1278,16 +1339,27 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       persistSoon(nextDoc)
     },
 
-    showToast: (message, tone = 'info') => {
-      const id = Date.now()
-      set({ toast: { id, message, tone } })
-      if (toastTimer) clearTimeout(toastTimer)
-      toastTimer = setTimeout(() => {
-        if (get().toast?.id === id) set({ toast: null })
-      }, tone === 'error' ? ERROR_TOAST_MS : TOAST_MS)
-    },
+    showToast: (message, tone = 'info') =>
+      presentToast({ message, tone }, tone === 'error' ? ERROR_TOAST_MS : TOAST_MS),
+
+    showUndoToast: (message) =>
+      presentToast({ message, tone: 'info', undoFor: get().doc }, UNDO_TOAST_MS),
 
     clearToast: () => set({ toast: null }),
+
+    askConfirm: (request) => {
+      resolveConfirm?.(false)
+      set({ confirmRequest: request })
+      return new Promise((resolve) => {
+        resolveConfirm = resolve
+      })
+    },
+
+    answerConfirm: (accepted) => {
+      set({ confirmRequest: null })
+      resolveConfirm?.(accepted)
+      resolveConfirm = null
+    },
 
     undo: () => {
       const { past, future, doc, focusCutId, selectedCutId } = get()
@@ -1339,7 +1411,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     setTitle: (title) => {
       const next = { ...get().doc, title, updatedAt: Date.now() }
-      commitDoc(next)
+      commitTyping('title', next)
     },
 
     updateDocMeta: (patch) => {
@@ -1349,7 +1421,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateStyleBible: (patch) => {
       const next = opUpdateStyleBible(get().doc, patch)
-      commitDoc(next)
+      commitTyping(`styleBible:${Object.keys(patch).join()}`, next)
     },
 
     addCharacterAnchor: (anchor) => {
@@ -1471,7 +1543,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateScene: (sceneId, patch) => {
       const next = opUpdateScene(get().doc, sceneId, patch)
-      commitDoc(next)
+      if ('heading' in patch) commitTyping(`scene:${sceneId}`, next)
+      else commitDoc(next)
     },
 
     removeScene: (sceneId) => {
@@ -1486,7 +1559,11 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     setCutFormatOverride: (cutId, formatId, patch) => {
       const next = opSetCutFormatOverride(get().doc, cutId, formatId, patch)
-      commitDoc(next)
+      if ('cropZoom' in patch || 'durationMs' in patch) {
+        commitTyping(`override:${cutId}:${formatId}:${Object.keys(patch).join()}`, next)
+      } else {
+        commitDoc(next)
+      }
     },
 
     clearCutFormatOverride: (cutId, formatId) => {
@@ -1860,13 +1937,20 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     removeCut: (cutId) => {
       const { focusCutId, selectedCutId } = get()
       const { doc: next } = opRemoveCut(get().doc, cutId)
+      const removedIdx = get().doc.cuts.findIndex((c) => c.id === cutId)
       const nextSelectedCutId =
-        selectedCutId === cutId ? (next.cuts[0]?.id ?? null) : selectedCutId
+        selectedCutId === cutId
+          ? (next.cuts[Math.min(removedIdx, next.cuts.length - 1)]?.id ?? null)
+          : selectedCutId
       const nextFocusCutId = focusCutId === cutId ? null : focusCutId
       commitDoc(next, {
         selectedCutId: nextSelectedCutId,
         focusCutId: nextFocusCutId,
       })
+      if (removedIdx !== -1) {
+        const num = String(removedIdx + 1).padStart(2, '0')
+        get().showUndoToast(t(get().lang, 'store.cutDeleted', { num }))
+      }
     },
 
     reorderCuts: (fromIndex, toIndex) => {
@@ -1891,12 +1975,17 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateNarrative: (cutId, patch) => {
       const next = opUpdateCutNarrative(get().doc, cutId, patch)
-      commitDoc(next)
+      if ('act' in patch) commitDoc(next)
+      else commitTyping(`narrative:${cutId}:${Object.keys(patch).join()}`, next)
     },
 
     updateDirection: (cutId, patch) => {
       const next = opUpdateCutDirection(get().doc, cutId, patch)
-      commitDoc(next)
+      if ('gutterAfterPx' in patch || 'durationMs' in patch) {
+        commitTyping(`direction:${cutId}:${Object.keys(patch).join()}`, next)
+      } else {
+        commitDoc(next)
+      }
     },
 
     autoTimeCuts: (opts) => {
@@ -1911,7 +2000,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateExternalBrief: (cutId, brief) => {
       const next = opUpdateCutExternalBrief(get().doc, cutId, brief)
-      commitDoc(next)
+      commitTyping(`brief:${cutId}`, next)
     },
 
     addCutRef: (cutId, ref) => {

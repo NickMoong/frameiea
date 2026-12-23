@@ -53,7 +53,9 @@ export function StoryRail({
     replaceDocument,
     importDocument,
     resetSample,
+    setTitle,
     showToast,
+    showUndoToast,
   } = useFrameieaStore()
 
   const { lang, t } = useT()
@@ -183,13 +185,13 @@ export function StoryRail({
                     {doc.episodeId ? `${doc.episodeId} · ` : ''}
                     {doc.title}
                   </div>
-                  <div className="truncate text-[10px] text-zinc-500">
+                  <div className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                     {seriesTitle ? `${seriesTitle} · ` : ''}
                     {formatDisplay.label} · {t('rail.projectsCount', { count: projects.length || 1 })}
                   </div>
                 </div>
               </div>
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
             </button>
 
             <button
@@ -197,13 +199,21 @@ export function StoryRail({
               onClick={() => setLeftRailOpen(false)}
               title={t('inspector.closePanel')}
               aria-label={t('inspector.closePanel')}
-              className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
+              className="tap rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 lg:hidden"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500">
+          {/* The header has no room for the title field on phones. */}
+          <input
+            value={doc.title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-label={t('topbar.boardTitleAria')}
+            className="mt-2 w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-2 text-xs font-medium focus:border-indigo-500 focus:outline-none dark:border-zinc-800 sm:hidden"
+          />
+
+          <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
             <span className="font-semibold text-zinc-600 dark:text-zinc-300">
               {t('rail.outline')}
             </span>
@@ -216,7 +226,7 @@ export function StoryRail({
                 data-testid="rail-add-scene-btn"
                 onClick={handleAddScene}
                 title={t('scene.addTitle')}
-                className="inline-flex items-center gap-0.5 rounded-md border border-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
+                className="inline-flex items-center gap-0.5 rounded-md border border-zinc-200 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:text-indigo-300"
               >
                 <Clapperboard className="h-2.5 w-2.5" />
                 <span>{t('scene.addShort')}</span>
@@ -238,7 +248,7 @@ export function StoryRail({
         {/* Body: Scrollable Cut List (grouped by Scenes when defined) */}
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
           {doc.cuts.length === 0 ? (
-            <div className="px-3 py-8 text-center text-xs text-zinc-400">{t('rail.empty')}</div>
+            <div className="px-3 py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">{t('rail.empty')}</div>
           ) : (
             (() => {
               const renderCutRow = (cut: StoryboardCut, idx: number) => {
@@ -262,6 +272,13 @@ export function StoryRail({
                         : 'border-transparent hover:border-zinc-200 hover:bg-zinc-50 dark:hover:border-zinc-800 dark:hover:bg-zinc-900/60'
                     }`}
                   >
+                    {/* Keyboard access to the row; pressing it bubbles up as a click on the row. */}
+                    <button
+                      type="button"
+                      aria-label={`CUT ${String(idx + 1).padStart(2, '0')} · ${previewText}`}
+                      aria-pressed={isSelected}
+                      className="pointer-events-none absolute inset-0 rounded-xl"
+                    />
                     <span className={`h-8 w-1 shrink-0 rounded-full ${actBarClass}`} />
 
                     {visual?.url ? (
@@ -273,8 +290,8 @@ export function StoryRail({
                     ) : null}
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 text-[10px]">
-                        <span className="font-mono font-bold text-zinc-500">
+                      <div className="flex items-center gap-1.5 text-[11px]">
+                        <span className="font-mono font-bold text-zinc-600 dark:text-zinc-400">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         <span className="rounded bg-zinc-100 px-1 py-0.5 font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
@@ -297,7 +314,7 @@ export function StoryRail({
                           value={cut.sceneId ?? ''}
                           onClick={(e) => e.stopPropagation()}
                           onChange={(e) => assignCutToScene(cut.id, e.target.value || null)}
-                          className="mt-1 w-full rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[10px] text-zinc-600 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                          className="mt-1 w-full rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] text-zinc-600 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
                         >
                           <option value="">{t('scene.unassigned')}</option>
                           {scenes.map((sc) => (
@@ -309,7 +326,7 @@ export function StoryRail({
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                    <div className="reveal-on-hover flex shrink-0 items-center gap-0.5">
                       <button
                         type="button"
                         onClick={(e) => {
@@ -317,7 +334,8 @@ export function StoryRail({
                           duplicateCut(cut.id)
                         }}
                         title={t('board.duplicateCut')}
-                        className="rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                        aria-label={t('board.duplicateCut')}
+                        className="tap rounded p-1 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                       >
                         <CopyPlus className="h-3 w-3" />
                       </button>
@@ -328,7 +346,8 @@ export function StoryRail({
                           removeCut(cut.id)
                         }}
                         title={t('board.deleteCut')}
-                        className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                        aria-label={t('board.deleteCut')}
+                        className="tap rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -364,7 +383,8 @@ export function StoryRail({
                             type="button"
                             onClick={() => toggleSceneCollapse(scene.id)}
                             aria-label={scene.heading}
-                            className="rounded p-0.5 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                            aria-expanded={!collapsed}
+                            className="tap rounded p-0.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
                           >
                             {collapsed ? (
                               <ChevronRight className="h-3 w-3" />
@@ -379,15 +399,18 @@ export function StoryRail({
                             aria-label={t('scene.headingAria')}
                             className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 text-[11px] font-semibold text-zinc-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500 dark:text-zinc-200 dark:focus:bg-zinc-900"
                           />
-                          <span className="shrink-0 font-mono text-[10px] text-zinc-400">
+                          <span className="shrink-0 font-mono text-[11px] text-zinc-600 dark:text-zinc-400">
                             {sceneCuts.length}
                           </span>
                           <button
                             type="button"
-                            onClick={() => removeScene(scene.id)}
+                            onClick={() => {
+                              removeScene(scene.id)
+                              showUndoToast(t('scene.deleted'))
+                            }}
                             title={t('scene.deleteTitle')}
                             aria-label={t('scene.deleteTitle')}
-                            className="rounded p-0.5 text-zinc-400 hover:text-red-500"
+                            className="tap rounded p-0.5 text-zinc-500 dark:text-zinc-400 hover:text-red-500"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -400,7 +423,7 @@ export function StoryRail({
                                 renderCutRow(cut, cutIndexById.get(cut.id) ?? cut.order),
                               )
                             ) : (
-                              <div className="px-2 py-1.5 text-[10px] text-zinc-400">
+                              <div className="px-2 py-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
                                 {t('scene.emptyScene')}
                               </div>
                             )}
@@ -412,7 +435,7 @@ export function StoryRail({
 
                   {unassignedCuts.length > 0 && (
                     <div className="space-y-1">
-                      <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <div className="px-2 pt-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         {t('scene.unassigned')} ({unassignedCuts.length})
                       </div>
                       {unassignedCuts.map((cut) =>
@@ -455,11 +478,11 @@ export function StoryRail({
             className="hidden"
           />
 
-          <div className="mt-2.5 flex items-center justify-between px-1 text-[11px] text-zinc-400">
+          <div className="mt-2.5 flex items-center justify-between px-1 text-[11px] text-zinc-500 dark:text-zinc-400">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
+              className="tap flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
               title={t('topbar.openAuf')}
             >
               <FileUp className="h-3 w-3" />
@@ -468,7 +491,7 @@ export function StoryRail({
             <button
               type="button"
               onClick={onOpenShortcuts}
-              className="flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
+              className="tap flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
               title={t('rail.shortcutsTitle')}
             >
               <Keyboard className="h-3 w-3" />
@@ -476,8 +499,11 @@ export function StoryRail({
             </button>
             <button
               type="button"
-              onClick={resetSample}
-              className="flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
+              onClick={() => {
+                resetSample()
+                showUndoToast(t('store.sampleOpened'))
+              }}
+              className="tap flex items-center gap-1 hover:text-zinc-700 dark:hover:text-zinc-200"
               title={t('app.resetSampleTitle')}
             >
               <RotateCcw className="h-3 w-3" />

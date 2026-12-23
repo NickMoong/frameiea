@@ -39,6 +39,7 @@ import {
   E2EEShortLinkShareAdapter,
 } from '@/adapters/e2eeShareAdapter'
 import { zeroServerShareAdapter } from '@/adapters/zeroServerShare'
+import { Dialog } from '@/components/Dialog'
 import { SITE_CONFIG } from '@/config/site'
 import {
   conformFromOtioFile,
@@ -146,20 +147,6 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
       setE2eeBundleKey(null)
     }
   }, [activeFormat, cloudConfig.shareApiUrl, open])
-
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, open])
 
   const projection = useMemo(
     () => projectStoryForFormat(doc, previewFormat),
@@ -668,7 +655,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
       ? 'border-brand/50 bg-brand-subtle/40 ring-1 ring-brand/15'
       : ''
     const badge = highlight ? (
-      <span className="ml-1.5 inline-block rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white">
+      <span className="ml-1.5 inline-block rounded-full bg-brand-solid px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
         {t('export.recommendedBadge')}
       </span>
     ) : null
@@ -749,7 +736,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.cutsPng')} ({previewFormatShort})
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.cutsPngDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.cutsPngDesc')}</div>
             </div>
           </button>
         )
@@ -774,7 +761,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.webtoon800')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.webtoon800Desc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.webtoon800Desc')}</div>
             </div>
           </button>
         )
@@ -799,7 +786,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.webtoon1600')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.webtoon1600Desc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.webtoon1600Desc')}</div>
             </div>
           </button>
         )
@@ -822,7 +809,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.pdf')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.pdfDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.pdfDesc')}</div>
             </div>
           </button>
         )
@@ -841,7 +828,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.srt')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.srtDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.srtDesc')}</div>
             </div>
           </button>
         )
@@ -864,7 +851,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.snsPack')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.snsPackDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.snsPackDesc')}</div>
             </div>
           </button>
         )
@@ -883,7 +870,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.otio')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.otioDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.otioDesc')}</div>
             </div>
           </button>
         )
@@ -902,7 +889,7 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
                 {t('export.capcut')}
                 {badge}
               </div>
-              <div className="text-[11px] text-zinc-500">{t('export.capcutDesc')}</div>
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.capcutDesc')}</div>
             </div>
           </button>
         )
@@ -929,916 +916,917 @@ export function ExportModal({ open, onClose, onOpenCloudWorkspace }: ExportModal
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
+    <Dialog
+      label={t('export.title', { count: doc.cuts.length })}
+      onClose={onClose}
+      className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-6"
-      >
-        {/* Header */}
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2 font-semibold">
-            <Download className="h-4 w-4 shrink-0 text-brand" />
-            <span className="truncate">{t('export.title', { count: doc.cuts.length })}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('animatic.close')}
-            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-          >
-            <X className="h-4 w-4" />
-          </button>
+      {/* Header */}
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2 font-semibold">
+          <Download className="h-4 w-4 shrink-0 text-brand" />
+          <span className="truncate">{t('export.title', { count: doc.cuts.length })}</span>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t('animatic.close')}
+          className="tap rounded-lg p-1 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-        {/* Format Projection Summary & Preview Switcher */}
-        <div className="mb-5 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                {t('format.projectionLabel')}
-              </span>
-              <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-[10px] font-semibold text-brand">
-                {activeFormatShort}
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-              {t('rail.cutsSummary', {
-                count: doc.cuts.length,
-                sec: (projection.totalDurationMs / 1000).toFixed(1),
-              })}{' '}
-              · {formatTimecode(projection.totalDurationMs)} · {formatMeta.targetAspectRatio}
+      {/* Format Projection Summary & Preview Switcher */}
+      <div className="mb-5 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              {t('format.projectionLabel')}
+            </span>
+            <span className="rounded-full bg-brand-subtle px-2 py-0.5 text-[11px] font-semibold text-brand">
+              {activeFormatShort}
             </span>
           </div>
-
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {FRAMEIEA_FORMATS.map((fmt) => {
-              const selected = previewFormat === fmt.id
-              const shortLabel = t(`format.${fmt.id}.short` as MessageKey)
-              return (
-                <button
-                  key={fmt.id}
-                  type="button"
-                  onClick={() => setPreviewFormat(fmt.id)}
-                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                    selected
-                      ? 'border-brand bg-brand text-white'
-                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
-                  }`}
-                >
-                  {shortLabel}
-                </button>
-              )
-            })}
-          </div>
-
-          <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            <strong className="text-zinc-700 dark:text-zinc-200">{formatDisplay.label}</strong> —{' '}
-            {formatDisplay.description}
-          </p>
-
-          {/* Format Diagnostics Summary */}
-          {hasCuts && (
-            <div className="mt-2 border-t border-zinc-200/80 pt-2 dark:border-zinc-800">
-              {warnDiagnostics.length === 0 ? (
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t('diag.healthy')}</span>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {previewFormat === 'webtoon' && seamWarningsCount > 0
-                        ? t('export.seamWarningSummary', { count: seamWarningsCount })
-                        : t('diag.warningsCount', { count: warnDiagnostics.length })}
-                    </span>
-                  </div>
-                  <ul className="space-y-0.5 pl-5 text-[11px] text-zinc-600 dark:text-zinc-300">
-                    {warnDiagnostics.slice(0, 3).map((d, idx) => (
-                      <li key={`${d.code}-${d.cutId ?? idx}`} className="list-disc">
-                        {typeof d.cutIndex === 'number' && (
-                          <span className="mr-1 font-mono font-semibold text-amber-600 dark:text-amber-400">
-                            [{t('diag.cutRef', { num: d.cutIndex + 1 })}]
-                          </span>
-                        )}
-                        {t(`diag.${d.code}` as MessageKey, { detail: d.detail ?? '' })}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
+          <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+            {t('rail.cutsSummary', {
+              count: doc.cuts.length,
+              sec: (projection.totalDurationMs / 1000).toFixed(1),
+            })}{' '}
+            · {formatTimecode(projection.totalDurationMs)} · {formatMeta.targetAspectRatio}
+          </span>
         </div>
 
-        {/* Empty-Doc Guard */}
-        {!hasCuts && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
-            <span>{t('export.emptyDisabled')}</span>
-          </div>
-        )}
-
-        {/* Quick Category Filter Pills */}
-        <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
-          {(
-            [
-              { id: 'recommended', key: 'export.filterRecommended' },
-              { id: 'visual', key: 'export.filterVisual' },
-              { id: 'ai', key: 'export.filterAi' },
-              { id: 'pro', key: 'export.filterPro' },
-            ] as const
-          ).map((tab) => {
-            const active = sectionFilter === tab.id
+        <div className="mb-2.5 flex flex-wrap gap-1.5">
+          {FRAMEIEA_FORMATS.map((fmt) => {
+            const selected = previewFormat === fmt.id
+            const shortLabel = t(`format.${fmt.id}.short` as MessageKey)
             return (
               <button
-                key={tab.id}
+                key={fmt.id}
                 type="button"
-                data-testid={`export-tab-${tab.id}`}
-                onClick={() => setSectionFilter(tab.id)}
-                className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+                onClick={() => setPreviewFormat(fmt.id)}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                  selected
+                    ? 'border-brand-solid bg-brand-solid text-white'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
                 }`}
               >
-                {t(tab.key)}
+                {shortLabel}
               </button>
             )
           })}
         </div>
 
-        <div className="space-y-5 text-xs">
-          {/* Zero-Server Share & Collapsible E2EE Drawer */}
-          {(sectionFilter === 'recommended' || sectionFilter === 'visual' || sectionFilter === 'pro') &&
-            hasCuts && (
-            <section className="rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-100">
-                    <Share2 className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>{t('share.exportPanelTitle')}</span>
-                  </div>
-                  <p className="mt-0.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
-                    {localMediaCount > 0
-                      ? t('share.exportPanelLocalMediaHint', { count: localMediaCount })
-                      : t('share.exportPanelReadyHint')}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyShareLink()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-                  >
-                    <Share2 className="h-3 w-3 text-indigo-500" />
-                    <span>{t('topbar.shareLink')}</span>
-                  </button>
-                  {localMediaCount > 0 && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void handleExportAufz()}
-                      className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
-                    >
-                      <Archive className="h-3 w-3" />
-                      <span>{t('share.downloadAufzWithMedia')}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+          <strong className="text-zinc-700 dark:text-zinc-200">{formatDisplay.label}</strong> —{' '}
+          {formatDisplay.description}
+        </p>
 
-              <div className="mt-2.5 border-t border-zinc-200/80 pt-2 dark:border-zinc-800">
+        {/* Format Diagnostics Summary */}
+        {hasCuts && (
+          <div className="mt-2 border-t border-zinc-200/80 pt-2 dark:border-zinc-800">
+            {warnDiagnostics.length === 0 ? (
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('diag.healthy')}</span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {previewFormat === 'webtoon' && seamWarningsCount > 0
+                      ? t('export.seamWarningSummary', { count: seamWarningsCount })
+                      : t('diag.warningsCount', { count: warnDiagnostics.length })}
+                  </span>
+                </div>
+                <ul className="space-y-0.5 pl-5 text-[11px] text-zinc-600 dark:text-zinc-300">
+                  {warnDiagnostics.slice(0, 3).map((d, idx) => (
+                    <li key={`${d.code}-${d.cutId ?? idx}`} className="list-disc">
+                      {typeof d.cutIndex === 'number' && (
+                        <span className="mr-1 font-mono font-semibold text-amber-700 dark:text-amber-400">
+                          [{t('diag.cutRef', { num: d.cutIndex + 1 })}]
+                        </span>
+                      )}
+                      {t(`diag.${d.code}` as MessageKey, { detail: d.detail ?? '' })}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Empty-Doc Guard */}
+      {!hasCuts && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+          <span>{t('export.emptyDisabled')}</span>
+        </div>
+      )}
+
+      {/* Quick Category Filter Pills */}
+      <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs">
+        {(
+          [
+            { id: 'recommended', key: 'export.filterRecommended' },
+            { id: 'visual', key: 'export.filterVisual' },
+            { id: 'ai', key: 'export.filterAi' },
+            { id: 'pro', key: 'export.filterPro' },
+          ] as const
+        ).map((tab) => {
+          const active = sectionFilter === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              data-testid={`export-tab-${tab.id}`}
+              onClick={() => setSectionFilter(tab.id)}
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                active
+                  ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+              }`}
+            >
+              {t(tab.key)}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="space-y-5 text-xs">
+        {/* Zero-Server Share & Collapsible E2EE Drawer */}
+        {(sectionFilter === 'recommended' || sectionFilter === 'visual' || sectionFilter === 'pro') &&
+          hasCuts && (
+          <section className="rounded-xl border border-zinc-200/90 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-100">
+                  <Share2 className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>{t('share.exportPanelTitle')}</span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-zinc-600 dark:text-zinc-400">
+                  {localMediaCount > 0
+                    ? t('share.exportPanelLocalMediaHint', { count: localMediaCount })
+                    : t('share.exportPanelReadyHint')}
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  data-testid="export-e2ee-toggle"
-                  aria-expanded={e2eeOpen}
-                  onClick={() => setE2eeOpen((v) => !v)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                  onClick={() => void handleCopyShareLink()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
                 >
-                  <span className="flex items-center gap-1.5">
-                    <Lock className="h-3 w-3 text-emerald-600" />
-                    <span>{t('export.e2eeToggle')}</span>
-                  </span>
-                  <ChevronDown
-                    className={`h-3.5 w-3.5 transition-transform ${e2eeOpen ? 'rotate-180' : ''}`}
-                  />
+                  <Share2 className="h-3 w-3 text-indigo-500" />
+                  <span>{t('topbar.shareLink')}</span>
                 </button>
-
-                {/* Phase 4: Zero-Knowledge E2EE Share & Encrypted Bundles */}
-                {e2eeOpen && (
-                  <div
-                    data-testid="e2ee-share-panel"
-                    className="mt-2 space-y-2 pt-1"
-                  >
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                          <span>{t('e2ee.panelTitle')}</span>
-                        </div>
-                        <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
-                          {t('e2ee.panelDesc')}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid="export-e2ee-bundle-btn"
-                          disabled={busy}
-                          onClick={() => void handleExportEncryptedAufz()}
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-300"
-                        >
-                          <Lock className="h-3 w-3" />
-                          <span>{t('e2ee.exportBundleBtn')}</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="export-e2ee-shortlink-btn"
-                          disabled={busy}
-                          onClick={() => void handlePublishE2eeShortLink()}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-                        >
-                          <KeyRound className="h-3 w-3" />
-                          <span>{t('e2ee.shortLinkBtn')}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {e2eeBundleKey && (
-                      <div
-                        data-testid="e2ee-generated-key"
-                        className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[10px] dark:border-emerald-900/60 dark:bg-emerald-950/30"
-                      >
-                        <span className="shrink-0 font-semibold text-emerald-800 dark:text-emerald-200">
-                          {t('e2ee.keyLabel')}:
-                        </span>
-                        <code className="min-w-0 flex-1 truncate font-mono text-emerald-900 dark:text-emerald-100">
-                          {e2eeBundleKey}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void navigator.clipboard
-                              .writeText(e2eeBundleKey)
-                              .then(() => showToast(t('e2ee.keyCopiedToast')))
-                              .catch(() => {})
-                          }
-                          className="rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-white dark:border-emerald-800 dark:text-emerald-300"
-                        >
-                          {t('inspector.copy')}
-                        </button>
-                      </div>
-                    )}
-
-                    {e2eeShareUrl && (
-                      <div
-                        data-testid="e2ee-generated-url"
-                        className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[10px] dark:border-indigo-900/60 dark:bg-indigo-950/30"
-                      >
-                        <code className="min-w-0 flex-1 truncate font-mono text-indigo-900 dark:text-indigo-200">
-                          {e2eeShareUrl}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void navigator.clipboard
-                              .writeText(e2eeShareUrl)
-                              .then(() => showToast(t('e2ee.shortLinkCopiedToast')))
-                              .catch(() => {})
-                          }
-                          className="rounded border border-indigo-300 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-white dark:border-indigo-800 dark:text-indigo-300"
-                        >
-                          {t('inspector.copy')}
-                        </button>
-                      </div>
-                    )}
-
-                    {/* Decrypt Offline .aufz.enc */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <input
-                        data-testid="decrypt-e2ee-key-input"
-                        value={decryptKeyInput}
-                        onChange={(e) => setDecryptKeyInput(e.target.value)}
-                        placeholder={t('e2ee.decryptKeyPlaceholder')}
-                        className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 font-mono text-[10px] focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
-                      />
-                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-medium text-zinc-700 hover:border-emerald-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
-                        <Upload className="h-3 w-3 text-emerald-600" />
-                        <span>{t('e2ee.decryptFileBtn')}</span>
-                        <input
-                          type="file"
-                          accept=".enc,.aufz.enc,application/octet-stream"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0]
-                            e.target.value = ''
-                            void handleDecryptEncryptedBundle(f)
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
-
-          {/* Recommended Format-Aware Deliverables */}
-          {sectionFilter === 'recommended' && (
-            <>
-              <section data-testid="export-recommended-section">
-                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  {t('export.recommendedTitle', { format: previewFormatShort })}
-                </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {getRecommendedExportIds(previewFormat).map((cardId, idx) =>
-                    renderDeliverableCard(cardId, idx === 0),
-                  )}
-                </div>
-              </section>
-
-              <section>
-                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                  {t('export.quickBackupTitle')}
-                </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleExportAufJson()}
-                    className={cardBtnCls}
-                  >
-                    <FileCode className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                    <div className="min-w-0">
-                      <div className="font-semibold">.auf.json</div>
-                      <div className="text-[11px] text-zinc-500">{t('export.aufDesc')}</div>
-                    </div>
-                  </button>
-
+                {localMediaCount > 0 && (
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleExportAufz()}
-                    className={cardBtnCls}
+                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-indigo-500 disabled:opacity-50"
                   >
-                    <Archive className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                    <Archive className="h-3 w-3" />
+                    <span>{t('share.downloadAufzWithMedia')}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-2.5 border-t border-zinc-200/80 pt-2 dark:border-zinc-800">
+              <button
+                type="button"
+                data-testid="export-e2ee-toggle"
+                aria-expanded={e2eeOpen}
+                onClick={() => setE2eeOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              >
+                <span className="flex items-center gap-1.5">
+                  <Lock className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                  <span>{t('export.e2eeToggle')}</span>
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${e2eeOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {/* Phase 4: Zero-Knowledge E2EE Share & Encrypted Bundles */}
+              {e2eeOpen && (
+                <div
+                  data-testid="e2ee-share-panel"
+                  className="mt-2 space-y-2 pt-1"
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
-                      <div className="font-semibold">{t('export.aufz')}</div>
-                      <div className="text-[11px] text-zinc-500">{t('export.aufzDesc')}</div>
-                    </div>
-                  </button>
-                </div>
-              </section>
-
-              <div
-                data-testid="export-more-formats-bar"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400"
-              >
-                <span className="min-w-0 flex-1">{t('export.browseMoreHint')}</span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSectionFilter('ai')}
-                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-brand hover:text-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                  >
-                    {t('export.filterAi')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSectionFilter('pro')}
-                    className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-brand hover:text-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                  >
-                    {t('export.filterPro')}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Visual & Video Deliverables */}
-          {sectionFilter === 'visual' && (
-          <section>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              {t('export.sectionVisual')}
-            </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {renderDeliverableCard('remix_sheet')}
-              {renderDeliverableCard('animatic_video')}
-              {renderDeliverableCard('cuts_png')}
-              {renderDeliverableCard('webtoon_800')}
-              {renderDeliverableCard('webtoon_1600')}
-              {renderDeliverableCard('pdf')}
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={() => void handleExportPsd()}
-                className={cardBtnCls}
-              >
-                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.psd')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.psdDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={() => void handleExportOra()}
-                className={cardBtnCls}
-              >
-                <Layers className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.ora')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.oraDesc')}</div>
-                </div>
-              </button>
-            </div>
-          </section>
-          )}
-
-          {/* Subtitles & SNS Pack */}
-          {sectionFilter === 'visual' && (
-          <section>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              {t('export.sectionCaptions')}
-            </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {renderDeliverableCard('srt')}
-              {renderDeliverableCard('sns_pack')}
-            </div>
-          </section>
-          )}
-
-          {/* Production Docs & Project Backup */}
-          {sectionFilter === 'pro' && (
-          <section>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              {t('export.sectionDocs')}
-            </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={!hasCuts}
-                onClick={() => {
-                  exportMarkdownShotlist(doc, previewFormat)
-                  markExported('markdown')
-                  showToast(t('export.mdSaved'))
-                }}
-                className={cardBtnCls}
-              >
-                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">Markdown (.md)</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.mdDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={!hasCuts}
-                onClick={() => {
-                  exportCsvShotlist(doc, previewFormat)
-                  markExported('csv')
-                  showToast(t('export.csvSaved'))
-                }}
-                className={cardBtnCls}
-              >
-                <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">CSV (Excel)</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.csvDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleExportAufJson()}
-                className={cardBtnCls}
-              >
-                <FileCode className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">.auf.json</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.aufDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleExportAufz()}
-                className={cardBtnCls}
-              >
-                <Archive className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.aufz')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.aufzDesc')}</div>
-                </div>
-              </button>
-            </div>
-          </section>
-          )}
-
-          {/* Editorial & Middleware Interchange (OpenTimelineIO) */}
-          {sectionFilter === 'pro' && (
-          <section>
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-              {t('export.sectionEditorial')}
-            </h3>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {renderDeliverableCard('otio')}
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={() => void handleExportOtioz()}
-                className={cardBtnCls}
-              >
-                <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.otioz')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.otiozDesc')}</div>
-                </div>
-              </button>
-
-              <input
-                ref={otioConformInputRef}
-                type="file"
-                accept=".otio,.otioz,application/json,application/zip"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  e.target.value = ''
-                  void handleConformOtio(file)
-                }}
-              />
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={() => otioConformInputRef.current?.click()}
-                className={`${cardBtnCls} sm:col-span-2`}
-              >
-                <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.otioConform')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.otioConformDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={handleExportFountain}
-                className={cardBtnCls}
-              >
-                <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.fountain')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.fountainDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={handleExportFdx}
-                className={cardBtnCls}
-              >
-                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.fdx')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.fdxDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={handleExportJsonCanvas}
-                className={cardBtnCls}
-              >
-                <Network className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.jsonCanvas')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.jsonCanvasDesc')}</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={handleExportStoryboarder}
-                className={cardBtnCls}
-              >
-                <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.storyboarder')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.storyboarderDesc')}</div>
-                </div>
-              </button>
-
-              {renderDeliverableCard('capcut')}
-
-              <button
-                type="button"
-                disabled={busy || !hasCuts}
-                onClick={() => void handleExportDivina()}
-                className={cardBtnCls}
-              >
-                <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
-                <div className="min-w-0">
-                  <div className="font-semibold">{t('export.divina')}</div>
-                  <div className="text-[11px] text-zinc-500">{t('export.divinaDesc')}</div>
-                </div>
-              </button>
-            </div>
-          </section>
-          )}
-
-          {/* AI Production Pipeline */}
-          {sectionFilter === 'ai' && (
-          <section>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                <Film className="h-3.5 w-3.5 text-brand" />
-                <span>{t('export.sectionAi')}</span>
-              </h3>
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                {t('export.styleBibleApplied', { count: anchorCount })}
-              </span>
-            </div>
-
-            <div className="space-y-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
-              <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
-                {t('inspector.styleBibleTitle')}
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.visualStyle')}
-                  </label>
-                  <input
-                    value={doc.styleBible?.visualStyle ?? ''}
-                    onChange={(e) => updateStyleBible({ visualStyle: e.target.value })}
-                    placeholder={t('inspector.visualStylePlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.genre')}
-                  </label>
-                  <input
-                    value={doc.styleBible?.genre ?? ''}
-                    onChange={(e) => updateStyleBible({ genre: e.target.value })}
-                    placeholder={t('inspector.genrePlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.negativePrompt')}
-                  </label>
-                  <input
-                    value={doc.styleBible?.negativePrompt ?? ''}
-                    onChange={(e) => updateStyleBible({ negativePrompt: e.target.value })}
-                    placeholder={t('inspector.negativePromptPlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
-                    {t('inspector.continuityNotes')}
-                  </label>
-                  <input
-                    value={doc.styleBible?.continuityNotes ?? ''}
-                    onChange={(e) => updateStyleBible({ continuityNotes: e.target.value })}
-                    placeholder={t('inspector.continuityPlaceholder')}
-                    className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={aiTarget}
-                    onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
-                    aria-label={t('export.sectionAi')}
-                    className="min-w-[180px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
-                  >
-                    {AI_TARGETS.map((target) => (
-                      <option key={target} value={target}>
-                        {getAiTargetLabel(target)}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!hasCuts}
-                    onClick={() => void handleCopyAllPrompts()}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    {t('export.copyAll')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!hasCuts}
-                    onClick={handleSavePrompts}
-                    className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-zinc-100 dark:text-zinc-900"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    {t('export.saveFile')}
-                  </button>
-                  {isAiVideoEngine(aiTarget) && (
-                    <button
-                      type="button"
-                      disabled={busy || !hasCuts}
-                      onClick={() => void handleExportAiVideoPack()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-brand/40 bg-brand-subtle px-3 py-1.5 font-semibold text-brand transition hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                      {t('export.aiVideoPackBtn')}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={!hasCuts}
-                    onClick={handleExportComfyWorkflow}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                  >
-                    <Workflow className="h-3.5 w-3.5 text-brand" />
-                    {t('export.comfyWorkflowBtn')}
-                  </button>
-                </div>
-
-                {/* Universal 6-Engine Compatibility Bar & Output Mode Switcher */}
-                {engineSpec && (
-                  <div className="space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-2.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950/60">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-zinc-800 dark:text-zinc-100">
-                          {engineSpec.name}
-                        </span>
-                        <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          {engineSpec.durationBucketsSec.map((s) => `${s}s`).join(' / ')}
-                        </span>
-                        <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                          {engineSpec.supportedRatios.join(' · ')}
-                        </span>
-                        {engineSpec.nativeAudio && (
-                          <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                            {t('export.badgeNativeAudio')}
-                          </span>
-                        )}
-                        {engineSpec.multiShot && (
-                          <span className="rounded bg-brand-subtle px-1.5 py-0.5 text-[10px] font-medium text-brand">
-                            {t('export.badgeMultiShot', {
-                              cuts: engineSpec.maxMultiShotCuts,
-                              sec: engineSpec.maxMultiShotSec,
-                            })}
-                          </span>
-                        )}
-                        {!engineSpec.supportsNegativePrompt && (
-                          <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
-                            {t('export.badgePositiveOnly')}
-                          </span>
-                        )}
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t('e2ee.panelTitle')}</span>
                       </div>
+                      <p className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        {t('e2ee.panelDesc')}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={!hasCuts}
-                        onClick={() => setShowPromptPreview((v) => !v)}
-                        className="text-[11px] font-medium text-brand hover:underline disabled:opacity-45"
+                        data-testid="export-e2ee-bundle-btn"
+                        disabled={busy}
+                        onClick={() => void handleExportEncryptedAufz()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-300"
                       >
-                        {showPromptPreview ? t('export.hidePreview') : t('export.showPreview')}
+                        <Lock className="h-3 w-3" />
+                        <span>{t('e2ee.exportBundleBtn')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="export-e2ee-shortlink-btn"
+                        disabled={busy}
+                        onClick={() => void handlePublishE2eeShortLink()}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        <span>{t('e2ee.shortLinkBtn')}</span>
                       </button>
                     </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-                        {(
-                          [
-                            { id: 'paste_ready' as const, label: t('export.modePasteReady') },
-                            {
-                              id: 'multishot' as const,
-                              label: engineSpec.multiShot
-                                ? t('export.modeMultiShotCount', {
-                                    passes: aiManifest?.multiShotPasses.length ?? 0,
-                                  })
-                                : t('export.modeFlfChain'),
-                            },
-                            { id: 'structured' as const, label: t('export.modeStructured') },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setPromptMode(opt.id)}
-                            className={`rounded-md px-2 py-1 text-[10px] font-semibold transition ${
-                              promptMode === opt.id
-                                ? 'bg-brand text-white'
-                                : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                        {engineSpec.syntaxHighlight}
-                      </span>
-                    </div>
-
-                    {aiManifest && aiManifest.compatibility.warnings.length > 0 && (
-                      <ul className="space-y-0.5 border-t border-zinc-200/70 pt-1.5 text-[10px] text-amber-700 dark:border-zinc-800 dark:text-amber-300">
-                        {aiManifest.compatibility.warnings.map((w, i) => (
-                          <li key={i}>• {w}</li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {showPromptPreview && compiledPromptPreview && (
-                      <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-white p-2.5 font-mono text-[10px] leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
-                        {compiledPromptPreview}
-                      </pre>
-                    )}
                   </div>
-                )}
-              </div>
+
+                  {e2eeBundleKey && (
+                    <div
+                      data-testid="e2ee-generated-key"
+                      className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-[11px] dark:border-emerald-900/60 dark:bg-emerald-950/30"
+                    >
+                      <span className="shrink-0 font-semibold text-emerald-800 dark:text-emerald-200">
+                        {t('e2ee.keyLabel')}:
+                      </span>
+                      <code className="min-w-0 flex-1 truncate font-mono text-emerald-900 dark:text-emerald-100">
+                        {e2eeBundleKey}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void navigator.clipboard
+                            .writeText(e2eeBundleKey)
+                            .then(() => showToast(t('e2ee.keyCopiedToast')))
+                            .catch(() => {})
+                        }
+                        className="rounded border border-emerald-300 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-white dark:border-emerald-800 dark:text-emerald-300"
+                      >
+                        {t('inspector.copy')}
+                      </button>
+                    </div>
+                  )}
+
+                  {e2eeShareUrl && (
+                    <div
+                      data-testid="e2ee-generated-url"
+                      className="flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1.5 text-[11px] dark:border-indigo-900/60 dark:bg-indigo-950/30"
+                    >
+                      <code className="min-w-0 flex-1 truncate font-mono text-indigo-900 dark:text-indigo-200">
+                        {e2eeShareUrl}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void navigator.clipboard
+                            .writeText(e2eeShareUrl)
+                            .then(() => showToast(t('e2ee.shortLinkCopiedToast')))
+                            .catch(() => {})
+                        }
+                        className="rounded border border-indigo-300 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-700 hover:bg-white dark:border-indigo-800 dark:text-indigo-300"
+                      >
+                        {t('inspector.copy')}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Decrypt Offline .aufz.enc */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <input
+                      data-testid="decrypt-e2ee-key-input"
+                      value={decryptKeyInput}
+                      onChange={(e) => setDecryptKeyInput(e.target.value)}
+                      placeholder={t('e2ee.decryptKeyPlaceholder')}
+                      aria-label={t('e2ee.decryptKeyPlaceholder')}
+                      className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 font-mono text-[11px] focus:border-emerald-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-emerald-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                      <Upload className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />
+                      <span>{t('e2ee.decryptFileBtn')}</span>
+                      <input
+                        type="file"
+                        accept=".enc,.aufz.enc,application/octet-stream"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0]
+                          e.target.value = ''
+                          void handleDecryptEncryptedBundle(f)
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
           </section>
-          )}
+        )}
 
-          {adapterReport && (
-            <div
-              data-testid="adapter-loss-report"
-              className="rounded-xl border border-violet-200/80 bg-violet-50/40 p-2.5 text-[11px] dark:border-violet-900/60 dark:bg-violet-950/20"
-            >
-              <div className="mb-1.5 font-semibold text-violet-700 dark:text-violet-300">
-                {t('export.adapterReportTitle', { target: adapterReport.targetLabel })}
+        {/* Recommended Format-Aware Deliverables */}
+        {sectionFilter === 'recommended' && (
+          <>
+            <section data-testid="export-recommended-section">
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                {t('export.recommendedTitle', { format: previewFormatShort })}
+              </h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {getRecommendedExportIds(previewFormat).map((cardId, idx) =>
+                  renderDeliverableCard(cardId, idx === 0),
+                )}
               </div>
-              <div className="space-y-1 text-zinc-600 dark:text-zinc-300">
-                {adapterReport.losslessFields.length > 0 && (
-                  <div>
-                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                      {t('export.adapterLossless')}:
-                    </span>{' '}
-                    {adapterReport.losslessFields.join(' · ')}
+            </section>
+
+            <section>
+              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                {t('export.quickBackupTitle')}
+              </h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleExportAufJson()}
+                  className={cardBtnCls}
+                >
+                  <FileCode className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <div className="min-w-0">
+                    <div className="font-semibold">.auf.json</div>
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.aufDesc')}</div>
                   </div>
-                )}
-                {adapterReport.approximatedFields.length > 0 && (
-                  <div>
-                    <span className="font-semibold text-amber-600 dark:text-amber-400">
-                      {t('export.adapterApprox')}:
-                    </span>{' '}
-                    {adapterReport.approximatedFields.join(' · ')}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleExportAufz()}
+                  className={cardBtnCls}
+                >
+                  <Archive className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <div className="min-w-0">
+                    <div className="font-semibold">{t('export.aufz')}</div>
+                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.aufzDesc')}</div>
                   </div>
-                )}
-                {adapterReport.droppedFields.length > 0 && (
-                  <div>
-                    <span className="font-semibold text-zinc-500">
-                      {t('export.adapterDropped')}:
-                    </span>{' '}
-                    {adapterReport.droppedFields.join(' · ')}
-                  </div>
-                )}
+                </button>
+              </div>
+            </section>
+
+            <div
+              data-testid="export-more-formats-bar"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-3 py-2 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400"
+            >
+              <span className="min-w-0 flex-1">{t('export.browseMoreHint')}</span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSectionFilter('ai')}
+                  className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-brand hover:text-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  {t('export.filterAi')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSectionFilter('pro')}
+                  className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-brand hover:text-brand dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                >
+                  {t('export.filterPro')}
+                </button>
               </div>
             </div>
-          )}
+          </>
+        )}
 
-          {/* Subtle Open-Source Star Footer */}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[11px] transition ${
-              justExported
-                ? 'border-amber-300/80 bg-amber-50/70 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200'
-                : 'border-zinc-200/80 bg-zinc-50/60 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400'
-            }`}
-          >
-            <span className="min-w-0 flex-1">
-              {justExported ? t('export.starPromptDone') : t('export.starPrompt')}
-            </span>
-            <a
-              href={SITE_CONFIG.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackEvent('github_star_click', { placement: 'export_modal' })}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/70 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-sm transition hover:bg-amber-50 dark:border-amber-500/50 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-amber-950/50"
+        {/* Visual & Video Deliverables */}
+        {sectionFilter === 'visual' && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {t('export.sectionVisual')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {renderDeliverableCard('remix_sheet')}
+            {renderDeliverableCard('animatic_video')}
+            {renderDeliverableCard('cuts_png')}
+            {renderDeliverableCard('webtoon_800')}
+            {renderDeliverableCard('webtoon_1600')}
+            {renderDeliverableCard('pdf')}
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={() => void handleExportPsd()}
+              className={cardBtnCls}
             >
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-              {t('export.starButton')}
-            </a>
+              <Layers className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.psd')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.psdDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={() => void handleExportOra()}
+              className={cardBtnCls}
+            >
+              <Layers className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.ora')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.oraDesc')}</div>
+              </div>
+            </button>
           </div>
+        </section>
+        )}
+
+        {/* Subtitles & SNS Pack */}
+        {sectionFilter === 'visual' && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {t('export.sectionCaptions')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {renderDeliverableCard('srt')}
+            {renderDeliverableCard('sns_pack')}
+          </div>
+        </section>
+        )}
+
+        {/* Production Docs & Project Backup */}
+        {sectionFilter === 'pro' && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {t('export.sectionDocs')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              disabled={!hasCuts}
+              onClick={() => {
+                exportMarkdownShotlist(doc, previewFormat)
+                markExported('markdown')
+                showToast(t('export.mdSaved'))
+              }}
+              className={cardBtnCls}
+            >
+              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">Markdown (.md)</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.mdDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={!hasCuts}
+              onClick={() => {
+                exportCsvShotlist(doc, previewFormat)
+                markExported('csv')
+                showToast(t('export.csvSaved'))
+              }}
+              className={cardBtnCls}
+            >
+              <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">CSV (Excel)</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.csvDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleExportAufJson()}
+              className={cardBtnCls}
+            >
+              <FileCode className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">.auf.json</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.aufDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void handleExportAufz()}
+              className={cardBtnCls}
+            >
+              <Archive className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.aufz')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.aufzDesc')}</div>
+              </div>
+            </button>
+          </div>
+        </section>
+        )}
+
+        {/* Editorial & Middleware Interchange (OpenTimelineIO) */}
+        {sectionFilter === 'pro' && (
+        <section>
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {t('export.sectionEditorial')}
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {renderDeliverableCard('otio')}
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={() => void handleExportOtioz()}
+              className={cardBtnCls}
+            >
+              <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.otioz')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.otiozDesc')}</div>
+              </div>
+            </button>
+
+            <input
+              ref={otioConformInputRef}
+              type="file"
+              accept=".otio,.otioz,application/json,application/zip"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                void handleConformOtio(file)
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={() => otioConformInputRef.current?.click()}
+              className={`${cardBtnCls} sm:col-span-2`}
+            >
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.otioConform')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.otioConformDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={handleExportFountain}
+              className={cardBtnCls}
+            >
+              <ScrollText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.fountain')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.fountainDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={handleExportFdx}
+              className={cardBtnCls}
+            >
+              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.fdx')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.fdxDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={handleExportJsonCanvas}
+              className={cardBtnCls}
+            >
+              <Network className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.jsonCanvas')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.jsonCanvasDesc')}</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={handleExportStoryboarder}
+              className={cardBtnCls}
+            >
+              <Clapperboard className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.storyboarder')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.storyboarderDesc')}</div>
+              </div>
+            </button>
+
+            {renderDeliverableCard('capcut')}
+
+            <button
+              type="button"
+              disabled={busy || !hasCuts}
+              onClick={() => void handleExportDivina()}
+              className={cardBtnCls}
+            >
+              <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-violet-500" />
+              <div className="min-w-0">
+                <div className="font-semibold">{t('export.divina')}</div>
+                <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('export.divinaDesc')}</div>
+              </div>
+            </button>
+          </div>
+        </section>
+        )}
+
+        {/* AI Production Pipeline */}
+        {sectionFilter === 'ai' && (
+        <section>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+              <Film className="h-3.5 w-3.5 text-brand" />
+              <span>{t('export.sectionAi')}</span>
+            </h3>
+            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              {t('export.styleBibleApplied', { count: anchorCount })}
+            </span>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+            <div className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-200">
+              {t('inspector.styleBibleTitle')}
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {t('inspector.visualStyle')}
+                </label>
+                <input
+                  aria-label={t('inspector.visualStyle')}
+                  value={doc.styleBible?.visualStyle ?? ''}
+                  onChange={(e) => updateStyleBible({ visualStyle: e.target.value })}
+                  placeholder={t('inspector.visualStylePlaceholder')}
+                  className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {t('inspector.genre')}
+                </label>
+                <input
+                  aria-label={t('inspector.genre')}
+                  value={doc.styleBible?.genre ?? ''}
+                  onChange={(e) => updateStyleBible({ genre: e.target.value })}
+                  placeholder={t('inspector.genrePlaceholder')}
+                  className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {t('inspector.negativePrompt')}
+                </label>
+                <input
+                  aria-label={t('inspector.negativePrompt')}
+                  value={doc.styleBible?.negativePrompt ?? ''}
+                  onChange={(e) => updateStyleBible({ negativePrompt: e.target.value })}
+                  placeholder={t('inspector.negativePromptPlaceholder')}
+                  className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
+                  {t('inspector.continuityNotes')}
+                </label>
+                <input
+                  aria-label={t('inspector.continuityNotes')}
+                  value={doc.styleBible?.continuityNotes ?? ''}
+                  onChange={(e) => updateStyleBible({ continuityNotes: e.target.value })}
+                  placeholder={t('inspector.continuityPlaceholder')}
+                  className="w-full rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={aiTarget}
+                  onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
+                  aria-label={t('export.sectionAi')}
+                  className="min-w-[180px] flex-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
+                >
+                  {AI_TARGETS.map((target) => (
+                    <option key={target} value={target}>
+                      {getAiTargetLabel(target)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!hasCuts}
+                  onClick={() => void handleCopyAllPrompts()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-3 py-1.5 font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  {t('export.copyAll')}
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasCuts}
+                  onClick={handleSavePrompts}
+                  className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t('export.saveFile')}
+                </button>
+                {isAiVideoEngine(aiTarget) && (
+                  <button
+                    type="button"
+                    disabled={busy || !hasCuts}
+                    onClick={() => void handleExportAiVideoPack()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-brand/40 bg-brand-subtle px-3 py-1.5 font-semibold text-brand transition hover:bg-brand hover:text-white disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    {t('export.aiVideoPackBtn')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!hasCuts}
+                  onClick={handleExportComfyWorkflow}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1.5 font-medium text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <Workflow className="h-3.5 w-3.5 text-brand" />
+                  {t('export.comfyWorkflowBtn')}
+                </button>
+              </div>
+
+              {/* Universal 6-Engine Compatibility Bar & Output Mode Switcher */}
+              {engineSpec && (
+                <div className="space-y-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-2.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-950/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-zinc-800 dark:text-zinc-100">
+                        {engineSpec.name}
+                      </span>
+                      <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        {engineSpec.durationBucketsSec.map((s) => `${s}s`).join(' / ')}
+                      </span>
+                      <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                        {engineSpec.supportedRatios.join(' · ')}
+                      </span>
+                      {engineSpec.nativeAudio && (
+                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                          {t('export.badgeNativeAudio')}
+                        </span>
+                      )}
+                      {engineSpec.multiShot && (
+                        <span className="rounded bg-brand-subtle px-1.5 py-0.5 text-[11px] font-medium text-brand">
+                          {t('export.badgeMultiShot', {
+                            cuts: engineSpec.maxMultiShotCuts,
+                            sec: engineSpec.maxMultiShotSec,
+                          })}
+                        </span>
+                      )}
+                      {!engineSpec.supportsNegativePrompt && (
+                        <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                          {t('export.badgePositiveOnly')}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!hasCuts}
+                      onClick={() => setShowPromptPreview((v) => !v)}
+                      className="text-[11px] font-medium text-brand hover:underline disabled:opacity-45"
+                    >
+                      {showPromptPreview ? t('export.hidePreview') : t('export.showPreview')}
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+                      {(
+                        [
+                          { id: 'paste_ready' as const, label: t('export.modePasteReady') },
+                          {
+                            id: 'multishot' as const,
+                            label: engineSpec.multiShot
+                              ? t('export.modeMultiShotCount', {
+                                  passes: aiManifest?.multiShotPasses.length ?? 0,
+                                })
+                              : t('export.modeFlfChain'),
+                          },
+                          { id: 'structured' as const, label: t('export.modeStructured') },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setPromptMode(opt.id)}
+                          className={`rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                            promptMode === opt.id
+                              ? 'bg-brand-solid text-white'
+                              : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {engineSpec.syntaxHighlight}
+                    </span>
+                  </div>
+
+                  {aiManifest && aiManifest.compatibility.warnings.length > 0 && (
+                    <ul className="space-y-0.5 border-t border-zinc-200/70 pt-1.5 text-[11px] text-amber-700 dark:border-zinc-800 dark:text-amber-300">
+                      {aiManifest.compatibility.warnings.map((w, i) => (
+                        <li key={i}>• {w}</li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {showPromptPreview && compiledPromptPreview && (
+                    <pre className="max-h-44 overflow-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-white p-2.5 font-mono text-[11px] leading-relaxed text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+                      {compiledPromptPreview}
+                    </pre>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+        )}
+
+        {adapterReport && (
+          <div
+            data-testid="adapter-loss-report"
+            className="rounded-xl border border-violet-200/80 bg-violet-50/40 p-2.5 text-[11px] dark:border-violet-900/60 dark:bg-violet-950/20"
+          >
+            <div className="mb-1.5 font-semibold text-violet-700 dark:text-violet-300">
+              {t('export.adapterReportTitle', { target: adapterReport.targetLabel })}
+            </div>
+            <div className="space-y-1 text-zinc-600 dark:text-zinc-300">
+              {adapterReport.losslessFields.length > 0 && (
+                <div>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    {t('export.adapterLossless')}:
+                  </span>{' '}
+                  {adapterReport.losslessFields.join(' · ')}
+                </div>
+              )}
+              {adapterReport.approximatedFields.length > 0 && (
+                <div>
+                  <span className="font-semibold text-amber-700 dark:text-amber-400">
+                    {t('export.adapterApprox')}:
+                  </span>{' '}
+                  {adapterReport.approximatedFields.join(' · ')}
+                </div>
+              )}
+              {adapterReport.droppedFields.length > 0 && (
+                <div>
+                  <span className="font-semibold text-zinc-500 dark:text-zinc-400">
+                    {t('export.adapterDropped')}:
+                  </span>{' '}
+                  {adapterReport.droppedFields.join(' · ')}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Subtle Open-Source Star Footer */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[11px] transition ${
+            justExported
+              ? 'border-amber-300/80 bg-amber-50/70 text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-200'
+              : 'border-zinc-200/80 bg-zinc-50/60 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-400'
+          }`}
+        >
+          <span className="min-w-0 flex-1">
+            {justExported ? t('export.starPromptDone') : t('export.starPrompt')}
+          </span>
+          <a
+            href={SITE_CONFIG.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => trackEvent('github_star_click', { placement: 'export_modal' })}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-400/70 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-sm transition hover:bg-amber-50 dark:border-amber-500/50 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-amber-950/50"
+          >
+            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+            {t('export.starButton')}
+          </a>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }

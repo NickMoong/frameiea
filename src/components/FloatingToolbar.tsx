@@ -12,10 +12,12 @@ import {
   MousePointer2,
   PackagePlus,
   PenTool,
+  Redo2,
   Shield,
   Square,
   StickyNote,
   Trash2,
+  Undo2,
   Unlock,
   User,
   Users,
@@ -109,6 +111,10 @@ interface FloatingToolbarProps {
 export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {}) {
   const {
     doc,
+    past,
+    future,
+    undo,
+    redo,
     activeFormat,
     selectedCutId,
     tool,
@@ -131,6 +137,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
     updateDirection,
     updateSketch,
     showToast,
+    showUndoToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
   const communityStamps = collectInstalledStamps(installedCommunityPacks)
@@ -187,7 +194,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
     const viewBox =
       targetCut.visuals.sketch?.viewBox || getDefaultSketchViewBox(effectiveRatio)
     updateSketch(targetCut.id, { viewBox, strokes: [] })
-    showToast(t('toolbar.sketchCleared'))
+    showUndoToast(t('toolbar.sketchCleared'))
   }
 
   return (
@@ -212,7 +219,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                   onClick={() => handleStamp(st.id, label)}
                   title={label}
                   aria-label={label}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-brand-subtle hover:text-brand dark:text-zinc-300"
+                  className="tap flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-600 transition hover:bg-brand-subtle hover:text-brand dark:text-zinc-300"
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span className="hidden lg:inline">{label}</span>
@@ -274,9 +281,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                   title={label}
                   aria-label={label}
                   aria-pressed={active}
-                  className={`rounded-lg p-1.5 transition ${
+                  className={`tap rounded-lg p-1.5 transition ${
                     active
-                      ? 'bg-brand text-white'
+                      ? 'bg-brand-solid text-white'
                       : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -289,7 +296,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-700" />
 
           <div className="flex items-center gap-0.5">
-            <span className="hidden px-1 text-[10px] font-semibold uppercase text-zinc-400 sm:inline">
+            <span className="hidden px-1 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400 sm:inline">
               {t('toolbar.shotQuickLabel')}
             </span>
             {SHOT_PILLS.map((shot) => {
@@ -303,7 +310,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                     if (!targetCut) return
                     updateDirection(targetCut.id, { shotSize: shot })
                   }}
-                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition disabled:opacity-40 ${
+                  className={`tap rounded-md px-1.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 ${
                     active
                       ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                       : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
@@ -332,9 +339,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                   title={t(m.key)}
                   aria-label={t(m.key)}
                   aria-pressed={active}
-                  className={`rounded-lg p-1.5 transition ${
+                  className={`tap rounded-lg p-1.5 transition ${
                     active
-                      ? 'bg-brand text-white'
+                      ? 'bg-brand-solid text-white'
                       : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                   }`}
                 >
@@ -358,7 +365,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                   })
                 }
                 style={{ backgroundColor: c }}
-                className={`h-4 w-4 rounded-full border transition ${
+                className={`h-4 w-4 rounded-full border transition [@media(pointer:coarse)]:h-7 [@media(pointer:coarse)]:w-7 ${
                   sketchTool.color === c && sketchTool.mode !== 'eraser'
                     ? 'scale-110 border-brand ring-2 ring-brand/40'
                     : 'border-zinc-300 dark:border-zinc-600'
@@ -377,10 +384,10 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                 key={w}
                 type="button"
                 onClick={() => setSketchTool({ width: w })}
-                className={`flex h-6 w-6 items-center justify-center rounded-lg transition ${
+                className={`tap flex h-6 w-6 items-center justify-center rounded-lg transition ${
                   sketchTool.width === w
                     ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                    : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
                 title={t('toolbar.widthTitle', { width: w })}
                 aria-label={t('toolbar.widthTitle', { width: w })}
@@ -401,9 +408,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
               onClick={cycleGuide}
               title={t('toolbar.guideTitle', { label: t(GUIDE_KEYS[guideMode]) })}
               aria-label={t('toolbar.guideTitle', { label: t(GUIDE_KEYS[guideMode]) })}
-              className={`rounded-lg p-1.5 transition ${
+              className={`tap rounded-lg p-1.5 transition ${
                 guideMode !== 'none'
-                  ? 'bg-brand text-white'
+                  ? 'bg-brand-solid text-white'
                   : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
@@ -415,9 +422,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
               title={t('toolbar.onionTitle')}
               aria-label={t('toolbar.onionTitle')}
               aria-pressed={onionSkin}
-              className={`rounded-lg p-1.5 transition ${
+              className={`tap rounded-lg p-1.5 transition ${
                 onionSkin
-                  ? 'bg-brand text-white'
+                  ? 'bg-brand-solid text-white'
                   : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
               }`}
             >
@@ -429,7 +436,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
               disabled={!targetCut || !(targetCut.visuals.sketch?.strokes.length)}
               title={t('toolbar.clearSketch')}
               aria-label={t('toolbar.clearSketch')}
-              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-red-950/40"
+              className="tap rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-35 dark:text-zinc-300 dark:hover:bg-red-950/40"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -451,9 +458,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
                 onClick={() => setOverlayToolType(ov.id)}
                 title={label}
                 aria-pressed={active}
-                className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`tap flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium transition ${
                   active
-                    ? 'bg-brand text-white shadow-sm'
+                    ? 'bg-brand-solid text-white shadow-sm'
                     : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -467,6 +474,29 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
 
       {/* Primary Excalidraw-Style Floating Pill */}
       <div className="pointer-events-auto flex items-center gap-0.5 rounded-2xl border border-zinc-200 bg-white/95 p-1 shadow-xl backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 sm:gap-1 sm:p-1.5">
+        {/* The header shows these from the md breakpoint on; phones have no Ctrl+Z to fall back on. */}
+        <div className="flex items-center md:hidden">
+          <button
+            type="button"
+            data-testid="toolbar-undo-btn"
+            onClick={undo}
+            disabled={past.length === 0}
+            aria-label={t('topbar.undo')}
+            className="tap rounded-xl p-1.5 text-zinc-600 disabled:opacity-30 dark:text-zinc-300"
+          >
+            <Undo2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={redo}
+            disabled={future.length === 0}
+            aria-label={t('topbar.redo')}
+            className="tap rounded-xl p-1.5 text-zinc-600 disabled:opacity-30 dark:text-zinc-300"
+          >
+            <Redo2 className="h-4 w-4" />
+          </button>
+          <div className="mx-0.5 h-5 w-px bg-zinc-200 dark:bg-zinc-800" />
+        </div>
         {CANVAS_TOOLS.map((item) => {
           const Icon = item.icon
           const fullLabel = t(item.key)
@@ -480,7 +510,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
               title={`${fullLabel} (${item.shortcut})`}
               aria-label={`${fullLabel} (${item.shortcut})`}
               aria-pressed={active}
-              className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 ${
+              className={`tap flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:gap-1.5 sm:px-3 sm:py-2 ${
                 active
                   ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
@@ -488,7 +518,7 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
             >
               <Icon className="h-4 w-4 shrink-0" />
               <span className="hidden whitespace-nowrap sm:inline">{shortLabel}</span>
-              <kbd className="hidden rounded bg-black/10 px-1 text-[10px] dark:bg-white/10 sm:inline">
+              <kbd className="hidden rounded bg-black/10 px-1 text-[11px] dark:bg-white/10 sm:inline">
                 {item.shortcut}
               </kbd>
             </button>
@@ -501,11 +531,11 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
           onClick={() => handleClick(ADD_CUT_TOOL.id)}
           title={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
           aria-label={`${t(ADD_CUT_TOOL.key)} (${ADD_CUT_TOOL.shortcut})`}
-          className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-brand transition hover:bg-brand-subtle sm:gap-1.5 sm:px-3 sm:py-2"
+          className="tap flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium text-brand transition hover:bg-brand-subtle sm:gap-1.5 sm:px-3 sm:py-2"
         >
           <ADD_CUT_TOOL.icon className="h-4 w-4 shrink-0" />
           <span className="hidden whitespace-nowrap sm:inline">{t(ADD_CUT_TOOL.shortKey)}</span>
-          <kbd className="hidden rounded bg-brand-subtle px-1 text-[10px] sm:inline">
+          <kbd className="hidden rounded bg-brand-subtle px-1 text-[11px] dark:text-blue-300 sm:inline">
             {ADD_CUT_TOOL.shortcut}
           </kbd>
         </button>
@@ -517,9 +547,9 @@ export function FloatingToolbar({ onOpenCommunityHub }: FloatingToolbarProps = {
           title={toolLock ? t('toolbar.toolLockOff') : t('toolbar.toolLockOn')}
           aria-label={toolLock ? t('toolbar.toolLockOff') : t('toolbar.toolLockOn')}
           aria-pressed={toolLock}
-          className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:py-2 ${
+          className={`tap flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs font-medium transition sm:px-2.5 sm:py-2 ${
             toolLock
-              ? 'bg-brand text-white'
+              ? 'bg-brand-solid text-white'
               : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
           }`}
         >

@@ -6,8 +6,18 @@ export const BLOB_KEY = 'frameiea:asset-blob:'
 export const LIST_KEY = 'frameiea:project-list:v1'
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-/** Long enough for the 250 ms save debounce to fire and the write to finish. */
-export const savesSettled = () => sleep(320)
+
+let isSaving = () => false
+/** Waits out the 250 ms save debounce, then for the write of the last opened studio to finish. */
+export const savesSettled = async () => {
+  await sleep(320)
+  await vi.waitFor(
+    () => {
+      if (isSaving()) throw new Error('the board is still being saved')
+    },
+    { timeout: 4000, interval: 10 },
+  )
+}
 
 type FailRule = (key: string) => Error | null
 
@@ -55,6 +65,7 @@ export async function openStudio(storage: Iterable<[string, unknown]> = [], fail
   vi.doMock('idb-keyval', () => idb)
   const { useFrameieaStore } = await import('@/store/useFrameieaStore')
   await useFrameieaStore.getState().hydrate()
+  isSaving = () => useFrameieaStore.getState().saveStatus === 'saving'
   return {
     state: () => useFrameieaStore.getState(),
     mem: idb.mem,

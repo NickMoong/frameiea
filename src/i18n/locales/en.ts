@@ -855,6 +855,61 @@ export const EN_MESSAGES = {
   'e2ee.decryptFileBtn': 'Decrypt .aufz.enc',
   'e2ee.enterKeyFirst': 'Paste the E2EE decryption key first.',
   'e2ee.decryptFailed': 'Decryption failed — check that the E2EE key matches the file.',
+
+  // Dialogs, undo, loading and keyboard support
+  'toast.undo': 'Undo',
+  'topbar.home': 'Frameiea Home',
+  'topbar.moreOptions': 'More options',
+  'topbar.viewModes': 'View mode',
+  'store.cutDeleted': 'Deleted CUT {num}.',
+  'store.sampleOpened': 'Opened the sample board.',
+  'store.takeDeleted': 'Deleted the take.',
+  'store.itemDeleted': 'Deleted "{title}".',
+  'scene.deleted': 'Removed the scene. Its cuts are kept.',
+  'review.deleted': 'Deleted the comment.',
+  'library.deleteItem': 'Delete item',
+  'inspector.tabDoc': 'Document',
+  'project.showAll': 'Show all ({count})',
+  'snapshot.added': '{count} added',
+  'snapshot.modified': '{count} modified',
+  'snapshot.removed': '{count} removed',
+  'ai.providerReady': 'Ready to use',
+  'cloud.magicEmailPlaceholder': 'Email for the magic link (optional)',
+  'cloud.sandboxNotice':
+    'This is a trial inside this browser. Sign-in is simulated and nothing is sent to a server, so it is not a backup. To really sync, choose the remote server above.',
+  'confirm.delete': 'Delete',
+  'confirm.deleteProjectTitle': 'Delete "{title}"?',
+  'confirm.deleteProjectBody':
+    'The board and its saved versions are removed from this browser. This cannot be undone.',
+  'confirm.deleteSnapshotTitle': 'Delete the version "{label}"?',
+  'confirm.deleteSnapshotBody':
+    'You will not be able to return to this version. The current board stays as it is.',
+  'confirm.deleteLibraryTitle': 'Delete "{title}" from the library?',
+  'confirm.deleteLibraryBody':
+    'This cannot be undone. Boards that already use it stay as they are.',
+  'confirm.clearKeysTitle': 'Delete all saved AI keys?',
+  'confirm.clearKeysBody':
+    'You will have to enter them again to generate images. This cannot be undone.',
+  'confirm.rotateKeyTitle': 'Create a new vault key?',
+  'confirm.rotateKeyBody':
+    'Boards and files locked with the current key can only be opened with that key. Copy it first if you still need them.',
+  'board.dragInstructions':
+    'Press Space to pick up the cut, move it with the arrow keys and press Space again to drop it. Escape cancels.',
+  'board.dragStarted': 'Picked up cut {num}.',
+  'board.dragOver': 'Cut {num} is over position {pos}.',
+  'board.dragEnded': 'Cut {num} was moved to position {pos}.',
+  'board.dragCancelled': 'Move cancelled.',
+  'load.workspace': 'Opening your boards…',
+  'load.workspaceSlow': 'This is taking longer than usual. Reloading may help.',
+  'load.workspaceFailedTitle': 'Your saved boards could not be read',
+  'load.workspaceFailedBody':
+    'Reload first. If that does not help, the browser may be blocking storage, for example in a private window. You can continue with a sample board, but it may not be saved.',
+  'load.continueAnyway': 'Continue with the sample',
+  'load.reload': 'Reload',
+  'load.screen': 'Loading',
+  'load.screenFailedTitle': 'This screen could not be loaded',
+  'load.screenFailedBody':
+    'The connection may have dropped, or a new version was released. Reload to try again.',
 } as const
 
 export type MessageKey = keyof typeof EN_MESSAGES

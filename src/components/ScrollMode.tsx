@@ -256,7 +256,7 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
 
                 {/* SNS 1/N Slide Badge */}
                 {activeFormat === 'sns' && projected?.slideBadge && (
-                  <span className="no-print pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-md bg-indigo-600/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-white shadow">
+                  <span className="no-print pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-md bg-indigo-600/85 px-2 py-0.5 font-mono text-[11px] font-semibold text-white shadow">
                     {t('scroll.slideBadge', { badge: projected.slideBadge })}
                   </span>
                 )}
@@ -279,7 +279,7 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                       style={{ top: `${pct}%` }}
                       className="no-print pointer-events-none absolute inset-x-0 z-20 flex items-center border-t-2 border-dashed border-amber-500"
                     >
-                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white shadow">
+                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white shadow">
                         {t('scroll.sliceSeam', { num: seamNum })}
                       </span>
                     </div>
@@ -295,7 +295,8 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                     setFocusCutId(cut.id)
                   }}
                   title={t('board.focusStage')}
-                  className="no-print absolute right-2 top-2 z-20 rounded-lg bg-black/65 p-1.5 text-white opacity-0 transition hover:bg-indigo-600 group-hover:opacity-100"
+                  aria-label={t('board.focusStage')}
+                  className="tap reveal-on-hover no-print absolute right-2 top-2 z-20 rounded-lg bg-black/65 p-1.5 text-white hover:bg-indigo-600"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
                 </button>
@@ -353,7 +354,7 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                       style={{ top: `${Math.max(4, Math.min(96, pct))}%` }}
                       className="pointer-events-none absolute inset-x-0 flex items-center border-t border-dashed border-amber-500/80"
                     >
-                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-white">
+                      <span className="ml-2 -translate-y-1/2 rounded bg-amber-500/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
                         {t('scroll.sliceSeam', { num: seamNum })}
                       </span>
                     </div>
@@ -361,10 +362,8 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                 })}
 
                 <div
-                  className={`flex items-center gap-2 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[10px] text-white shadow transition dark:bg-zinc-800 ${
-                    dragGutter?.cutId === cut.id
-                      ? 'opacity-100'
-                      : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
+                  className={`flex items-center gap-2 rounded-full bg-zinc-900/85 px-2.5 py-1 text-[11px] text-white shadow dark:bg-zinc-800 ${
+                    dragGutter?.cutId === cut.id ? '' : 'reveal-on-hover'
                   }`}
                 >
                   <span className="w-8 text-center font-mono">{gutter}px</span>
@@ -377,6 +376,7 @@ export function ScrollMode({ onOpenScriptImport }: ScrollModeProps = {}) {
                     onChange={(e) => updateDirection(cut.id, { gutterAfterPx: Number(e.target.value) })}
                     className="w-24 accent-indigo-400"
                     title={t('scroll.gutterTitle', { px: gutter })}
+                    aria-label={t('scroll.gutterTitle', { px: gutter })}
                   />
                   <button
                     type="button"

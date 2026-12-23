@@ -21,6 +21,11 @@ export const SUPPORTED_LANGS: readonly SupportedLangMeta[] = [
   { code: 'es', shortLabel: 'ES', nativeLabel: 'Español', htmlLang: 'es' },
 ] as const
 
+/** Locale for dates and numbers in the given UI language. */
+export function getLocaleTag(lang: Lang): string {
+  return SUPPORTED_LANGS.find((l) => l.code === lang)?.htmlLang ?? 'en'
+}
+
 const LANG_CODES = new Set<string>(SUPPORTED_LANGS.map((l) => l.code))
 const LANG_STORAGE_KEY = 'frameiea:lang'
 

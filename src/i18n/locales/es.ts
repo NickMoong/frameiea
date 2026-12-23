@@ -857,4 +857,57 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'e2ee.decryptFileBtn': 'Descifrar .aufz.enc',
   'e2ee.enterKeyFirst': 'Introduce primero la clave de descifrado E2EE.',
   'e2ee.decryptFailed': 'Error al descifrar — comprueba que la clave coincida.',
+
+  // Dialogs, undo, loading and keyboard support
+  'toast.undo': 'Deshacer',
+  'topbar.home': 'Inicio de Frameiea',
+  'topbar.moreOptions': 'Más opciones',
+  'topbar.viewModes': 'Modo de vista',
+  'store.cutDeleted': 'Se eliminó CUT {num}.',
+  'store.sampleOpened': 'Se abrió el tablero de muestra.',
+  'store.takeDeleted': 'Se eliminó la toma.',
+  'store.itemDeleted': 'Se eliminó «{title}».',
+  'scene.deleted': 'Se eliminó la escena. Sus planos se conservan.',
+  'review.deleted': 'Se eliminó el comentario.',
+  'library.deleteItem': 'Eliminar elemento',
+  'inspector.tabDoc': 'Doc.',
+  'project.showAll': 'Mostrar todo ({count})',
+  'snapshot.added': '{count} añadidos',
+  'snapshot.modified': '{count} cambiados',
+  'snapshot.removed': '{count} eliminados',
+  'ai.providerReady': 'Listo para usar',
+  'cloud.magicEmailPlaceholder': 'Correo para el enlace mágico (opcional)',
+  'cloud.sandboxNotice':
+    'Es una prueba dentro de este navegador. El inicio de sesión es simulado y no se envía nada a un servidor, así que no sirve como copia de seguridad. Para sincronizar de verdad, elige arriba el servidor remoto.',
+  'confirm.delete': 'Eliminar',
+  'confirm.deleteProjectTitle': '¿Eliminar «{title}»?',
+  'confirm.deleteProjectBody':
+    'Se borrarán de este navegador el tablero y sus versiones guardadas. No se puede deshacer.',
+  'confirm.deleteSnapshotTitle': '¿Eliminar la versión «{label}»?',
+  'confirm.deleteSnapshotBody': 'Ya no podrás volver a esta versión. El tablero actual no cambia.',
+  'confirm.deleteLibraryTitle': '¿Eliminar «{title}» de la biblioteca?',
+  'confirm.deleteLibraryBody': 'No se puede deshacer. Los tableros que ya lo usan no cambian.',
+  'confirm.clearKeysTitle': '¿Eliminar todas las claves de IA guardadas?',
+  'confirm.clearKeysBody':
+    'Tendrás que volver a introducirlas para generar imágenes. No se puede deshacer.',
+  'confirm.rotateKeyTitle': '¿Crear una nueva clave de bóveda?',
+  'confirm.rotateKeyBody':
+    'Los tableros y archivos bloqueados con la clave actual solo se abren con ella. Cópiala antes si todavía los necesitas.',
+  'board.dragInstructions':
+    'Pulsa Espacio para coger el plano, muévelo con las flechas y pulsa Espacio otra vez para soltarlo. Escape cancela.',
+  'board.dragStarted': 'Plano {num} cogido.',
+  'board.dragOver': 'El plano {num} está en la posición {pos}.',
+  'board.dragEnded': 'El plano {num} se movió a la posición {pos}.',
+  'board.dragCancelled': 'Movimiento cancelado.',
+  'load.workspace': 'Abriendo tus tableros…',
+  'load.workspaceSlow': 'Está tardando más de lo normal. Prueba a recargar.',
+  'load.workspaceFailedTitle': 'No se pudieron leer tus tableros guardados',
+  'load.workspaceFailedBody':
+    'Recarga primero. Si no ayuda, puede que el navegador bloquee el almacenamiento, por ejemplo en una ventana privada. Puedes seguir con un tablero de muestra, pero quizá no se guarde.',
+  'load.continueAnyway': 'Seguir con la muestra',
+  'load.reload': 'Recargar',
+  'load.screen': 'Cargando',
+  'load.screenFailedTitle': 'No se pudo cargar esta pantalla',
+  'load.screenFailedBody':
+    'Puede que se haya cortado la conexión o que haya una versión nueva. Recarga para volver a intentarlo.',
 }

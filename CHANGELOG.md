@@ -12,11 +12,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Restore Backup** in the Projects window. It brings back the emergency backup from the error screen, and also reads the JSON backups of v0.2.0. Restoring never overwrites a board: a different version is added as a copy.
 - Top bar shows **Not saved** when storage rejects an edit. Saving is retried automatically, and a click retries at once.
+- **Undo** button in the message after deleting a cut, scene, take, comment or character anchor, after splitting or merging, and after replacing the board with a sample, template, script or version.
+- Undo and redo on phones, in the bottom toolbar.
+- Cuts can be reordered by touch, and with the keyboard (Space, arrow keys, Space). Scenes, projects and versions can be opened with the keyboard.
 
 ### Changed
 - Importing a file whose board already exists here in a different version opens it as a copy instead of overwriting the stored board.
 - Opening another board while a local folder is linked unlinks the folder first, so the folder keeps its own board.
 - Deleting a project also deletes its version snapshots.
+- Deleting a project, a version or a library item, clearing AI keys and replacing the vault key ask for confirmation.
+- The Projects window lists saved projects first, and only the five latest until "Show all" is pressed.
+- Text typed in one go is a single undo step instead of one per letter.
+- The cloud window says that the local sandbox is a trial without a real sign-in or backup.
+- AI providers show the green dot only once they are ready to use.
+- Larger and higher-contrast text, larger touch targets, and Korean line breaks between words.
 - Builds use an absolute base path. Set `FRAMEIEA_BASE_PATH` when hosting under a sub-path (see `docs/CUSTOM_DOMAIN.md`).
 
 ### Fixed
@@ -28,6 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The emergency backup left out all images and audio.
 - Long webtoon exports produced blank slices.
 - Undoing an import could create a false conflict copy.
+- Ctrl+C added a cut, and shortcuts did nothing while a Korean or Japanese input was on.
+- Enter that only confirmed a Korean, Japanese or Chinese word also submitted the field.
+- Selecting text and releasing the mouse outside a window closed it, and a pasted script was lost with it.
+- Windows did not take, keep or return the keyboard focus, and covered the messages shown at the bottom.
+- The sample board flashed on every start and could be edited before the saved board had loaded.
+- Invisible delete buttons in the outline reacted to taps on phones.
+- Typing 4.5 into a duration field gave 4.0.
+- A window that could not be downloaded replaced the whole studio with the error screen.
 
 ---
 

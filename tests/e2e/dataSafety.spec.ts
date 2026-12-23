@@ -50,7 +50,7 @@ test('a failed save is shown until a retry succeeds', async ({ page }) => {
 })
 
 test.describe('error screen', () => {
-  // The offline cache would otherwise serve the code whose download this test breaks.
+  // The offline cache would otherwise serve the code that this test replaces.
   test.use({ serviceWorkers: 'block' })
 
   test('an emergency backup made there can be restored after a reset', async ({ page }) => {
@@ -59,8 +59,13 @@ test.describe('error screen', () => {
     await title.fill('Rescued board')
     await expect(saveStatus(page)).toHaveAttribute('data-save-status', 'saved')
 
-    // Provoke the error screen: a dialog whose code can no longer be downloaded.
-    await page.route('**/assets/ExportModal-*.js', (route) => route.abort())
+    // Provoke the error screen: a dialog that crashes while it is drawn.
+    await page.route('**/assets/ExportModal-*.js', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: "export function ExportModal() { throw new Error('Broken on purpose') }",
+      }),
+    )
     await page.getByRole('button', { name: 'Export', exact: true }).click()
     await expect(page.getByRole('alert')).toBeVisible()
     const download = page.waitForEvent('download')
