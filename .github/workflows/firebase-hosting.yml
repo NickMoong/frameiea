@@ -35,6 +35,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          # No repoToken: with it the action also needs write access to checks and pull requests.
+          # The preview URL is printed in the log of this step.
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           projectId: frameiea
