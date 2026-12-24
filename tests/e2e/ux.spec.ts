@@ -70,6 +70,28 @@ test.describe('desktop', () => {
     await expect(script).toHaveValue(/^A long script\./)
   })
 
+  test('a pasted screenplay becomes scenes and cuts, and one undo takes it back', async ({ page }) => {
+    await openStudio(page)
+    await page.getByTestId('topbar-script-btn').click()
+    await modal(page)
+      .locator('textarea')
+      .fill('S#1. 골목 / 밤\n비가 내린다.\n민수: 미안해, 늦었어.\n지연: 왜 이제 와?\n\nS#2. 카페 / 낮\n커피가 식는다.')
+    await expect(modal(page)).toContainText('3 cuts detected')
+    await page.getByTestId('script-subdivide').uncheck()
+    await expect(modal(page)).toContainText('2 cuts detected')
+    await page.getByTestId('script-subdivide').check()
+    await page.getByRole('button', { name: 'Create 3 Cuts' }).click()
+
+    await expect(cards(page)).toHaveCount(6)
+    const headings = page.getByRole('textbox', { name: 'Scene heading' })
+    await expect(headings).toHaveCount(2)
+    await expect(headings.first()).toHaveValue('S#1. 골목 / 밤')
+
+    await undoButton(page).click()
+    await expect(cards(page)).toHaveCount(3)
+    await expect(headings).toHaveCount(0)
+  })
+
   test('deleting a project asks first, deleting a cut can be undone', async ({ page }) => {
     await openStudio(page)
     await cards(page).first().hover()

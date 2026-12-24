@@ -48,6 +48,7 @@ import {
   type PromptOutputMode,
 } from '@/core/handoff'
 import { getActiveCutVisual } from '@/core/schema'
+import { shotSizeOptions } from '@/core/shotSize'
 import { getDefaultSketchViewBox } from '@/core/sketchSvg'
 import type { StoryStampId } from '@/core/stamps'
 import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
@@ -68,7 +69,6 @@ import type { CutOverlayType } from '@/types/storyboard'
 
 type StageLevel = 0 | 1 | 2 | 3
 
-const SHOT_OPTIONS = ['EWS', 'WS', 'MS', 'CU', 'ECU']
 const ANGLE_OPTIONS = ['Eye', 'High', 'Low', 'Dutch', "Bird's Eye"]
 const MOVE_OPTIONS: readonly string[] = CAMERA_MOVE_OPTIONS
 
@@ -235,6 +235,7 @@ export function CutStageModal() {
     defaultAspectRatio: doc.defaultAspectRatio,
     styleBible: doc.styleBible,
     characterAnchors: doc.characterAnchors,
+    scenes: doc.scenes,
     formatId: activeFormat,
     fps: doc.fps,
     mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
@@ -708,7 +709,7 @@ export function CutStageModal() {
                       onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
                       className={selectCls}
                     >
-                      {SHOT_OPTIONS.map((s) => (
+                      {shotSizeOptions(cut.direction.shotSize).map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -841,7 +842,7 @@ export function CutStageModal() {
                     {t('inspector.shotSize')}
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
-                    {SHOT_OPTIONS.map((shot) => (
+                    {shotSizeOptions(cut.direction.shotSize).map((shot) => (
                       <button
                         key={shot}
                         type="button"

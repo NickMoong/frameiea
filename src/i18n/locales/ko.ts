@@ -538,6 +538,7 @@ export const KO_MESSAGES: Record<MessageKey, string> = {
   'script.cancel': '취소',
   'script.createBtn': '{count}개 컷 생성',
   'script.autoTimeLabel': '대사·샷 크기로 컷 길이 자동 설정',
+  'script.subdivideLabel': '화자·문장마다 컷을 더 나누기',
   'script.runtime': '총 약 {sec}초',
 
   // ShortcutsModal

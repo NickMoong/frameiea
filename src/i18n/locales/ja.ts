@@ -538,6 +538,7 @@ export const JA_MESSAGES: Record<MessageKey, string> = {
   'script.cancel': 'キャンセル',
   'script.createBtn': '{count}カットを作成',
   'script.autoTimeLabel': 'セリフとショットサイズからカット尺を自動設定',
+  'script.subdivideLabel': '話者・文ごとにさらに分割',
   'script.runtime': '合計 約{sec}秒',
 
   // ShortcutsModal

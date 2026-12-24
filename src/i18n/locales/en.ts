@@ -536,6 +536,7 @@ export const EN_MESSAGES = {
   'script.cancel': 'Cancel',
   'script.createBtn': 'Create {count} Cuts',
   'script.autoTimeLabel': 'Auto-time cuts from dialogue & shot size',
+  'script.subdivideLabel': 'Also split by speaker and sentence',
   'script.runtime': '≈ {sec}s total',
 
   // ShortcutsModal

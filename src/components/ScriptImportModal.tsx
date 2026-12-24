@@ -3,7 +3,7 @@ import { FileText, Sparkles, X } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
 import { Dialog } from '@/components/Dialog'
 import { getFormatMeta } from '@/core/formats'
-import { parseScriptToCuts } from '@/core/scriptImport'
+import { parseScript } from '@/core/scriptImport'
 import type { MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -44,6 +44,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   const [rawText, setRawTextState] = useState(unusedDraft)
   const [replaceExisting, setReplaceExisting] = useState(false)
   const [autoTime, setAutoTime] = useState(true)
+  const [subdivide, setSubdivide] = useState(true)
 
   const setRawText = (text: string) => {
     unusedDraft = text
@@ -51,10 +52,9 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   }
 
   const formatMeta = getFormatMeta(activeFormat)
-  const targetRatio = formatMeta.targetAspectRatio
-  const parsedCuts = useMemo(
-    () => parseScriptToCuts(rawText, targetRatio, { autoTime, formatId: activeFormat }),
-    [rawText, targetRatio, autoTime, activeFormat],
+  const { cuts: parsedCuts, scenes: parsedScenes } = useMemo(
+    () => parseScript(rawText, { autoTime, subdivide, formatId: activeFormat }),
+    [rawText, autoTime, subdivide, activeFormat],
   )
   const totalRuntimeSec = useMemo(
     () =>
@@ -74,7 +74,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
 
   const handleApply = () => {
     if (parsedCuts.length === 0) return
-    appendImportedCuts(parsedCuts, replaceExisting)
+    appendImportedCuts(parsedCuts, replaceExisting, parsedScenes)
     trackEvent('script_import', { cuts: parsedCuts.length, format: activeFormat, autoTime })
     showUndoToast(t('script.created', { count: parsedCuts.length }))
     setRawText('')
@@ -82,7 +82,8 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
   }
 
   const formatShort = t(`format.${activeFormat}.short` as MessageKey)
-  const dialogueToken = lang === 'ko' ? '"대사"' : '"Dialogue"'
+  const sceneToken = lang === 'ko' ? 'S#1. 골목 / 밤' : 'INT. ALLEY - NIGHT'
+  const dialogueToken = lang === 'ko' ? '민수: 대사' : 'Mina: Dialogue'
   const narrationToken = lang === 'ko' ? '나레이션:' : 'Narration:'
   const sfxToken = lang === 'ko' ? '효과음:' : 'SFX:'
 
@@ -110,6 +111,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
       <p className="mb-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
         {t('script.hintPrefix')}{' '}
         <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">---</code>.{' '}
+        <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{sceneToken}</code>,{' '}
         <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">[CU]</code>,{' '}
         <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">[2.5s]</code>,{' '}
         <code className="rounded bg-zinc-100 px-1 dark:bg-zinc-800">{dialogueToken}</code>,{' '}
@@ -158,6 +160,16 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
           <label className="flex cursor-pointer items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
             <input
               type="checkbox"
+              data-testid="script-subdivide"
+              checked={subdivide}
+              onChange={(e) => setSubdivide(e.target.checked)}
+              className="accent-indigo-600"
+            />
+            {t('script.subdivideLabel')}
+          </label>
+          <label className="flex cursor-pointer items-center gap-1.5 text-zinc-600 dark:text-zinc-300">
+            <input
+              type="checkbox"
               data-testid="script-autotime"
               checked={autoTime}
               onChange={(e) => setAutoTime(e.target.checked)}
@@ -176,7 +188,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
           </label>
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -188,7 +200,7 @@ export function ScriptImportModal({ open, onClose }: ScriptImportModalProps) {
             type="button"
             disabled={parsedCuts.length === 0}
             onClick={handleApply}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+            className="whitespace-nowrap rounded-xl bg-indigo-600 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
           >
             {t('script.createBtn', { count: parsedCuts.length })}
           </button>

@@ -538,6 +538,7 @@ export const ES_MESSAGES: Record<MessageKey, string> = {
   'script.cancel': 'Cancelar',
   'script.createBtn': 'Crear {count} planos',
   'script.autoTimeLabel': 'Duración automática según diálogo y tipo de plano',
+  'script.subdivideLabel': 'Dividir también por personaje y frase',
   'script.runtime': '≈ {sec} s en total',
 
   // ShortcutsModal

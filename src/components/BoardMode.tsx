@@ -45,6 +45,7 @@ import {
 } from '@/core/formats'
 import { moveFocusWithArrows } from '@/core/keyboard'
 import { getActiveCutVisual } from '@/core/schema'
+import { shotSizeOptions } from '@/core/shotSize'
 import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
@@ -267,11 +268,11 @@ function SortableCutCard({
             aria-label={t('inspector.shotSize')}
             className="tap rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
           >
-            <option value="EWS">EWS</option>
-            <option value="WS">WS</option>
-            <option value="MS">MS</option>
-            <option value="CU">CU</option>
-            <option value="ECU">ECU</option>
+            {shotSizeOptions(cut.direction.shotSize).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
 
           {editingDuration ? (

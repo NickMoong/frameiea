@@ -13,10 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Restore Backup** in the Projects window. It brings back the emergency backup from the error screen, and also reads the JSON backups of v0.2.0. Restoring never overwrites a board: a different version is added as a copy.
 - Top bar shows **Not saved** when storage rejects an edit. Saving is retried automatically, and a click retries at once.
 - **Undo** button in the message after deleting a cut, scene, take, comment or character anchor, after splitting or merging, and after replacing the board with a sample, template, script or version.
+- Script import understands more scripts: unquoted `Name: line`, Korean drama scripts with tabs, English screenplays, numbered cuts (`1컷`, `Cut 2:`) and lists, `NA)` and `E)` lines, captions, and quotes inside prose. The speaker is kept for exports and AI prompts.
+- Scene headings such as `S#1. 골목 / 밤` or `INT. ALLEY - NIGHT` become scenes when a script is imported. The place and time go into the AI prompt of every cut in the scene.
+- The MCP server splits scripts by the same rules as the app and creates scenes. `subdivide: false` keeps one cut per block, `read_storyboard_file` names the scene of each cut, and Fountain and FDX exports use the real scene headings.
+- Script import also reads the shot tags `[FS]`, `[MCU]`, `[OTS]` and `[POV]`.
 - Undo and redo on phones, in the bottom toolbar.
 - Cuts can be reordered by touch, and with the keyboard (Space, arrow keys, Space). Scenes, projects and versions can be opened with the keyboard.
 
 ### Changed
+- Script import divides long blocks by speaker, line and sentence instead of only at blank lines. Scripts with shot tags or numbered cuts keep the cuts as written, and "Also split by speaker and sentence" can be turned off.
 - Importing a file whose board already exists here in a different version opens it as a copy instead of overwriting the stored board.
 - Opening another board while a local folder is linked unlinks the folder first, so the folder keeps its own board.
 - Deleting a project also deletes its version snapshots.
@@ -29,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Builds use an absolute base path. Set `FRAMEIEA_BASE_PATH` when hosting under a sub-path (see `docs/CUSTOM_DOMAIN.md`).
 
 ### Fixed
+- A shot size set by an agent or a script that is not in the list, such as MCU, was shown as EWS.
 - Share links (`/s/…`) and other nested routes opened a blank page.
 - Failed saves were reported as saved.
 - Edits made within 250 ms of switching, creating, importing, or deleting a project were lost.

@@ -48,13 +48,13 @@ import {
 } from '@/core/handoff'
 import { isImeKey } from '@/core/keyboard'
 import { makeStoryboardId } from '@/core/schema'
+import { shotSizeOptions } from '@/core/shotSize'
 import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { SecondsInput } from '@/components/SecondsInput'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { FrameieaFormatId, StoryboardAspectRatio } from '@/types/storyboard'
 
-const SHOT_OPTIONS = ['EWS', 'WS', 'MS', 'CU', 'ECU']
 const ANGLE_OPTIONS = ['Eye', 'High', 'Low', 'Dutch', "Bird's Eye"]
 const MOVE_OPTIONS: readonly string[] = CAMERA_MOVE_OPTIONS
 const AI_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
@@ -170,6 +170,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
         defaultAspectRatio: doc.defaultAspectRatio,
         styleBible: doc.styleBible,
         characterAnchors: doc.characterAnchors,
+        scenes: doc.scenes,
         formatId: activeFormat,
         fps: doc.fps,
         mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
@@ -794,7 +795,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                       onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
                       className={selectCls}
                     >
-                      {SHOT_OPTIONS.map((s) => (
+                      {shotSizeOptions(cut.direction.shotSize).map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>

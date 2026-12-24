@@ -538,6 +538,7 @@ export const ZH_MESSAGES: Record<MessageKey, string> = {
   'script.cancel': '取消',
   'script.createBtn': '生成 {count} 格',
   'script.autoTimeLabel': '根据台词与景别自动设定每格时长',
+  'script.subdivideLabel': '再按说话人和句子拆分',
   'script.runtime': '总计约 {sec} 秒',
 
   // ShortcutsModal

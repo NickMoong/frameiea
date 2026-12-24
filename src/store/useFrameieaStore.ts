@@ -527,7 +527,7 @@ interface FrameieaState {
   mergeWithNextCut: (cutId: string) => void
   removeCut: (cutId: string) => void
   reorderCuts: (fromIndex: number, toIndex: number) => void
-  appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean) => void
+  appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean, scenes?: AufScene[]) => void
   updateNarrative: (cutId: string, patch: Partial<StoryboardCutNarrative>) => void
   updateDirection: (cutId: string, patch: Partial<StoryboardCutDirection>) => void
   /** Re-time cuts from dialogue/narration/shot size for the active format (undoable). Manual durations are kept unless `force`. */
@@ -1986,12 +1986,15 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
-    appendImportedCuts: (cuts, replaceExisting) => {
+    appendImportedCuts: (cuts, replaceExisting, scenes = []) => {
       if (cuts.length === 0) return
       const prev = get().doc
       const nextCuts = replaceExisting ? reindexCuts(cuts) : reindexCuts([...prev.cuts, ...cuts])
       const next: StoryboardDocument = {
         ...prev,
+        ...(scenes.length > 0
+          ? { scenes: replaceExisting ? scenes : [...(prev.scenes ?? []), ...scenes] }
+          : {}),
         cuts: nextCuts,
         updatedAt: Date.now(),
       }
