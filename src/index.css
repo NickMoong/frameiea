@@ -14,6 +14,8 @@
   --brand: #2563eb;
   --brand-hover: #1d4ed8;
   --brand-subtle: rgba(37, 99, 235, 0.08);
+  --brand-solid: #2563eb;
+  --brand-solid-hover: #1d4ed8;
 }
 
 .dark {
@@ -49,6 +51,15 @@ body,
   background-image: radial-gradient(circle, rgba(82, 82, 91, 0.35) 1px, transparent 1px);
 }
 
+::placeholder {
+  color: #71717a;
+  opacity: 1;
+}
+
+.dark ::placeholder {
+  color: #8b8b94;
+}
+
 /* Native thin scrollbars for studio workspace */
 * {
   scrollbar-width: thin;
@@ -78,6 +89,10 @@ body,
 }
 
 /* ReactFlow dark mode controls */
+.dark .react-flow__attribution {
+  background: transparent;
+}
+
 .dark .react-flow__controls {
   border-color: #27272a;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
@@ -92,6 +107,63 @@ body,
 
 .dark .react-flow__controls-button:hover {
   background-color: #27272a;
+}
+
+/* Korean reads better when lines break between words. Speech bubbles keep the wrapping that the
+   exported images use. */
+:lang(ko) :is([role='dialog'], [role='alertdialog'], aside, .no-print) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+:lang(ko) .whitespace-pre-wrap {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* Controls that stay out of the way until needed. Touch screens cannot hover, so they always show. */
+.reveal-on-hover {
+  transition: opacity 150ms;
+}
+
+@media (hover: hover) {
+  .group:not(:hover, :focus-within) .reveal-on-hover {
+    opacity: 0;
+  }
+}
+
+/* Small icon buttons get a finger-sized area on touch screens. */
+@layer components {
+  @media (pointer: coarse) {
+    .tap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2rem;
+      min-height: 2.25rem;
+    }
+  }
+}
+
+/* Loading hints appear only when loading takes noticeably long. */
+.appear-late {
+  animation: appear-late 200ms ease-out 400ms backwards;
+}
+
+@keyframes appear-late {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @media print {

@@ -35,6 +35,8 @@ export interface DocumentRevision {
 export interface LoadedWorkspaceDocument {
   doc: StoryboardDocument
   revision: DocumentRevision
+  /** Number of referenced images/audio clips whose stored bytes are missing or unreadable. */
+  unreadableAssetCount?: number
 }
 
 export type SaveDocumentResult =
@@ -42,6 +44,10 @@ export type SaveDocumentResult =
       status: 'saved'
       revision: DocumentRevision
       projects: ProjectSummary[]
+      /** Referenced images/audio whose bytes could not be read here, so they were not stored. */
+      missingAssetCount?: number
+      /** Where the previous, unreadable board file was kept before this save replaced it. */
+      unreadableCopyPath?: string
     }
   | {
       /**

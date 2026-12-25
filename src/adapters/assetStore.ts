@@ -11,6 +11,7 @@ import {
   mimeToExtension,
   parseDataUrl,
 } from '@/core/archive'
+import { resolvePublicUrl } from '@/config/publicUrl'
 import { isAufAssetUri } from '@/core/canvasView'
 import { t, type Lang } from '@/i18n'
 import type { AufAsset, AufAssetOrigin, StoryboardDocument } from '@/types/storyboard'
@@ -22,8 +23,8 @@ export const DEFAULT_MAX_IMAGE_DIMENSION_PX = 2048
 export const DEFAULT_WEBP_QUALITY = 0.88
 
 const OPTIMIZE_PREF_KEY = 'frameiea:optimize-raster-assets:v1'
-const BLOB_KEY_PREFIX = 'frameiea:asset-blob:'
-const URI_META_KEY_PREFIX = 'frameiea:asset-uri:'
+export const ASSET_BLOB_KEY_PREFIX = 'frameiea:asset-blob:'
+export const ASSET_URI_KEY_PREFIX = 'frameiea:asset-uri:'
 
 const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|svg|bmp|avif)$/i
 const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogv)$/i
@@ -405,7 +406,7 @@ export class IndexedDBAssetStore implements AssetStore {
     const uri = buildContentAddressedAssetUri(sha256, finalMime)
     const id = buildAssetIdFromHash(sha256)
 
-    const existing = await this.kv.get<StoredBlobRecord>(`${BLOB_KEY_PREFIX}${sha256}`)
+    const existing = await this.kv.get<StoredBlobRecord>(`${ASSET_BLOB_KEY_PREFIX}${sha256}`)
     if (!existing) {
       const record: StoredBlobRecord = {
         blob: finalBlob,
@@ -416,10 +417,10 @@ export class IndexedDBAssetStore implements AssetStore {
         ...(height ? { height } : {}),
         ...(durationMs ? { durationMs } : {}),
       }
-      await this.kv.set(`${BLOB_KEY_PREFIX}${sha256}`, record)
+      await this.kv.set(`${ASSET_BLOB_KEY_PREFIX}${sha256}`, record)
     }
 
-    await this.kv.set(`${URI_META_KEY_PREFIX}${uri}`, {
+    await this.kv.set(`${ASSET_URI_KEY_PREFIX}${uri}`, {
       sha256,
       mime: finalMime,
     } satisfies UriIndexRecord)
@@ -467,9 +468,9 @@ export class IndexedDBAssetStore implements AssetStore {
     const sha256 = meta?.sha256 || (await computeSha256Hex(bytes))
     const blob = new Blob([bytes as BlobPart], { type: normalizedMime })
 
-    const existing = await this.kv.get<StoredBlobRecord>(`${BLOB_KEY_PREFIX}${sha256}`)
+    const existing = await this.kv.get<StoredBlobRecord>(`${ASSET_BLOB_KEY_PREFIX}${sha256}`)
     if (!existing) {
-      await this.kv.set(`${BLOB_KEY_PREFIX}${sha256}`, {
+      await this.kv.set(`${ASSET_BLOB_KEY_PREFIX}${sha256}`, {
         blob,
         mime: normalizedMime,
         sha256,
@@ -481,7 +482,7 @@ export class IndexedDBAssetStore implements AssetStore {
     }
 
     const canonicalUri = isAufAssetUri(uri) ? uri : buildContentAddressedAssetUri(sha256, normalizedMime)
-    await this.kv.set(`${URI_META_KEY_PREFIX}${canonicalUri}`, {
+    await this.kv.set(`${ASSET_URI_KEY_PREFIX}${canonicalUri}`, {
       sha256,
       mime: normalizedMime,
     } satisfies UriIndexRecord)
@@ -513,7 +514,7 @@ export class IndexedDBAssetStore implements AssetStore {
   private async resolveShaForUriOrHash(uriOrSha256: string): Promise<string | null> {
     if (!uriOrSha256) return null
     if (isAufAssetUri(uriOrSha256)) {
-      const meta = await this.kv.get<UriIndexRecord>(`${URI_META_KEY_PREFIX}${uriOrSha256}`)
+      const meta = await this.kv.get<UriIndexRecord>(`${ASSET_URI_KEY_PREFIX}${uriOrSha256}`)
       if (meta?.sha256) return meta.sha256
       return null
     }
@@ -523,7 +524,7 @@ export class IndexedDBAssetStore implements AssetStore {
   async getBlob(uriOrSha256: string): Promise<Blob | null> {
     const sha = await this.resolveShaForUriOrHash(uriOrSha256)
     if (!sha) return null
-    const rec = await this.kv.get<StoredBlobRecord>(`${BLOB_KEY_PREFIX}${sha}`)
+    const rec = await this.kv.get<StoredBlobRecord>(`${ASSET_BLOB_KEY_PREFIX}${sha}`)
     return rec?.blob ?? null
   }
 
@@ -539,7 +540,7 @@ export class IndexedDBAssetStore implements AssetStore {
   async has(uriOrSha256: string): Promise<boolean> {
     const sha = await this.resolveShaForUriOrHash(uriOrSha256)
     if (!sha) return false
-    const rec = await this.kv.get<StoredBlobRecord>(`${BLOB_KEY_PREFIX}${sha}`)
+    const rec = await this.kv.get<StoredBlobRecord>(`${ASSET_BLOB_KEY_PREFIX}${sha}`)
     return Boolean(rec)
   }
 
@@ -549,8 +550,8 @@ export class IndexedDBAssetStore implements AssetStore {
     const orphanUriKeys: string[] = []
 
     for (const key of allKeys) {
-      if (key.startsWith(URI_META_KEY_PREFIX)) {
-        const uri = key.slice(URI_META_KEY_PREFIX.length)
+      if (key.startsWith(ASSET_URI_KEY_PREFIX)) {
+        const uri = key.slice(ASSET_URI_KEY_PREFIX.length)
         const meta = await this.kv.get<UriIndexRecord>(key)
         if (referencedUris.has(uri) && meta?.sha256) {
           keptShas.add(meta.sha256)
@@ -571,8 +572,8 @@ export class IndexedDBAssetStore implements AssetStore {
 
     let deletedBlobs = 0
     for (const key of allKeys) {
-      if (key.startsWith(BLOB_KEY_PREFIX)) {
-        const sha = key.slice(BLOB_KEY_PREFIX.length)
+      if (key.startsWith(ASSET_BLOB_KEY_PREFIX)) {
+        const sha = key.slice(ASSET_BLOB_KEY_PREFIX.length)
         if (!keptShas.has(sha)) {
           await this.kv.del(key)
           this.shaToUri.delete(sha)
@@ -741,11 +742,15 @@ export async function extractInlineAssetsFromDocument(
   }
 }
 
-/** Pre-warm in-memory `blob:` Object URLs for all `auf-asset://` entries in a document. */
+/**
+ * Pre-warm in-memory `blob:` Object URLs for all `auf-asset://` entries in a document.
+ * Never rejects: one damaged blob must not keep the rest of the board from opening.
+ * Resolves with the URIs whose bytes are missing or unreadable.
+ */
 export async function hydrateDocumentAssetUrls(
   doc: StoryboardDocument,
   store: AssetStore = assetStore,
-): Promise<void> {
+): Promise<string[]> {
   const uris = new Set<string>()
   for (const cut of doc.cuts) {
     for (const cand of cut.visuals.candidates) {
@@ -757,7 +762,14 @@ export async function hydrateDocumentAssetUrls(
       if (isAufAssetUri(clip.uri)) uris.add(clip.uri)
     }
   }
-  await Promise.all([...uris].map((u) => store.resolveObjectUrl(u)))
+  const unreadable: string[] = []
+  await Promise.all(
+    [...uris].map(async (uri) => {
+      const resolved = await store.resolveObjectUrl(uri).catch(() => null)
+      if (!resolved) unreadable.push(uri)
+    }),
+  )
+  return unreadable
 }
 
 /** Resolve any `auf-asset://` URI to a browser-renderable `blob:` URL; pass through other URLs. */
@@ -765,7 +777,7 @@ export async function resolveRenderableMediaUrl(
   url: string,
   store: AssetStore = assetStore,
 ): Promise<string> {
-  if (!isAufAssetUri(url)) return url
+  if (!isAufAssetUri(url)) return resolvePublicUrl(url)
   const resolved = await store.resolveObjectUrl(url)
   return resolved ?? url
 }

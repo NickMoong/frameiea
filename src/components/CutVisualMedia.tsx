@@ -121,7 +121,7 @@ export function CutVisualMedia({
         preload="metadata"
       />
       {showBadge && !playback && (
-        <span className="no-print pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded bg-zinc-950/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-white">
+        <span className="no-print pointer-events-none absolute bottom-1.5 left-1.5 z-10 inline-flex items-center gap-1 rounded bg-zinc-950/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-white">
           <Film className="h-2.5 w-2.5" />
           <span>{visual.label || 'VIDEO'}</span>
         </span>

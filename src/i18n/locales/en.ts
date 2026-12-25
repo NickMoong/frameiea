@@ -13,6 +13,8 @@ export const EN_MESSAGES = {
   'topbar.boardTitleAria': 'Board title',
   'topbar.saving': 'Saving...',
   'topbar.saved': 'Saved',
+  'topbar.saveFailed': 'Not saved',
+  'topbar.retrySaveTitle': 'Your latest changes are not saved. Click to try again.',
   'topbar.undo': 'Undo (Ctrl+Z)',
   'topbar.redo': 'Redo (Ctrl+Shift+Z)',
   'topbar.cmdPalette': 'Quick Command Palette (Ctrl/Cmd + K)',
@@ -53,6 +55,7 @@ export const EN_MESSAGES = {
   'share.dismissBtn': 'Dismiss',
   'share.importedToast': 'Imported "{title}" into your local studio.',
   'share.invalidLink': 'This share link could not be decoded or is incomplete.',
+  'share.endpointMissing': 'This share link needs a share server, and none is set up here. Add its address under Cloud Sync & E2EE.',
   'project.templatesSection': '1-Click Starter Templates',
   'project.useTemplateBtn': 'Load Template',
   'project.templateLoaded': 'Loaded template "{title}".',
@@ -533,6 +536,7 @@ export const EN_MESSAGES = {
   'script.cancel': 'Cancel',
   'script.createBtn': 'Create {count} Cuts',
   'script.autoTimeLabel': 'Auto-time cuts from dialogue & shot size',
+  'script.subdivideLabel': 'Also split by speaker and sentence',
   'script.runtime': '≈ {sec}s total',
 
   // ShortcutsModal
@@ -563,17 +567,26 @@ export const EN_MESSAGES = {
 
   // Store & Storage Errors
   'store.projectLoadError': 'Failed to load project.',
+  'store.projectDeleteError': 'Could not delete the project.',
+  'store.projectUnreadable': '"{title}" could not be opened, so another board was opened instead. Its data is untouched.',
+  'store.importedAsCopy': 'A different version of this board is already here, so the file was opened as a copy: "{title}"',
+  'store.importedCopyTitle': '{title} (Imported {time})',
   'storage.invalidFileType': 'Only image files (PNG, JPG, WebP, GIF, SVG) can be attached.',
   'storage.invalidMediaType': 'Only image (PNG, JPG, WebP, GIF, SVG) or video (MP4, WebM, MOV) files are supported.',
   'storage.fileTooLarge': 'Image exceeds the 12MB local-storage limit.',
   'storage.videoTooLarge': 'Video clip exceeds the 40MB local-storage limit.',
   'storage.fileReadError': 'Failed to read the selected image file.',
   'storage.quotaExceeded': 'Browser storage quota is full — export an .auf.json backup or remove unused takes.',
+  'storage.saveFailed': 'Could not save your latest changes. Retrying automatically — export a backup to be safe.',
+  'storage.confirmLeaveUnsaved': 'Your latest changes to this board could not be saved. Leave it and lose those changes?',
+  'storage.assetsUnreadable': '{count} image or audio file(s) in this board could not be loaded.',
   'storage.conflictCopied': 'Sync conflict detected — saved local backup as "{title}" and loaded latest.',
   'storage.folderSaveError': 'Could not save to the linked local folder.',
   'storage.folderOpened': 'Opened local storyboard folder "{folder}".',
   'storage.folderLinked': 'Linked local folder "{folder}" for auto-save.',
   'storage.folderBindError': 'Could not link local folder.',
+  'storage.folderUnreadable': 'Could not link "{folder}": its {file} is damaged or from a newer version. Nothing was changed. Repair or move that file, then link again.',
+  'storage.unreadableCopied': 'The board file in the linked folder could not be read. It was kept as "{file}", and your current board was saved.',
   'storage.folderDisconnected': 'Disconnected local folder "{folder}" (saved to browser).',
   'storage.folderConnectedTitle': 'Auto-saving to "{folder}"',
   'storage.folderSectionTitle': 'Local Folder Sync (iCloud / Dropbox / Git)',
@@ -586,6 +599,10 @@ export const EN_MESSAGES = {
   'storage.optimizeLosslessToast': 'Lossless original image storage enabled.',
   'storage.optimizeImagesLabel': 'Image Storage',
   'storage.losslessBadge': 'Original',
+  'backup.restoreBtn': 'Restore Backup',
+  'backup.restored': 'Backup restored: {projects} project(s), {copies} as copies, {assets} media file(s).',
+  'backup.partlyRestored': 'Backup restored: {projects} project(s). {failed} item(s) could not be recovered.',
+  'backup.invalid': 'This file is not a Frameiea workspace backup.',
   'animatic.audioInvalidType': 'Only audio files (MP3, WAV, OGG, M4A, AAC, WebM) are supported.',
   'animatic.audioTooLarge': 'Audio file exceeds the local storage size limit.',
   'clipboard.copyFailed': 'Clipboard copy failed. Please copy manually or download the file.',
@@ -825,6 +842,12 @@ export const EN_MESSAGES = {
   'cloud.conflictToast': 'Remote edit detected — saved Safe LWW conflict copy.',
   'cloud.queuedToast': 'Offline — queued board for automatic sync on reconnect.',
   'cloud.syncError': 'Cloud sync failed.',
+  'cloud.noAddress': 'Enter the cloud workspace API address first.',
+  'cloud.assetRejected': 'The cloud refused an image or audio file (HTTP {status}). This board was not synced.',
+  'cloud.assetsMissing': 'Synced, but {count} image or audio file(s) could not be read in this browser and are missing in the cloud.',
+  'cloud.migrateFailedToast': '{failed} of {total} board(s) could not be uploaded to the cloud. Your local boards are unchanged.',
+  'cloud.migrateQueuedToast': 'Offline — queued {count} board(s) for automatic sync on reconnect.',
+  'cloud.queueFailedToast': '{count} queued board(s) could not be synced. They stay in the queue.',
 
   'e2ee.panelTitle': 'Zero-Knowledge E2EE Share (AES-256-GCM with Media)',
   'e2ee.panelDesc':
@@ -841,6 +864,61 @@ export const EN_MESSAGES = {
   'e2ee.decryptFileBtn': 'Decrypt .aufz.enc',
   'e2ee.enterKeyFirst': 'Paste the E2EE decryption key first.',
   'e2ee.decryptFailed': 'Decryption failed — check that the E2EE key matches the file.',
+
+  // Dialogs, undo, loading and keyboard support
+  'toast.undo': 'Undo',
+  'topbar.home': 'Frameiea Home',
+  'topbar.moreOptions': 'More options',
+  'topbar.viewModes': 'View mode',
+  'store.cutDeleted': 'Deleted CUT {num}.',
+  'store.sampleOpened': 'Opened the sample board.',
+  'store.takeDeleted': 'Deleted the take.',
+  'store.itemDeleted': 'Deleted "{title}".',
+  'scene.deleted': 'Removed the scene. Its cuts are kept.',
+  'review.deleted': 'Deleted the comment.',
+  'library.deleteItem': 'Delete item',
+  'inspector.tabDoc': 'Document',
+  'project.showAll': 'Show all ({count})',
+  'snapshot.added': '{count} added',
+  'snapshot.modified': '{count} modified',
+  'snapshot.removed': '{count} removed',
+  'ai.providerReady': 'Ready to use',
+  'cloud.magicEmailPlaceholder': 'Email for the magic link (optional)',
+  'cloud.sandboxNotice':
+    'This is a trial inside this browser. Sign-in is simulated and nothing is sent to a server, so it is not a backup. To really sync, choose the remote server above.',
+  'confirm.delete': 'Delete',
+  'confirm.deleteProjectTitle': 'Delete "{title}"?',
+  'confirm.deleteProjectBody':
+    'The board and its saved versions are removed from this browser. This cannot be undone.',
+  'confirm.deleteSnapshotTitle': 'Delete the version "{label}"?',
+  'confirm.deleteSnapshotBody':
+    'You will not be able to return to this version. The current board stays as it is.',
+  'confirm.deleteLibraryTitle': 'Delete "{title}" from the library?',
+  'confirm.deleteLibraryBody':
+    'This cannot be undone. Boards that already use it stay as they are.',
+  'confirm.clearKeysTitle': 'Delete all saved AI keys?',
+  'confirm.clearKeysBody':
+    'You will have to enter them again to generate images. This cannot be undone.',
+  'confirm.rotateKeyTitle': 'Create a new vault key?',
+  'confirm.rotateKeyBody':
+    'Boards and files locked with the current key can only be opened with that key. Copy it first if you still need them.',
+  'board.dragInstructions':
+    'Press Space to pick up the cut, move it with the arrow keys and press Space again to drop it. Escape cancels.',
+  'board.dragStarted': 'Picked up cut {num}.',
+  'board.dragOver': 'Cut {num} is over position {pos}.',
+  'board.dragEnded': 'Cut {num} was moved to position {pos}.',
+  'board.dragCancelled': 'Move cancelled.',
+  'load.workspace': 'Opening your boards…',
+  'load.workspaceSlow': 'This is taking longer than usual. Reloading may help.',
+  'load.workspaceFailedTitle': 'Your saved boards could not be read',
+  'load.workspaceFailedBody':
+    'Reload first. If that does not help, the browser may be blocking storage, for example in a private window. You can continue with a sample board, but it may not be saved.',
+  'load.continueAnyway': 'Continue with the sample',
+  'load.reload': 'Reload',
+  'load.screen': 'Loading',
+  'load.screenFailedTitle': 'This screen could not be loaded',
+  'load.screenFailedBody':
+    'The connection may have dropped, or a new version was released. Reload to try again.',
 } as const
 
 export type MessageKey = keyof typeof EN_MESSAGES

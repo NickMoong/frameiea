@@ -56,7 +56,7 @@ export function StoryBeatPlaceholder({
     >
       <div className="flex items-center justify-between gap-1.5 text-[10px]">
         <div className="flex min-w-0 shrink-0 items-center gap-1">
-          <span className="font-mono font-bold text-zinc-400">
+          <span className="font-mono font-bold text-zinc-500 dark:text-zinc-400">
             #{String(index + 1).padStart(2, '0')}
           </span>
           {actMeta && act && (
@@ -72,7 +72,7 @@ export function StoryBeatPlaceholder({
             </span>
           )}
         </div>
-        <span className="truncate font-mono text-zinc-400">
+        <span className="truncate font-mono text-zinc-500 dark:text-zinc-400">
           {shot}
           {angle ? ` · ${angle}` : ''} · {ratio} · {dur}s
         </span>
@@ -97,7 +97,7 @@ export function StoryBeatPlaceholder({
               {cut.narrative.action}
             </p>
           ) : (
-            <p className="text-[11px] leading-relaxed text-zinc-400">
+            <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
               {t('placeholder.tagline')}
             </p>
           )}
@@ -140,7 +140,7 @@ interface EmptyLaunchpadProps {
 }
 
 export function EmptyLaunchpad({ onOpenScriptImport }: EmptyLaunchpadProps) {
-  const { activeFormat, addCut, loadFormatStarter, showToast } = useFrameieaStore()
+  const { activeFormat, addCut, loadFormatStarter, showUndoToast } = useFrameieaStore()
   const { t, lang } = useT()
   const formatMeta = getFormatMeta(activeFormat)
   const formatDisplay = getFormatDisplay(formatMeta, lang)
@@ -189,7 +189,7 @@ export function EmptyLaunchpad({ onOpenScriptImport }: EmptyLaunchpadProps) {
             type="button"
             onClick={() => {
               loadFormatStarter(activeFormat)
-              showToast(t('launchpad.starterLoaded', { format: formatDisplay.label }))
+              showUndoToast(t('launchpad.starterLoaded', { format: formatDisplay.label }))
             }}
             className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
           >
@@ -200,7 +200,7 @@ export function EmptyLaunchpad({ onOpenScriptImport }: EmptyLaunchpadProps) {
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-zinc-100 pt-3.5 text-[10px] font-medium text-zinc-400 dark:border-zinc-800 dark:text-zinc-500">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-zinc-100 pt-3.5 text-[10px] font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           <span>{t('launchpad.loopStep1')}</span>
           <span aria-hidden="true">→</span>
           <span>{t('launchpad.loopStep2')}</span>

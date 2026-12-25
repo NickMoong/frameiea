@@ -7,6 +7,7 @@ import {
 } from '@/adapters/aiSettingsStore'
 import {
   assetStore,
+  extractInlineAssetsFromDocument,
   getOptimizeRasterPreference,
   hydrateDocumentAssetUrls,
   setOptimizeRasterPreference,
@@ -19,6 +20,7 @@ import {
   generateWithOpenAiCompatibleByok,
 } from '@/adapters/byokAiAdapter'
 import {
+  CloudSyncError,
   defaultCloudSyncAdapter,
   ensureVaultKey,
   loadCloudConfig,
@@ -30,16 +32,24 @@ import { generateCutViaComfyUI } from '@/adapters/comfyuiBridge'
 import { communityHubStore } from '@/adapters/communityHubStore'
 import {
   FileSystemWorkspaceAdapter,
+  FOLDER_BOARD_FILENAME,
   pickLocalWorkspaceDirectory,
+  UnreadableBoardFileError,
 } from '@/adapters/fileSystemWorkspace'
 import {
+  formatConflictTimestamp,
   indexedDbWorkspace,
   isQuotaExceededError,
 } from '@/adapters/indexedDbWorkspace'
 import { projectLibraryStore, type ProjectLibraryItem } from '@/adapters/libraryStore'
-import type { AuthProvider } from '@/adapters/ports/authAdapter'
-import type { ProjectSummary, StorageBackendKind } from '@/adapters/ports/storageAdapter'
+import type { AuthProvider, LocalMigrationSummary } from '@/adapters/ports/authAdapter'
+import type {
+  ProjectSummary,
+  StorageBackendKind,
+  WorkspaceStorageAdapter,
+} from '@/adapters/ports/storageAdapter'
 import { snapshotStore } from '@/adapters/snapshotStore'
+import { restoreWorkspaceBackup, type RestoreBackupResult } from '@/adapters/workspaceBackup'
 import {
   buildGenerationRequestForCut,
   type AiProviderId,
@@ -119,6 +129,8 @@ import {
   createEmptyStoryboard,
   getActiveCutVisual,
   makeStoryboardId,
+  parseStoryboardDocument,
+  serializeStoryboardDocument,
   reindexCuts,
 } from '@/core/schema'
 import { opAutoTimeCuts, type AutoTimeResult } from '@/core/pacing'
@@ -158,6 +170,14 @@ export interface ToastMessage {
   id: number
   message: string
   tone: 'info' | 'error'
+  /** Offers an undo button for as long as this exact document is still the open one. */
+  undoFor?: StoryboardDocument
+}
+
+export interface ConfirmRequest {
+  title: string
+  body: string
+  confirmLabel: string
 }
 
 function makeSampleVisual(url: string, label: string) {
@@ -387,12 +407,14 @@ interface FrameieaState {
   selectedCutId: string | null
   canvasPositions: CanvasPositionMap
   hydrated: boolean
-  saveStatus: 'saved' | 'saving'
+  /** `error`: the latest edits exist only in memory because storage rejected them. */
+  saveStatus: 'saved' | 'saving' | 'error'
   storageKind: StorageBackendKind
   boundFolderName: string | null
   activeDocRev: string | null
   optimizeRasterAssets: boolean
   toast: ToastMessage | null
+  confirmRequest: ConfirmRequest | null
   hydrate: () => Promise<void>
   setOptimizeRasterAssets: (enabled: boolean) => void
   bindLocalFolder: () => Promise<boolean>
@@ -420,7 +442,12 @@ interface FrameieaState {
   setCanvasPosition: (cutId: string, pos: { x: number; y: number }) => void
   autoLayoutCanvas: () => void
   showToast: (message: string, tone?: 'info' | 'error') => void
+  /** Like `showToast`, with a button that takes back the change just made. */
+  showUndoToast: (message: string) => void
   clearToast: () => void
+  /** Asks before something that cannot be undone. Resolves `true` when the user agrees. */
+  askConfirm: (request: ConfirmRequest) => Promise<boolean>
+  answerConfirm: (accepted: boolean) => void
   undo: () => void
   redo: () => void
   setTitle: (title: string) => void
@@ -448,14 +475,14 @@ interface FrameieaState {
     presetKey: FrameieaPresetKey,
     title?: string,
     seriesOpts?: { projectId?: string; seriesTitle?: string; episodeId?: string },
-  ) => Promise<void>
+  ) => Promise<boolean>
   createEpisodeInSeries: (options: {
     projectId: string
     seriesTitle?: string
     episodeId?: string
     title?: string
     presetKey?: FrameieaPresetKey
-  }) => Promise<void>
+  }) => Promise<boolean>
   setSeriesMeta: (seriesTitle: string, episodeId?: string) => void
   addScene: (heading: string, cutIds?: string[]) => string
   updateScene: (
@@ -483,8 +510,14 @@ interface FrameieaState {
   applyLibraryItem: (itemId: string, targetCutId?: string) => boolean
   removeLibraryItem: (itemId: string) => Promise<void>
   switchProject: (projectId: string) => Promise<void>
-  deleteProject: (projectId: string) => Promise<void>
+  deleteProject: (projectId: string) => Promise<boolean>
+  /** Puts an updated or freshly created board on screen, keeping the previous one in undo history. */
   replaceDocument: (doc: StoryboardDocument) => void
+  /** Opens a board from a file or link, as a copy when a different version of it is stored here. */
+  importDocument: (doc: StoryboardDocument) => Promise<ImportOutcome>
+  /** Adds the contents of an emergency backup to this workspace without overwriting anything. */
+  restoreBackup: (file: Blob) => Promise<RestoreBackupResult>
+  retrySave: () => void
   resetSample: () => void
   loadFormatStarter: (formatId: FrameieaFormatId) => void
   addCut: () => void
@@ -494,7 +527,7 @@ interface FrameieaState {
   mergeWithNextCut: (cutId: string) => void
   removeCut: (cutId: string) => void
   reorderCuts: (fromIndex: number, toIndex: number) => void
-  appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean) => void
+  appendImportedCuts: (cuts: StoryboardCut[], replaceExisting: boolean, scenes?: AufScene[]) => void
   updateNarrative: (cutId: string, patch: Partial<StoryboardCutNarrative>) => void
   updateDirection: (cutId: string, patch: Partial<StoryboardCutDirection>) => void
   /** Re-time cuts from dialogue/narration/shot size for the active format (undoable). Manual durations are kept unless `force`. */
@@ -587,15 +620,28 @@ interface FrameieaState {
     opts?: { email?: string; displayName?: string },
   ) => Promise<void>
   signOutCloud: () => Promise<void>
-  syncActiveBoardToCloud: () => Promise<'saved' | 'conflict_copied' | 'queued' | 'error'>
-  migrateLocalProjectsToCloud: (
-    projectIds?: string[],
-  ) => Promise<{ migrated: number; skipped: number }>
+  /** `partial`: synced, but without images that could not be read here (already reported). */
+  syncActiveBoardToCloud: () => Promise<
+    'saved' | 'partial' | 'conflict_copied' | 'queued' | 'error'
+  >
+  migrateLocalProjectsToCloud: (projectIds?: string[]) => Promise<LocalMigrationSummary>
   flushCloudQueue: () => Promise<void>
   refreshCloudProjects: () => Promise<void>
 }
 
+export type ImportOutcome =
+  | { status: 'opened' | 'copied'; title: string }
+  /** The open board has edits that could not be stored, and the user chose to stay on it. */
+  | { status: 'blocked' }
+
 const MAX_HISTORY = 40
+const SAVE_RETRY_DELAYS_MS = [3_000, 10_000, 30_000]
+const TOAST_MS = 2_400
+const ERROR_TOAST_MS = 6_000
+const UNDO_TOAST_MS = 7_000
+/** Typing in one field counts as one undo step until the user pauses or has typed for a while. */
+const TYPING_PAUSE_MS = 1_000
+const TYPING_STEP_MS = 6_000
 const AI_TARGET_STORAGE_KEY = 'frameiea:ai-target:v1'
 const REVIEWER_NICKNAME_KEY = 'frameiea:reviewer-name:v1'
 let saveTimer: ReturnType<typeof setTimeout> | null = null
@@ -616,8 +662,36 @@ function saveReviewerNickname(name: string): void {
   }
 }
 let toastTimer: ReturnType<typeof setTimeout> | null = null
+let resolveConfirm: ((accepted: boolean) => void) | null = null
 let activeFolderAdapter: FileSystemWorkspaceAdapter | null = null
 let saveQueue: Promise<void> = Promise.resolve()
+let saveRetryTimer: ReturnType<typeof setTimeout> | null = null
+let failedSaveAttempts = 0
+/** Last revision seen per storage backend and board, i.e. the base each new save builds on. */
+const knownRevs = new Map<string, string>()
+
+function rememberRev(kind: StorageBackendKind, docId: string, rev: string | null | undefined): void {
+  if (rev) knownRevs.set(`${kind}:${docId}`, rev)
+}
+
+function describeCloudError(err: unknown, lang: Lang): string {
+  if (err instanceof CloudSyncError) {
+    if (err.code === 'no_address') return t(lang, 'cloud.noAddress')
+    if (err.code === 'asset_rejected') {
+      return t(lang, 'cloud.assetRejected', { status: err.httpStatus ?? 0 })
+    }
+  }
+  return err instanceof Error ? err.message : t(lang, 'cloud.syncError')
+}
+
+/** True when two boards differ in nothing but their timestamp. */
+function hasSameContent(a: StoryboardDocument, b: StoryboardDocument): boolean {
+  const comparable = (doc: StoryboardDocument) => {
+    const parsed = parseStoryboardDocument(serializeStoryboardDocument(doc))
+    return serializeStoryboardDocument({ ...(parsed.ok ? parsed.doc : doc), updatedAt: 0 })
+  }
+  return comparable(a) === comparable(b)
+}
 
 function loadPreferredAiTarget(): ExternalHandoffTarget {
   try {
@@ -685,59 +759,109 @@ function hydrateCanvasViewState(doc: StoryboardDocument): {
 }
 
 export const useFrameieaStore = create<FrameieaState>((set, get) => {
-  const enqueueSave = (docToSave: StoryboardDocument) => {
-    saveQueue = saveQueue
-      .catch(() => {})
-      .then(async () => {
-        const adapter = activeFolderAdapter ?? indexedDbWorkspace
-        const expectedBaseRev =
-          get().doc.id === docToSave.id ? (get().activeDocRev ?? undefined) : undefined
+  /** Runs storage writes strictly one after another, whether or not the previous one succeeded. */
+  const inSaveQueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = saveQueue.then(task)
+    saveQueue = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
 
-        try {
-          const result = await adapter.saveProject(docToSave, expectedBaseRev)
-          if (result.status === 'saved') {
-            set((state) => ({
-              ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
-              ...(state.doc.id === docToSave.id
-                ? {
-                    activeDocRev: result.revision.rev,
-                    ...(saveTimer === null ? { saveStatus: 'saved' as const } : {}),
-                  }
-                : {}),
-            }))
-          } else {
-            // Safe LWW conflict detected: preserve conflict copy and notify user without data loss
-            const lang = get().lang
+  const markSaveSucceeded = () => {
+    failedSaveAttempts = 0
+    if (saveRetryTimer) {
+      clearTimeout(saveRetryTimer)
+      saveRetryTimer = null
+    }
+  }
+
+  /** Tells the user once per outage and keeps retrying while the unsaved board stays open. */
+  const reportSaveFailure = (err: unknown, kind: StorageBackendKind) => {
+    if (failedSaveAttempts === 0) {
+      const key = isQuotaExceededError(err)
+        ? 'storage.quotaExceeded'
+        : kind === 'filesystem'
+          ? 'storage.folderSaveError'
+          : 'storage.saveFailed'
+      get().showToast(t(get().lang, key), 'error')
+    }
+    const delay =
+      SAVE_RETRY_DELAYS_MS[Math.min(failedSaveAttempts, SAVE_RETRY_DELAYS_MS.length - 1)]
+    failedSaveAttempts += 1
+    if (saveRetryTimer) clearTimeout(saveRetryTimer)
+    saveRetryTimer = setTimeout(() => {
+      saveRetryTimer = null
+      if (get().saveStatus === 'error') enqueueSave(get().doc)
+    }, delay)
+  }
+
+  const enqueueSave = (
+    docToSave: StoryboardDocument,
+    adapter: WorkspaceStorageAdapter = activeFolderAdapter ?? indexedDbWorkspace,
+  ) => {
+    void inSaveQueue(async () => {
+      try {
+        const result = await adapter.saveProject(
+          docToSave,
+          knownRevs.get(`${adapter.kind}:${docToSave.id}`),
+        )
+        markSaveSucceeded()
+        if (result.status === 'saved') {
+          rememberRev(adapter.kind, docToSave.id, result.revision.rev)
+          if (result.unreadableCopyPath) {
             get().showToast(
-              t(lang, 'storage.conflictCopied', {
-                title: result.conflictPath || result.conflictTitle,
-              }),
+              t(get().lang, 'storage.unreadableCopied', { file: result.unreadableCopyPath }),
               'error',
             )
-            const remoteHydrated = hydrateCanvasViewState(result.latestRemoteDoc)
-            set((state) => ({
-              ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
-              doc: remoteHydrated.doc,
-              canvasPositions: remoteHydrated.positions,
-              activeFormat: inferFormatFromDoc(remoteHydrated.doc),
-              activeDocRev: result.latestRemoteRevision.rev,
-              saveStatus: 'saved',
-              selectedCutId:
-                state.selectedCutId &&
-                remoteHydrated.doc.cuts.some((c) => c.id === state.selectedCutId)
-                  ? state.selectedCutId
-                  : (remoteHydrated.doc.cuts[0]?.id ?? null),
-            }))
           }
-        } catch (err) {
-          if (isQuotaExceededError(err)) {
-            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-          } else if (adapter.kind === 'filesystem') {
-            get().showToast(t(get().lang, 'storage.folderSaveError'), 'error')
+          set((state) => ({
+            ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
+            ...(state.doc.id === docToSave.id
+              ? {
+                  activeDocRev: result.revision.rev,
+                  ...(saveTimer === null ? { saveStatus: 'saved' as const } : {}),
+                }
+              : {}),
+          }))
+        } else {
+          // Safe LWW conflict detected: preserve conflict copy and notify user without data loss
+          rememberRev(adapter.kind, docToSave.id, result.latestRemoteRevision.rev)
+          rememberRev(adapter.kind, result.latestRemoteDoc.id, result.latestRemoteRevision.rev)
+          const lang = get().lang
+          get().showToast(
+            t(lang, 'storage.conflictCopied', {
+              title: result.conflictPath || result.conflictTitle,
+            }),
+            'error',
+          )
+          if (get().doc.id !== docToSave.id) {
+            // The user has moved on to another board; leave that one on screen.
+            if (adapter.kind === 'indexeddb') set({ projects: result.projects })
+            return
           }
-          set({ saveStatus: 'saved' })
+          const remoteHydrated = hydrateCanvasViewState(result.latestRemoteDoc)
+          set((state) => ({
+            ...(adapter.kind === 'indexeddb' ? { projects: result.projects } : {}),
+            doc: remoteHydrated.doc,
+            canvasPositions: remoteHydrated.positions,
+            activeFormat: inferFormatFromDoc(remoteHydrated.doc),
+            activeDocRev: result.latestRemoteRevision.rev,
+            saveStatus: 'saved',
+            selectedCutId:
+              state.selectedCutId &&
+              remoteHydrated.doc.cuts.some((c) => c.id === state.selectedCutId)
+                ? state.selectedCutId
+                : (remoteHydrated.doc.cuts[0]?.id ?? null),
+          }))
         }
-      })
+      } catch (err) {
+        reportSaveFailure(err, adapter.kind)
+        // A newer edit still waiting on the debounce timer will try again by itself.
+        if (get().doc.id === docToSave.id && saveTimer === null) set({ saveStatus: 'error' })
+      }
+    })
   }
 
   const persistSoon = (doc: StoryboardDocument) => {
@@ -749,16 +873,94 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     }, 250)
   }
 
-  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-    const flushIfPending = () => {
+  /** Queues edits that are not stored yet right away instead of waiting for the debounce timer. */
+  const flushPendingSave = () => {
+    if (saveTimer === null && get().saveStatus !== 'error') return
+    clearPendingSaveTimer()
+    enqueueSave(get().doc)
+  }
+
+  /** False for a board that was only opened, never edited: there is nothing of the user's to lose. */
+  const hasUnsavedWork = () =>
+    get().saveStatus === 'error' && (get().past.length > 0 || get().future.length > 0)
+
+  /**
+   * Call before another board takes the place of the open one. Stores all pending edits first and
+   * resolves `false` when that failed and the user would rather stay than lose them.
+   */
+  const settleOpenBoard = async (): Promise<boolean> => {
+    do {
+      flushPendingSave()
+      await saveQueue
+    } while (saveTimer !== null)
+    if (!hasUnsavedWork()) return true
+    return (
+      typeof window !== 'undefined' &&
+      typeof window.confirm === 'function' &&
+      window.confirm(t(get().lang, 'storage.confirmLeaveUnsaved'))
+    )
+  }
+
+  /**
+   * Stores a board that is about to be opened. On failure it still opens, flagged as not saved.
+   * Edits made to the outgoing board in the meantime are stored as well.
+   */
+  const storeOpeningBoard = async (
+    doc: StoryboardDocument,
+  ): Promise<{ projects: ProjectSummary[]; rev: string | null; saveStatus: 'saved' | 'error' }> => {
+    const known = knownRevs.get(`indexeddb:${doc.id}`)
+    try {
+      const res = await inSaveQueue(() => indexedDbWorkspace.saveProject(doc, known))
+      markSaveSucceeded()
+      const rev = res.status === 'saved' ? res.revision.rev : (known ?? null)
+      rememberRev('indexeddb', doc.id, rev)
       if (saveTimer !== null) {
-        clearPendingSaveTimer()
-        enqueueSave(get().doc)
+        flushPendingSave()
+        enqueueSave(doc, indexedDbWorkspace) // keep this board as the one to reopen on reload
       }
+      return { projects: res.projects, rev, saveStatus: 'saved' }
+    } catch (err) {
+      if (saveTimer !== null) flushPendingSave()
+      reportSaveFailure(err, 'indexeddb')
+      return { projects: get().projects, rev: known ?? null, saveStatus: 'error' }
     }
-    window.addEventListener('pagehide', flushIfPending)
+  }
+
+  /** Shows a board from browser storage with a clean undo history and no linked folder. */
+  const showStoredBoard = (
+    doc: StoryboardDocument,
+    stored: { projects: ProjectSummary[]; rev: string | null; saveStatus: 'saved' | 'error' },
+  ) => {
+    const { doc: hydratedDoc, positions } = hydrateCanvasViewState(doc)
+    clearPendingSaveTimer()
+    activeFolderAdapter = null
+    set({
+      doc: hydratedDoc,
+      projects: stored.projects,
+      past: [],
+      future: [],
+      activeFormat: inferFormatFromDoc(hydratedDoc),
+      focusCutId: null,
+      saveStatus: stored.saveStatus,
+      storageKind: 'indexeddb',
+      boundFolderName: null,
+      activeDocRev: stored.rev,
+      selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+      canvasPositions: positions,
+    })
+  }
+
+  const warnAboutUnreadableAssets = (count: number | undefined) => {
+    if (count) get().showToast(t(get().lang, 'storage.assetsUnreadable', { count }), 'error')
+  }
+
+  if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    window.addEventListener('pagehide', flushPendingSave)
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushIfPending()
+      if (document.visibilityState === 'hidden') flushPendingSave()
+    })
+    window.addEventListener('beforeunload', (e) => {
+      if (hasUnsavedWork()) e.preventDefault()
     })
   }
 
@@ -768,6 +970,66 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     const nextPast = [...get().past, prev].slice(-MAX_HISTORY)
     set({ doc: next, past: nextPast, future: [], ...extra })
     persistSoon(next)
+  }
+
+  let typing: { field: string; startedAt: number; lastAt: number; doc: StoryboardDocument } | null =
+    null
+
+  /** Commits a keystroke or slider step, folding quick successive ones into one undo step. */
+  const commitTyping = (
+    field: string,
+    next: StoryboardDocument,
+    extra?: Partial<FrameieaState>,
+  ) => {
+    const prev = get().doc
+    if (next === prev) return
+    const now = Date.now()
+    const continues =
+      typing !== null &&
+      typing.field === field &&
+      typing.doc === prev &&
+      now - typing.lastAt < TYPING_PAUSE_MS &&
+      now - typing.startedAt < TYPING_STEP_MS
+    if (continues) {
+      set({ doc: next, future: [], ...extra })
+      persistSoon(next)
+    } else {
+      commitDoc(next, extra)
+    }
+    typing = {
+      field,
+      startedAt: continues && typing ? typing.startedAt : now,
+      lastAt: now,
+      doc: next,
+    }
+  }
+
+  const presentToast = (toast: Omit<ToastMessage, 'id'>, durationMs: number) => {
+    const id = Date.now()
+    set({ toast: { ...toast, id } })
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = setTimeout(() => {
+      if (get().toast?.id === id) set({ toast: null })
+    }, durationMs)
+  }
+
+  /** Replaces the open board as an undoable step. A linked folder keeps the board it belongs to. */
+  const openReplacement = (doc: StoryboardDocument) => {
+    const { doc: hydratedDoc, positions } = hydrateCanvasViewState(doc)
+    const opensAnotherBoard = hydratedDoc.id !== get().doc.id
+    if (opensAnotherBoard) {
+      flushPendingSave()
+      activeFolderAdapter = null
+    }
+    commitDoc(hydratedDoc, {
+      activeFormat: inferFormatFromDoc(hydratedDoc),
+      focusCutId: null,
+      selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
+      canvasPositions: positions,
+      ...(opensAnotherBoard
+        ? { activeDocRev: null, storageKind: 'indexeddb', boundFolderName: null }
+        : {}),
+    })
   }
 
   const initialLang = getInitialLang()
@@ -816,15 +1078,16 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     activeDocRev: null,
     optimizeRasterAssets: getOptimizeRasterPreference(),
     toast: null,
+    confirmRequest: null,
 
     hydrate: async () => {
       clearPendingSaveTimer()
-      const [{ activeDoc, activeRevision, projects }, libraryItems, installedCommunityPacks] =
-        await Promise.all([
-          indexedDbWorkspace.loadInitialWorkspace(),
-          projectLibraryStore.listAll(),
-          communityHubStore.listInstalledPacks(),
-        ])
+      const [initial, libraryItems, installedCommunityPacks] = await Promise.all([
+        indexedDbWorkspace.loadInitialWorkspace(),
+        projectLibraryStore.listAll(),
+        communityHubStore.listInstalledPacks(),
+      ])
+      const { activeDoc, activeRevision, projects } = initial
       const targetDocIdForSnaps = activeDoc?.id ?? get().doc.id
       const [snapshots, offlineQueue] = await Promise.all([
         snapshotStore.listForDoc(targetDocIdForSnaps),
@@ -834,6 +1097,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       if (activeDoc) {
         const { doc: hydratedDoc, positions, migratedLegacy } = hydrateCanvasViewState(activeDoc)
         let finalRev = activeRevision?.rev ?? null
+        rememberRev('indexeddb', hydratedDoc.id, finalRev)
         let finalProjects = projects
         if (migratedLegacy) {
           try {
@@ -841,6 +1105,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
             if (res.status === 'saved') {
               finalRev = res.revision.rev
               finalProjects = res.projects
+              rememberRev('indexeddb', hydratedDoc.id, finalRev)
             }
           } catch {
             // ignore best-effort legacy canvas position migration failure
@@ -868,16 +1133,17 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         const { doc: hydratedSample, positions } = hydrateCanvasViewState(sample)
         let savedProjects = projects
         let finalRev: string | null = null
+        let sampleStored = false
         try {
-          const res = await indexedDbWorkspace.saveProject(hydratedSample)
+          const res = await inSaveQueue(() => indexedDbWorkspace.saveProject(hydratedSample))
           if (res.status === 'saved') {
             savedProjects = res.projects
             finalRev = res.revision.rev
+            sampleStored = true
+            rememberRev('indexeddb', hydratedSample.id, finalRev)
           }
         } catch (err) {
-          if (isQuotaExceededError(err)) {
-            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-          }
+          reportSaveFailure(err, 'indexeddb')
         }
         const userAlreadyEdited = get().doc !== sample
         if (userAlreadyEdited) {
@@ -901,13 +1167,31 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
             activeFormat: inferFormatFromDoc(hydratedSample),
             focusCutId: null,
             hydrated: true,
-            ...(saveTimer === null ? { saveStatus: 'saved' as const } : {}),
+            ...(saveTimer === null
+              ? { saveStatus: sampleStored ? ('saved' as const) : ('error' as const) }
+              : {}),
             activeDocRev: finalRev,
             selectedCutId: hydratedSample.cuts[0]?.id ?? null,
             canvasPositions: positions,
           })
         }
       }
+
+      if (initial.unreadableProjects.length > 0) {
+        get().showToast(
+          t(get().lang, 'store.projectUnreadable', { title: initial.unreadableProjects[0] }),
+          'error',
+        )
+      } else {
+        warnAboutUnreadableAssets(initial.unreadableAssetCount)
+      }
+    },
+
+    retrySave: () => {
+      if (get().saveStatus !== 'error') return
+      failedSaveAttempts = 0
+      set({ saveStatus: 'saving' })
+      enqueueSave(get().doc)
     },
 
     setOptimizeRasterAssets: (enabled) => {
@@ -919,14 +1203,15 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       try {
         const dirHandle = await pickLocalWorkspaceDirectory()
         if (!dirHandle) return false
-        clearPendingSaveTimer()
-        await saveQueue.catch(() => {})
+        if (!(await settleOpenBoard())) return false
 
         const folderAdapter = new FileSystemWorkspaceAdapter(dirHandle, assetStore)
         const currentDoc = get().doc
         const init = await folderAdapter.openOrInitialize(currentDoc)
         const { doc: hydratedDoc, positions } = hydrateCanvasViewState(init.doc)
+        if (saveTimer !== null) flushPendingSave()
         activeFolderAdapter = folderAdapter
+        rememberRev('filesystem', hydratedDoc.id, init.revision.rev)
 
         set({
           doc: hydratedDoc,
@@ -950,7 +1235,14 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
         return true
       } catch (err) {
         get().showToast(
-          err instanceof Error ? err.message : t(get().lang, 'storage.folderBindError'),
+          err instanceof UnreadableBoardFileError
+            ? t(get().lang, 'storage.folderUnreadable', {
+                folder: err.folder,
+                file: FOLDER_BOARD_FILENAME,
+              })
+            : err instanceof Error
+              ? err.message
+              : t(get().lang, 'storage.folderBindError'),
           'error',
         )
         return false
@@ -960,6 +1252,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     disconnectLocalFolder: () => {
       if (!activeFolderAdapter) return
       const prevName = activeFolderAdapter.label
+      flushPendingSave()
       activeFolderAdapter = null
       set({
         storageKind: 'indexeddb',
@@ -1074,16 +1367,27 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       persistSoon(nextDoc)
     },
 
-    showToast: (message, tone = 'info') => {
-      const id = Date.now()
-      set({ toast: { id, message, tone } })
-      if (toastTimer) clearTimeout(toastTimer)
-      toastTimer = setTimeout(() => {
-        if (get().toast?.id === id) set({ toast: null })
-      }, 2400)
-    },
+    showToast: (message, tone = 'info') =>
+      presentToast({ message, tone }, tone === 'error' ? ERROR_TOAST_MS : TOAST_MS),
+
+    showUndoToast: (message) =>
+      presentToast({ message, tone: 'info', undoFor: get().doc }, UNDO_TOAST_MS),
 
     clearToast: () => set({ toast: null }),
+
+    askConfirm: (request) => {
+      resolveConfirm?.(false)
+      set({ confirmRequest: request })
+      return new Promise((resolve) => {
+        resolveConfirm = resolve
+      })
+    },
+
+    answerConfirm: (accepted) => {
+      set({ confirmRequest: null })
+      resolveConfirm?.(accepted)
+      resolveConfirm = null
+    },
 
     undo: () => {
       const { past, future, doc, focusCutId, selectedCutId } = get()
@@ -1135,7 +1439,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     setTitle: (title) => {
       const next = { ...get().doc, title, updatedAt: Date.now() }
-      commitDoc(next)
+      commitTyping('title', next)
     },
 
     updateDocMeta: (patch) => {
@@ -1145,7 +1449,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateStyleBible: (patch) => {
       const next = opUpdateStyleBible(get().doc, patch)
-      commitDoc(next)
+      commitTyping(`styleBible:${Object.keys(patch).join()}`, next)
     },
 
     addCharacterAnchor: (anchor) => {
@@ -1159,8 +1463,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     },
 
     createProject: async (presetKey, title, seriesOpts) => {
-      clearPendingSaveTimer()
-      activeFolderAdapter = null
+      if (!(await settleOpenBoard())) return false
       const baseDoc = createPresetDocument(presetKey, title, get().lang)
       const trimmedSeries = seriesOpts?.seriesTitle?.trim()
       const trimmedEp = seriesOpts?.episodeId?.trim()
@@ -1172,39 +1475,12 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
           ? { extras: { ...(baseDoc.extras ?? {}), seriesTitle: trimmedSeries } }
           : {}),
       }
-      let projects = get().projects
-      let nextRev: string | null = null
-      try {
-        const res = await indexedDbWorkspace.saveProject(nextDoc)
-        if (res.status === 'saved') {
-          projects = res.projects
-          nextRev = res.revision.rev
-        }
-      } catch (err) {
-        if (isQuotaExceededError(err)) {
-          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-        }
-      }
-      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextDoc)
-      set({
-        doc: hydratedDoc,
-        projects,
-        past: [],
-        future: [],
-        activeFormat: inferFormatFromDoc(hydratedDoc),
-        focusCutId: null,
-        saveStatus: 'saved',
-        storageKind: 'indexeddb',
-        boundFolderName: null,
-        activeDocRev: nextRev,
-        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
-        canvasPositions: positions,
-      })
+      showStoredBoard(nextDoc, await storeOpeningBoard(nextDoc))
+      return true
     },
 
     createEpisodeInSeries: async ({ projectId, seriesTitle, episodeId, title, presetKey }) => {
-      clearPendingSaveTimer()
-      activeFolderAdapter = null
+      if (!(await settleOpenBoard())) return false
 
       const currentDoc = get().doc
       let templateSource: StoryboardDocument | null =
@@ -1258,34 +1534,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
           : {}),
       }
 
-      let projects = get().projects
-      let nextRev: string | null = null
-      try {
-        const res = await indexedDbWorkspace.saveProject(nextDoc)
-        if (res.status === 'saved') {
-          projects = res.projects
-          nextRev = res.revision.rev
-        }
-      } catch (err) {
-        if (isQuotaExceededError(err)) {
-          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-        }
-      }
-      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextDoc)
-      set({
-        doc: hydratedDoc,
-        projects,
-        past: [],
-        future: [],
-        activeFormat: inferFormatFromDoc(hydratedDoc),
-        focusCutId: null,
-        saveStatus: 'saved',
-        storageKind: 'indexeddb',
-        boundFolderName: null,
-        activeDocRev: nextRev,
-        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
-        canvasPositions: positions,
-      })
+      showStoredBoard(nextDoc, await storeOpeningBoard(nextDoc))
+      return true
     },
 
     setSeriesMeta: (seriesTitle, episodeId) => {
@@ -1321,7 +1571,8 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateScene: (sceneId, patch) => {
       const next = opUpdateScene(get().doc, sceneId, patch)
-      commitDoc(next)
+      if ('heading' in patch) commitTyping(`scene:${sceneId}`, next)
+      else commitDoc(next)
     },
 
     removeScene: (sceneId) => {
@@ -1336,7 +1587,11 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     setCutFormatOverride: (cutId, formatId, patch) => {
       const next = opSetCutFormatOverride(get().doc, cutId, formatId, patch)
-      commitDoc(next)
+      if ('cropZoom' in patch || 'durationMs' in patch) {
+        commitTyping(`override:${cutId}:${formatId}:${Object.keys(patch).join()}`, next)
+      } else {
+        commitDoc(next)
+      }
     },
 
     clearCutFormatOverride: (cutId, formatId) => {
@@ -1529,128 +1784,127 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     switchProject: async (projectId) => {
       if (projectId === get().doc.id && !activeFolderAdapter) return
-      clearPendingSaveTimer()
-      activeFolderAdapter = null
+      if (!(await settleOpenBoard())) return
       const loaded = await indexedDbWorkspace.loadProject(projectId)
       if (!loaded) {
         get().showToast(t(get().lang, 'store.projectLoadError'), 'error')
         return
       }
-      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(loaded.doc)
-      let projects = get().projects
-      let nextRev = loaded.revision.rev
-      try {
-        const res = await indexedDbWorkspace.saveProject(hydratedDoc, nextRev)
-        if (res.status === 'saved') {
-          projects = res.projects
-          nextRev = res.revision.rev
-        }
-      } catch (err) {
-        if (isQuotaExceededError(err)) {
-          get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-        }
-      }
-      set({
-        doc: hydratedDoc,
-        projects,
-        past: [],
-        future: [],
-        activeFormat: inferFormatFromDoc(hydratedDoc),
-        focusCutId: null,
-        saveStatus: 'saved',
-        storageKind: 'indexeddb',
-        boundFolderName: null,
-        activeDocRev: nextRev,
-        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
-        canvasPositions: positions,
-      })
+      rememberRev('indexeddb', projectId, loaded.revision.rev)
+      const { doc: hydratedDoc } = hydrateCanvasViewState(loaded.doc)
+      showStoredBoard(hydratedDoc, await storeOpeningBoard(hydratedDoc))
+      warnAboutUnreadableAssets(loaded.unreadableAssetCount)
     },
 
     deleteProject: async (projectId) => {
-      clearPendingSaveTimer()
-      const remaining = await indexedDbWorkspace.deleteProject(projectId)
-      if (projectId === get().doc.id) {
-        activeFolderAdapter = null
-        if (remaining[0]) {
-          const nextLoaded = await indexedDbWorkspace.loadProject(remaining[0].id)
-          if (nextLoaded) {
-            const { doc: hydratedDoc, positions } = hydrateCanvasViewState(nextLoaded.doc)
-            set({
-              doc: hydratedDoc,
-              projects: remaining,
-              past: [],
-              future: [],
-              activeFormat: inferFormatFromDoc(hydratedDoc),
-              focusCutId: null,
-              saveStatus: 'saved',
-              storageKind: 'indexeddb',
-              boundFolderName: null,
-              activeDocRev: nextLoaded.revision.rev,
-              selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
-              canvasPositions: positions,
-            })
-            return
-          }
-        }
-        const fresh = createSampleDocument(get().lang)
-        let projects = remaining
-        let nextRev: string | null = null
-        try {
-          const res = await indexedDbWorkspace.saveProject(fresh)
-          if (res.status === 'saved') {
-            projects = res.projects
-            nextRev = res.revision.rev
-          }
-        } catch (err) {
-          if (isQuotaExceededError(err)) {
-            get().showToast(t(get().lang, 'storage.quotaExceeded'), 'error')
-          }
-        }
-        const { doc: hydratedFresh, positions } = hydrateCanvasViewState(fresh)
-        set({
-          doc: hydratedFresh,
-          projects,
-          past: [],
-          future: [],
-          activeFormat: inferFormatFromDoc(hydratedFresh),
-          focusCutId: null,
-          saveStatus: 'saved',
-          storageKind: 'indexeddb',
-          boundFolderName: null,
-          activeDocRev: nextRev,
-          selectedCutId: hydratedFresh.cuts[0]?.id ?? null,
-          canvasPositions: positions,
-        })
-        return
+      const deletesOpenBoard = projectId === get().doc.id
+      // Edits to any board that stays (including one in a linked folder) are stored first.
+      if (deletesOpenBoard && !activeFolderAdapter) clearPendingSaveTimer()
+      else flushPendingSave()
+
+      let remaining: ProjectSummary[]
+      try {
+        remaining = await inSaveQueue(() =>
+          indexedDbWorkspace.deleteProject(projectId, () =>
+            deletesOpenBoard ? [] : [get().doc, ...get().past, ...get().future],
+          ),
+        )
+      } catch {
+        get().showToast(t(get().lang, 'store.projectDeleteError'), 'error')
+        if (deletesOpenBoard) persistSoon(get().doc)
+        return false
       }
-      set({ projects: remaining })
+
+      if (!deletesOpenBoard) {
+        set({ projects: remaining })
+        // Deleting may have freed the space an earlier save was missing.
+        if (get().saveStatus === 'error') flushPendingSave()
+        return true
+      }
+
+      for (const candidate of remaining) {
+        const next = await indexedDbWorkspace.loadProject(candidate.id)
+        if (!next) continue
+        rememberRev('indexeddb', candidate.id, next.revision.rev)
+        showStoredBoard(next.doc, {
+          projects: remaining,
+          rev: next.revision.rev,
+          saveStatus: 'saved',
+        })
+        warnAboutUnreadableAssets(next.unreadableAssetCount)
+        return true
+      }
+      clearPendingSaveTimer()
+      const fresh = createSampleDocument(get().lang)
+      showStoredBoard(fresh, await storeOpeningBoard(fresh))
+      return true
     },
 
     replaceDocument: (doc) => {
-      clearPendingSaveTimer()
-      const { doc: hydratedDoc, positions } = hydrateCanvasViewState(doc)
-      void hydrateDocumentAssetUrls(hydratedDoc, assetStore)
-      commitDoc(hydratedDoc, {
-        activeFormat: inferFormatFromDoc(hydratedDoc),
-        focusCutId: null,
-        selectedCutId: hydratedDoc.cuts[0]?.id ?? null,
-        canvasPositions: positions,
-        activeDocRev: null,
-      })
+      void hydrateDocumentAssetUrls(doc, assetStore)
+      openReplacement(doc)
     },
 
-    resetSample: () => {
-      clearPendingSaveTimer()
-      const sample = createSampleDocument(get().lang)
-      const { doc: hydratedSample, positions } = hydrateCanvasViewState(sample)
-      commitDoc(hydratedSample, {
-        activeFormat: inferFormatFromDoc(hydratedSample),
-        focusCutId: null,
-        selectedCutId: hydratedSample.cuts[0]?.id ?? null,
-        canvasPositions: positions,
-        activeDocRev: null,
+    importDocument: async (incoming) => {
+      if (!(await settleOpenBoard())) return { status: 'blocked' }
+
+      // Keep the ID of a board we already have only if that overwrites nothing.
+      let existing: { title: string; same: boolean } | null = null
+      try {
+        const comparable = (
+          await extractInlineAssetsFromDocument(incoming, assetStore, { optimizeRaster: false })
+        ).doc
+        const storedJson = await indexedDbWorkspace.readStoredJson(incoming.id)
+        if (storedJson !== null) {
+          const stored = parseStoryboardDocument(storedJson)
+          existing = stored.ok
+            ? { title: stored.doc.title, same: hasSameContent(stored.doc, comparable) }
+            : { title: incoming.title, same: false }
+        }
+        // A linked folder's board may be newer than the browser copy, or exist only there.
+        if (activeFolderAdapter && get().doc.id === incoming.id && existing?.same !== false) {
+          existing = { title: get().doc.title, same: hasSameContent(get().doc, comparable) }
+        }
+      } catch {
+        existing = { title: incoming.title, same: false }
+      }
+
+      if (!existing || existing.same) {
+        get().replaceDocument(incoming)
+        return { status: 'opened', title: incoming.title }
+      }
+
+      const title =
+        existing.title === incoming.title
+          ? t(get().lang, 'store.importedCopyTitle', {
+              title: incoming.title,
+              time: formatConflictTimestamp(),
+            })
+          : incoming.title
+      get().replaceDocument({
+        ...incoming,
+        id: makeStoryboardId('sb'),
+        title,
+        updatedAt: Date.now(),
       })
+      return { status: 'copied', title }
     },
+
+    restoreBackup: async (file) => {
+      const copyTitle = (title: string) =>
+        t(get().lang, 'store.importedCopyTitle', { title, time: formatConflictTimestamp() })
+      const result = await inSaveQueue(() => restoreWorkspaceBackup(file, copyTitle))
+      const [projects, libraryItems] = await Promise.all([
+        indexedDbWorkspace.listProjects(),
+        projectLibraryStore.listAll(),
+      ])
+      void projectLibraryStore.hydrateItemAssetUrls(libraryItems)
+      set({ projects, libraryItems })
+      void get().refreshSnapshots()
+      return result
+    },
+
+    resetSample: () => openReplacement(createSampleDocument(get().lang)),
 
     loadFormatStarter: (formatId) => {
       const { doc, lang } = get()
@@ -1711,13 +1965,20 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
     removeCut: (cutId) => {
       const { focusCutId, selectedCutId } = get()
       const { doc: next } = opRemoveCut(get().doc, cutId)
+      const removedIdx = get().doc.cuts.findIndex((c) => c.id === cutId)
       const nextSelectedCutId =
-        selectedCutId === cutId ? (next.cuts[0]?.id ?? null) : selectedCutId
+        selectedCutId === cutId
+          ? (next.cuts[Math.min(removedIdx, next.cuts.length - 1)]?.id ?? null)
+          : selectedCutId
       const nextFocusCutId = focusCutId === cutId ? null : focusCutId
       commitDoc(next, {
         selectedCutId: nextSelectedCutId,
         focusCutId: nextFocusCutId,
       })
+      if (removedIdx !== -1) {
+        const num = String(removedIdx + 1).padStart(2, '0')
+        get().showUndoToast(t(get().lang, 'store.cutDeleted', { num }))
+      }
     },
 
     reorderCuts: (fromIndex, toIndex) => {
@@ -1725,12 +1986,15 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       commitDoc(next)
     },
 
-    appendImportedCuts: (cuts, replaceExisting) => {
+    appendImportedCuts: (cuts, replaceExisting, scenes = []) => {
       if (cuts.length === 0) return
       const prev = get().doc
       const nextCuts = replaceExisting ? reindexCuts(cuts) : reindexCuts([...prev.cuts, ...cuts])
       const next: StoryboardDocument = {
         ...prev,
+        ...(scenes.length > 0
+          ? { scenes: replaceExisting ? scenes : [...(prev.scenes ?? []), ...scenes] }
+          : {}),
         cuts: nextCuts,
         updatedAt: Date.now(),
       }
@@ -1742,12 +2006,17 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateNarrative: (cutId, patch) => {
       const next = opUpdateCutNarrative(get().doc, cutId, patch)
-      commitDoc(next)
+      if ('act' in patch) commitDoc(next)
+      else commitTyping(`narrative:${cutId}:${Object.keys(patch).join()}`, next)
     },
 
     updateDirection: (cutId, patch) => {
       const next = opUpdateCutDirection(get().doc, cutId, patch)
-      commitDoc(next)
+      if ('gutterAfterPx' in patch || 'durationMs' in patch) {
+        commitTyping(`direction:${cutId}:${Object.keys(patch).join()}`, next)
+      } else {
+        commitDoc(next)
+      }
     },
 
     autoTimeCuts: (opts) => {
@@ -1762,7 +2031,7 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
 
     updateExternalBrief: (cutId, brief) => {
       const next = opUpdateCutExternalBrief(get().doc, cutId, brief)
-      commitDoc(next)
+      commitTyping(`brief:${cutId}`, next)
     },
 
     addCutRef: (cutId, ref) => {
@@ -2189,23 +2458,25 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       try {
         const res = await defaultCloudSyncAdapter.saveProject(doc)
         const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        const missing = res.status === 'saved' ? (res.missingAssetCount ?? 0) : 0
         set({
           cloudProjects: res.projects,
           pendingCloudOps: queue.length,
-          cloudSyncStatus: 'synced',
+          cloudSyncStatus: missing > 0 ? 'error' : 'synced',
         })
-        return res.status === 'conflict_copied' ? 'conflict_copied' : 'saved'
+        if (missing > 0) {
+          get().showToast(t(get().lang, 'cloud.assetsMissing', { count: missing }), 'error')
+          return 'partial'
+        }
+        return res.status
       } catch (err) {
         const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
-        if (queue.length > 0) {
+        if (err instanceof CloudSyncError && err.code === 'offline') {
           set({ pendingCloudOps: queue.length, cloudSyncStatus: 'offline_queued' })
           return 'queued'
         }
-        set({ cloudSyncStatus: 'error' })
-        get().showToast(
-          err instanceof Error ? err.message : t(get().lang, 'cloud.syncError'),
-          'error',
-        )
+        set({ pendingCloudOps: queue.length, cloudSyncStatus: 'error' })
+        get().showToast(describeCloudError(err, get().lang), 'error')
         return 'error'
       }
     },
@@ -2215,22 +2486,37 @@ export const useFrameieaStore = create<FrameieaState>((set, get) => {
       try {
         const summary = await progressiveAuthAdapter.migrateLocalProjects(projectIds ?? [])
         const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
-        set({ cloudProjects, cloudSyncStatus: 'synced' })
+        const queue = await defaultCloudSyncAdapter.getOfflineQueue().catch(() => [])
+        const incomplete = summary.failed + summary.skipped + summary.missingAssets > 0
+        set({
+          cloudProjects,
+          pendingCloudOps: queue.length,
+          cloudSyncStatus: incomplete ? 'error' : summary.queued > 0 ? 'offline_queued' : 'synced',
+        })
         return summary
       } catch (err) {
         set({ cloudSyncStatus: 'error' })
-        throw err
+        throw new Error(describeCloudError(err, get().lang))
       }
     },
 
     flushCloudQueue: async () => {
       const result = await defaultCloudSyncAdapter.flushOfflineQueue()
       const cloudProjects = await defaultCloudSyncAdapter.listProjects().catch(() => [])
-      set({
-        cloudProjects,
-        pendingCloudOps: result.remaining,
-        cloudSyncStatus: result.remaining > 0 ? 'offline_queued' : 'synced',
-      })
+      set({ cloudProjects, pendingCloudOps: result.remaining })
+      if (result.failed > 0 || result.missingAssets > 0) {
+        set({ cloudSyncStatus: 'error' })
+        get().showToast(
+          result.failed > 0
+            ? t(get().lang, 'cloud.queueFailedToast', { count: result.failed })
+            : t(get().lang, 'cloud.assetsMissing', { count: result.missingAssets }),
+          'error',
+        )
+      } else if (result.remaining > 0) {
+        set({ cloudSyncStatus: 'offline_queued' })
+      } else if (result.flushed > 0) {
+        set({ cloudSyncStatus: 'synced' })
+      }
     },
   }
 })

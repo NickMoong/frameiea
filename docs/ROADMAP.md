@@ -179,7 +179,7 @@ my-webtoon-ep01/
     └── sync-state.json         # 마지막 저장 rev/해시 기록 (외부 기기 충돌 감지용, .gitignore 권장)
 ```
 
-- **충돌 처리 규칙 (Safe LWW + Conflict Copy):** 저장 직전 디스크의 `board.auf.json` 해시가 `sync-state.json`의 마지막 기록과 다르면(다른 기기에서 Dropbox/iCloud로 먼저 수정된 경우), 기존 파일을 덮어쓰지 않고 `board.conflict-<YYYYMMDD-HHmm>.auf.json` 사본을 생성한 뒤 사용자에게 알림 토스트를 띄웁니다.
+- **충돌 처리 규칙 (Safe LWW + Conflict Copy):** 저장 직전 디스크의 `board.auf.json` 해시가 `sync-state.json`의 마지막 기록과 다르면(다른 기기에서 Dropbox/iCloud로 먼저 수정된 경우), 기존 파일을 덮어쓰지 않고 `board.conflict-<YYYYMMDD-HHmm>.auf.json` 사본을 생성한 뒤 사용자에게 알림 토스트를 띄웁니다. 디스크의 파일을 읽을 수 없으면(손상되었거나 더 새로운 버전) 원본 바이트를 `board.unreadable-<YYYYMMDD-HHmmss>.auf.json`으로 먼저 보존하고, 보존에 실패하면 저장하지 않습니다.
 - **브라우저 호환성 폴백:** File System Access API를 지원하지 않는 브라우저(Firefox/Safari 일부)에서는 기본 IndexedDB + OPFS 어댑터로 매끄럽게 동작하며, 단일 `.aufz` 파일 열기/내보내기를 통해 동일한 데이터 이동성을 제공합니다.
 
 ### 4-2. 단일 `.aufz` 휴대 패키지 (`src/core/archive.ts`)

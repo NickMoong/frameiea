@@ -81,7 +81,7 @@ Runway Creative MCP (`https://mcp.runwayml.com/mcp`) renders clips on demand, wh
 | `export_storyboard_format` | Converts a storyboard to middleware formats | `.otio`, `.srt`, `.fountain`, `.fdx`, Obsidian `.canvas`, CapCut, Storyboarder, DiViNa |
 | `conform_storyboard_otio` | Re-imports timing & cut order edits from DaVinci/Premiere `.otio` non-destructively | Conformed AUF v3 board preserving sketches, bubbles & video takes |
 | `create_storyboard_link` | Builds an AUF v3 storyboard directly in memory and mints a share link | Clickable `https://frameiea.com/#share=v1...` Read-Only Animatic & Remix URL |
-| `script_to_storyboard_link` | Auto-splits raw scripts (`"dialogue"`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`) into cuts | Clickable Frameiea preview/remix URL + AUF v3 JSON |
+| `script_to_storyboard_link` | Auto-splits raw scripts and stories into cuts and scenes by the same rules as the app (prose, `S#1.` / `INT.` headings, `Name: line`, `Narration:`, `SFX:`, `[CU]`, `[2.5s]`, numbered cuts). `subdivide: false` keeps one cut per block | Clickable Frameiea preview/remix URL + AUF v3 JSON |
 
 ## Exposed Workflow Prompts (3)
 

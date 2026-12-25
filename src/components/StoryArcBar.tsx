@@ -37,7 +37,8 @@ export function StoryArcBar() {
           {t('arc.title')}
         </span>
 
-        <div className="flex h-2.5 min-w-0 flex-1 items-center gap-1 overflow-hidden rounded-full bg-zinc-200/70 p-0.5 dark:bg-zinc-800">
+        <div className="relative flex h-8 min-w-0 flex-1 items-center gap-1 overflow-hidden px-0.5">
+          <span className="absolute inset-x-0 h-2.5 rounded-full bg-zinc-200/70 dark:bg-zinc-800" />
           {doc.cuts.map((cut, idx) => {
             const view = projection.cuts[idx]
             const effectiveDurationMs = view?.effectiveDurationMs ?? projection.meta.defaultDurationMs
@@ -71,12 +72,17 @@ export function StoryArcBar() {
                 }}
                 title={`CUT #${idx + 1} · ${actLabel} · ${dur}s (${t('arc.cycleActHint')})`}
                 aria-label={`CUT #${idx + 1} · ${actLabel} · ${dur}s`}
-                className={`h-full rounded-full transition ${barClass} ${
-                  isSelected
-                    ? 'ring-2 ring-zinc-900 ring-offset-1 dark:ring-white dark:ring-offset-zinc-900'
-                    : ''
-                }`}
-              />
+                aria-pressed={isSelected}
+                className="relative flex h-full items-center"
+              >
+                <span
+                  className={`h-1.5 w-full rounded-full transition ${barClass} ${
+                    isSelected
+                      ? 'ring-2 ring-zinc-900 ring-offset-1 dark:ring-white dark:ring-offset-zinc-900'
+                      : ''
+                  }`}
+                />
+              </button>
             )
           })}
         </div>
@@ -86,7 +92,7 @@ export function StoryArcBar() {
             type="button"
             onClick={() => cycleCutAct(selectedCut.id, selectedCut.narrative.act)}
             title={t('arc.cycleActHint')}
-            className={`hidden shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium transition md:inline-flex ${
+            className={`hidden shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition md:inline-flex ${
               selectedCut.narrative.act
                 ? ACT_META[selectedCut.narrative.act].badgeClass
                 : 'bg-zinc-200/80 text-zinc-600 hover:bg-zinc-300/80 dark:bg-zinc-800 dark:text-zinc-300'

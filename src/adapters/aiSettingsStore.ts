@@ -38,6 +38,8 @@ export interface LocalAiSettings {
   }
 }
 
+export const DEFAULT_CUSTOM_BASE_URL = 'http://127.0.0.1:8000/v1'
+
 export const DEFAULT_LOCAL_AI_SETTINGS: LocalAiSettings = {
   activeProvider: 'gemini_image',
   gemini: {
@@ -56,7 +58,7 @@ export const DEFAULT_LOCAL_AI_SETTINGS: LocalAiSettings = {
   customOpenAi: {
     apiKey: '',
     model: 'flux-schnell',
-    baseUrl: 'http://127.0.0.1:8000/v1',
+    baseUrl: DEFAULT_CUSTOM_BASE_URL,
   },
   comfyui: {
     baseUrl: 'http://127.0.0.1:8188',

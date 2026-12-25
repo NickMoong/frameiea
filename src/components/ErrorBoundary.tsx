@@ -1,11 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import {
-  clear as idbClear,
-  del as idbDel,
-  entries as idbEntries,
-  get as idbGet,
-  keys as idbKeys,
-} from 'idb-keyval'
+import { clear as idbClear, del as idbDel, keys as idbKeys } from 'idb-keyval'
+import { createWorkspaceBackup } from '@/adapters/workspaceBackup'
 import { SITE_CONFIG } from '@/config/site'
 
 type FallbackLang = 'en' | 'ko'
@@ -44,9 +39,10 @@ const COPY = {
     resetConfirm:
       'Reset local Frameiea workspace data in this browser? Export an emergency backup first if you have unsaved projects. This cannot be undone.',
     backupSuccess: (count: number) =>
-      `Exported emergency backup (${count} stored item${count === 1 ? '' : 's'}) as JSON.`,
-    backupEmpty:
-      'Exported emergency backup JSON (no stored IndexedDB or workspace entries were found).',
+      `Exported emergency backup (${count} stored item${count === 1 ? '' : 's'}, images included). To bring it back, open Projects and choose "Restore Backup".`,
+    backupPartial: (count: number, unreadable: number) =>
+      `Exported emergency backup (${count} stored items), but ${unreadable} could not be read by the browser and are missing from it.`,
+    backupEmpty: 'Exported emergency backup (no stored workspace data was found).',
     backupFailed: 'Could not read browser storage for emergency backup.',
     resetFailed: 'Could not clear browser storage cleanly. Try clearing site data in your browser.',
     detailsSummary: 'Error details',
@@ -65,9 +61,10 @@ const COPY = {
     resetConfirm:
       '이 브라우저에 저장된 Frameiea 로컬 작업 공간 데이터를 모두 삭제하고 초기화할까요? 필요한 프로젝트가 있다면 먼저 긴급 백업을 내보내세요. 이 작업은 되돌릴 수 없습니다.',
     backupSuccess: (count: number) =>
-      `긴급 백업 JSON 파일을 내려받았습니다 (저장 항목 ${count}개).`,
-    backupEmpty:
-      '긴급 백업 JSON 파일을 내려받았습니다 (저장된 IndexedDB 또는 작업 공간 항목이 없습니다).',
+      `긴급 백업 파일을 내려받았습니다 (이미지 포함, 저장 항목 ${count}개). 되돌리려면 프로젝트 창에서 "백업 복원"을 선택하세요.`,
+    backupPartial: (count: number, unreadable: number) =>
+      `긴급 백업 파일을 내려받았습니다 (저장 항목 ${count}개). 브라우저가 읽지 못한 ${unreadable}개 항목은 빠져 있습니다.`,
+    backupEmpty: '긴급 백업 파일을 내려받았습니다 (저장된 작업 공간 데이터가 없습니다).',
     backupFailed: '긴급 백업을 위해 브라우저 저장소를 읽지 못했습니다.',
     resetFailed:
       '브라우저 저장소를 완전히 비우지 못했습니다. 브라우저 설정에서 사이트 데이터를 삭제해 보세요.',
@@ -120,25 +117,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     this.setState({ isExporting: true, backupStatus: null })
 
     try {
-      const indexedDb: Record<string, unknown> = {}
       const localStorageData: Record<string, string> = {}
-
-      try {
-        const allEntries = await idbEntries<IDBValidKey, unknown>()
-        for (const [key, value] of allEntries) {
-          indexedDb[String(key)] = value
-        }
-        for (const key of KNOWN_WORKSPACE_KEYS) {
-          if (!(key in indexedDb)) {
-            const val = await idbGet(key)
-            if (val !== undefined) {
-              indexedDb[key] = val
-            }
-          }
-        }
-      } catch {
-        // Continue with localStorage snapshot even if IndexedDB is unavailable
-      }
 
       try {
         if (typeof window !== 'undefined' && window.localStorage) {
@@ -161,23 +140,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         // Ignore localStorage access errors
       }
 
-      const payload = {
-        app: SITE_CONFIG.appName,
-        version: SITE_CONFIG.appVersion,
-        exportedAt: new Date().toISOString(),
-        indexedDb,
-        localStorage: localStorageData,
-      }
-
-      const json = JSON.stringify(payload, null, 2)
-      const blob = new Blob([json], { type: 'application/json' })
+      const { blob, itemCount, unreadableKeys } = await createWorkspaceBackup(localStorageData)
       const url = URL.createObjectURL(blob)
 
       try {
         const dateStamp = new Date().toISOString().slice(0, 10)
         const anchor = document.createElement('a')
         anchor.href = url
-        anchor.download = `frameiea-emergency-backup-${dateStamp}.json`
+        anchor.download = `frameiea-emergency-backup-${dateStamp}.zip`
         document.body.appendChild(anchor)
         anchor.click()
         document.body.removeChild(anchor)
@@ -185,9 +155,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         setTimeout(() => URL.revokeObjectURL(url), 1000)
       }
 
-      const itemCount = Object.keys(indexedDb).length + Object.keys(localStorageData).length
       this.setState({
-        backupStatus: itemCount > 0 ? copy.backupSuccess(itemCount) : copy.backupEmpty,
+        backupStatus:
+          unreadableKeys.length > 0
+            ? copy.backupPartial(itemCount, unreadableKeys.length)
+            : itemCount > 0
+              ? copy.backupSuccess(itemCount)
+              : copy.backupEmpty,
       })
     } catch {
       this.setState({ backupStatus: copy.backupFailed })

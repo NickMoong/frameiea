@@ -18,6 +18,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import { sceneLocation, splitScript } from './scriptSplit.mjs'
 
 export const MCP_SERVER_NAME = 'frameiea-mcp'
 export const MCP_SERVER_VERSION = '0.4.0'
@@ -535,92 +536,38 @@ export function buildAufDocument(input = {}) {
 }
 
 /**
- * Splits a raw prose/screenplay script into structured cuts.
+ * Builds a board from a raw prose/screenplay script, split by the same rules as the app
+ * (`scriptSplit.mjs`), with one scene per heading (`S#1. ...`, `INT. ...`).
+ * Adds story acts, and varied shot sizes where the script names none.
  */
-export function splitScriptToCuts(scriptText, format = 'shorts') {
-  const meta = FORMAT_DEFAULTS[format] ?? FORMAT_DEFAULTS.shorts
-  const rawBlocks = String(scriptText || '')
-    .replace(/\r\n/g, '\n')
-    .split(/\n{2,}/)
-    .map((b) => b.trim())
-    .filter(Boolean)
-
-  const blocks =
-    rawBlocks.length > 1
-      ? rawBlocks
-      : String(scriptText || '')
-          .replace(/\r\n/g, '\n')
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean)
-
-  return blocks.map((block, idx) => {
-    const lines = block
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-    const actions = []
-    const dialogues = []
-    const narrations = []
-    const sfxs = []
-    let shotSize = idx === 0 ? 'CU' : idx % 3 === 1 ? 'WS' : 'MS'
-    let durationMs = meta.durationMs
-    let speaker = ''
-
-    for (const rawLine of lines) {
-      let line = rawLine
-      const shotMatch = line.match(/\[(EWS|WS|MS|MCU|CU|ECU)\]/i)
-      if (shotMatch) {
-        shotSize = shotMatch[1].toUpperCase()
-        line = line.replace(shotMatch[0], '').trim()
-      }
-      const durMatch = line.match(/\[(\d+(?:\.\d+)?)\s*s\]/i)
-      if (durMatch) {
-        durationMs = Math.round(Number.parseFloat(durMatch[1]) * 1000)
-        line = line.replace(durMatch[0], '').trim()
-      }
-      if (!line) continue
-
-      const narMatch = line.match(/^(?:Narration|VO|Voiceover|나레이션)\s*[:：]\s*(.+)$/i)
-      if (narMatch) {
-        narrations.push(narMatch[1].trim())
-        continue
-      }
-      const sfxMatch = line.match(/^(?:SFX|Sound|효과음)\s*[:：]\s*(.+)$/i)
-      if (sfxMatch) {
-        sfxs.push(sfxMatch[1].trim())
-        continue
-      }
-      const speakerQuote = line.match(/^([^:："]{1,24})\s*[:：]\s*["“](.+)["”]$/)
-      if (speakerQuote) {
-        speaker = speakerQuote[1].trim()
-        dialogues.push(speakerQuote[2].trim())
-        continue
-      }
-      const pureQuote = line.match(/^["“](.+)["”]$/)
-      if (pureQuote) {
-        dialogues.push(pureQuote[1].trim())
-        continue
-      }
-      actions.push(line)
-    }
-
-    const ratioIdx = blocks.length <= 1 ? 0 : idx / (blocks.length - 1)
-    const act =
-      idx === 0 ? 'intro' : ratioIdx >= 0.85 ? 'climax' : ratioIdx >= 0.55 ? 'tension' : 'event'
-
-    return {
-      act,
-      shotSize,
-      durationMs,
-      speaker,
-      action: actions.join(' '),
-      dialogue: dialogues.join(' '),
-      narration: narrations.join(' '),
-      sfx: sfxs.join(' '),
-      caption: '',
-    }
+export function buildAufDocumentFromScript(args) {
+  const { scenes: headings, beats } = splitScript(String(args.script || ''), {
+    subdivide: args.subdivide !== false,
   })
+  const doc = buildAufDocument({
+    title: args.title || 'Script Storyboard',
+    format: args.format,
+    styleBible: args.styleBible,
+    characterAnchors: args.characterAnchors,
+    cuts: beats.map((beat, idx) => {
+      const ratioIdx = beats.length <= 1 ? 0 : idx / (beats.length - 1)
+      return {
+        ...beat,
+        act: idx === 0 ? 'intro' : ratioIdx >= 0.85 ? 'climax' : ratioIdx >= 0.55 ? 'tension' : 'event',
+        shotSize: beat.shotSize ?? (idx === 0 ? 'CU' : idx % 3 === 1 ? 'WS' : 'MS'),
+      }
+    }),
+  })
+  if (headings.length === 0) return doc
+
+  const scenes = headings.map((heading, i) => ({ id: makeId('scn', i + 1), heading, cutIds: [] }))
+  doc.cuts.forEach((cut, i) => {
+    const scene = scenes[beats[i].sceneIndex]
+    if (!scene) return
+    cut.sceneId = scene.id
+    scene.cutIds.push(cut.id)
+  })
+  return { ...doc, scenes }
 }
 
 /**
@@ -860,6 +807,7 @@ export function summarizeStoryboardFile(filePath) {
       cutNumber: idx + 1,
       cutCode: `CUT_${String(idx + 1).padStart(3, '0')}`,
       id: cut.id,
+      ...(sceneOfCut(doc, cut) ? { scene: sceneOfCut(doc, cut).heading } : {}),
       ...(cut.narrative?.act ? { act: cut.narrative.act } : {}),
       shotSize: cut.direction?.shotSize || 'MS',
       ...(cut.direction?.cameraAngle ? { cameraAngle: cut.direction.cameraAngle } : {}),
@@ -981,6 +929,12 @@ export function patchStoryboardFile(args) {
       throw new Error('Cut not found for delete (provide valid cutId or 1-based cutNumber)')
     }
     const [removed] = nextDoc.cuts.splice(idx, 1)
+    if (nextDoc.scenes) {
+      nextDoc.scenes = nextDoc.scenes.map((s) => ({
+        ...s,
+        cutIds: (s.cutIds ?? []).filter((id) => id !== removed.id),
+      }))
+    }
     affectedIndex = idx
     affectedCut = removed
   } else if (args.patch && typeof args.patch === 'object') {
@@ -1342,6 +1296,18 @@ export async function attachCutMediaFromUrlToBoard(args) {
   })
 }
 
+function sceneOfCut(doc, cut) {
+  return cut.sceneId ? (doc.scenes ?? []).find((s) => s.id === cut.sceneId) : undefined
+}
+
+/** The heading to print before `cut` when its scene starts there, else `''`. */
+function sceneHeadingBefore(doc, cuts, idx) {
+  const heading = sceneOfCut(doc, cuts[idx])?.heading ?? ''
+  const lastSceneId = cuts.slice(0, idx).findLast((c) => c.sceneId)?.sceneId
+  if (heading) return lastSceneId === cuts[idx].sceneId ? '' : heading
+  return idx === 0 ? 'INT. SCENE 1 - CONTINUOUS' : ''
+}
+
 function buildCutContext(doc, cut, idx, formatOverride) {
   const cutCode = `CUT_${String(idx + 1).padStart(3, '0')}`
   const ratio = getEffectiveCutAspectRatio(doc, cut, formatOverride)
@@ -1365,7 +1331,12 @@ function buildCutContext(doc, cut, idx, formatOverride) {
   const cameraDesc = [cut.direction?.shotSize, cut.direction?.cameraAngle, cut.direction?.cameraMove]
     .filter(Boolean)
     .join(', ')
-  const sceneCore = cut.externalBrief || cut.narrative?.action || '(No scene description)'
+  const action = cut.narrative?.action || ''
+  const location = sceneLocation(sceneOfCut(doc, cut)?.heading ?? '')
+  const sceneCore =
+    cut.externalBrief ||
+    [action.includes(location) ? '' : location, action].filter(Boolean).join(' — ') ||
+    '(No scene description)'
   const actMood = cut.narrative?.act ? ACT_MOOD_MAP[cut.narrative.act] || '' : ''
   const cleanDial = stripOuterQuotes(cut.narrative?.dialogue)
   const speaker = String(cut.narrative?.speaker || '').trim()
@@ -1984,8 +1955,11 @@ export function exportAufToFormat(doc, target = 'otio') {
   }
 
   if (target === 'fountain') {
-    const lines = [`Title: ${doc.title || 'Untitled Storyboard'}`, '', 'INT. SCENE 1 - CONTINUOUS', '']
-    for (const cut of cuts) {
+    const lines = [`Title: ${doc.title || 'Untitled Storyboard'}`, '']
+    for (const [idx, cut] of cuts.entries()) {
+      const heading = sceneHeadingBefore(doc, cuts, idx)
+      // Fountain needs a leading dot on headings that do not start with INT./EXT.
+      if (heading) lines.push(/^(?:INT|EXT|EST|I\/E)[./\s]/i.test(heading) ? heading : `.${heading}`, '')
       const durMs = getEffectiveCutDurationMs(doc, cut)
       lines.push(`/* auf:cut=${cut.id} shot=${cut.direction?.shotSize || 'MS'} dur=${durMs}ms */`)
       if (cut.narrative?.action) lines.push(cut.narrative.action, '')
@@ -1999,10 +1973,16 @@ export function exportAufToFormat(doc, target = 'otio') {
   }
 
   if (target === 'fdx') {
-    const paras = [
-      '    <Paragraph Type="Scene Heading" Number="1"><Text>INT. SCENE 1 - CONTINUOUS</Text></Paragraph>',
-    ]
-    for (const cut of cuts) {
+    const paras = []
+    let sceneNumber = 0
+    for (const [idx, cut] of cuts.entries()) {
+      const heading = sceneHeadingBefore(doc, cuts, idx)
+      if (heading) {
+        sceneNumber += 1
+        paras.push(
+          `    <Paragraph Type="Scene Heading" Number="${sceneNumber}"><Text>${escapeXml(heading)}</Text></Paragraph>`,
+        )
+      }
       if (cut.narrative?.action) {
         paras.push(`    <Paragraph Type="Action"><Text>${escapeXml(cut.narrative.action)}</Text></Paragraph>`)
       }
@@ -2196,15 +2176,7 @@ function resolveDocFromArgs(args) {
     return args.aufDocument
   }
   if (args.script && typeof args.script === 'string') {
-    const format = FORMAT_DEFAULTS[args.format] ? args.format : 'shorts'
-    const cuts = splitScriptToCuts(args.script, format)
-    return buildAufDocument({
-      title: args.title || 'Script Storyboard',
-      format,
-      styleBible: args.styleBible,
-      characterAnchors: args.characterAnchors,
-      cuts,
-    })
+    return buildAufDocumentFromScript(args)
   }
   return buildAufDocument(args)
 }
@@ -2217,6 +2189,14 @@ const STYLE_BIBLE_SCHEMA = {
     genre: { type: 'string' },
     continuityNotes: { type: 'string' },
   },
+}
+
+const SCRIPT_DESCRIPTION =
+  'Raw script or story text to auto-split. A blank line always ends a cut. Text with shot tags such as [CU] or numbered cuts keeps the cuts as written; other text is divided further by speaker, line and sentence.'
+
+const SUBDIVIDE_SCHEMA = {
+  type: 'boolean',
+  description: 'Divide blocks of the script further by speaker, line and sentence (default: true). false: one block = one cut.',
 }
 
 const CHARACTER_ANCHORS_SCHEMA = {
@@ -2290,13 +2270,14 @@ export const MCP_TOOLS = [
   {
     name: 'script_to_storyboard_link',
     description:
-      'Auto-split a raw text script (dialogue, Narration:, SFX:, [CU], [2.5s]) into structured Frameiea storyboard cuts and mint an instant clickable https://frameiea.com/#share=... live preview & remix URL.',
+      'Auto-split a raw script or story into structured Frameiea storyboard cuts and scenes, by the same rules as the app: prose, screenplays (S#1. / INT. headings, Name: line, capitalized cues), Narration:, SFX:, [CU], [2.5s], numbered cuts. Mint an instant clickable https://frameiea.com/#share=... live preview & remix URL.',
     inputSchema: {
       type: 'object',
       required: ['script'],
       properties: {
         title: { type: 'string', description: 'Optional storyboard title' },
-        script: { type: 'string', description: 'Raw script or scene beats separated by blank lines' },
+        script: { type: 'string', description: SCRIPT_DESCRIPTION },
+        subdivide: SUBDIVIDE_SCHEMA,
         format: { type: 'string', enum: ['shorts', 'webtoon', 'film', 'sns', 'animation'] },
         styleBible: STYLE_BIBLE_SCHEMA,
       },
@@ -2387,7 +2368,8 @@ export const MCP_TOOLS = [
         aufDocument: { type: 'object', description: 'Optional full AUF document to save' },
         title: { type: 'string' },
         format: { type: 'string', enum: ['shorts', 'webtoon', 'film', 'sns', 'animation'] },
-        script: { type: 'string', description: 'Optional raw script to auto-split into cuts' },
+        script: { type: 'string', description: SCRIPT_DESCRIPTION },
+        subdivide: SUBDIVIDE_SCHEMA,
         styleBible: STYLE_BIBLE_SCHEMA,
         characterAnchors: CHARACTER_ANCHORS_SCHEMA,
         cuts: { type: 'array', items: CUT_INPUT_SCHEMA },
@@ -2717,14 +2699,7 @@ export function handleJsonRpcRequest(req) {
       }
 
       if (toolName === 'script_to_storyboard_link') {
-        const format = FORMAT_DEFAULTS[args.format] ? args.format : 'shorts'
-        const cuts = splitScriptToCuts(args.script, format)
-        const doc = buildAufDocument({
-          title: args.title || 'Script Storyboard',
-          format,
-          styleBible: args.styleBible,
-          cuts,
-        })
+        const doc = buildAufDocumentFromScript(args)
         const share = encodeFrameieaShareUrl(doc)
         const audit = auditDocument(doc)
         return toolJsonResult(id, {
