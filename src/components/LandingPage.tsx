@@ -11,6 +11,7 @@ import {
   Star,
 } from 'lucide-react'
 import { trackEvent } from '@/adapters/analytics'
+import { resolvePublicUrl } from '@/config/publicUrl'
 import { SITE_CONFIG } from '@/config/site'
 import {
   getStarterTemplateDisplay,
@@ -960,7 +961,7 @@ export function LandingPage({ lang, onSelectLang, onLaunchStudio }: LandingPageP
               <img
                 key={`${lang}-${previewTab}`}
                 data-testid="landing-preview-image"
-                src={`./previews/${lang}/${previewTab}.png`}
+                src={resolvePublicUrl(`./previews/${lang}/${previewTab}.png`)}
                 width={1440}
                 height={900}
                 decoding="async"

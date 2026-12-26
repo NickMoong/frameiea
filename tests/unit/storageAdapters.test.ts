@@ -6,8 +6,7 @@ import {
   FOLDER_BOARD_FILENAME,
   FOLDER_META_DIR,
   FOLDER_SYNC_STATE_FILE,
-  type FsDirectoryHandleLike,
-  type FsFileHandleLike,
+  UnreadableBoardFileError,
 } from '@/adapters/fileSystemWorkspace'
 import {
   IndexedDBWorkspaceAdapter,
@@ -15,6 +14,7 @@ import {
   type WorkspaceKvBackend,
 } from '@/adapters/indexedDbWorkspace'
 import { createEmptyCut, createEmptyStoryboard, serializeStoryboardDocument } from '@/core/schema'
+import { createMockDirectory, type MockDirNode } from './helpers/folder'
 
 function createMemoryKv(): AssetKvBackend & WorkspaceKvBackend & { rawMap: Map<string, unknown> } {
   const rawMap = new Map<string, unknown>()
@@ -29,96 +29,6 @@ function createMemoryKv(): AssetKvBackend & WorkspaceKvBackend & { rawMap: Map<s
     },
     keys: async () => [...rawMap.keys()],
   }
-}
-
-interface MockDirNode {
-  kind: 'directory'
-  name: string
-  files: Map<string, Uint8Array>
-  dirs: Map<string, MockDirNode>
-  writeCounts: Map<string, number>
-}
-
-function createNotFoundError(name: string): Error {
-  const err = new Error(`Not found: ${name}`)
-  err.name = 'NotFoundError'
-  return err
-}
-
-function createMockDirectory(name: string): {
-  handle: FsDirectoryHandleLike
-  node: MockDirNode
-} {
-  const makeNode = (dirName: string): MockDirNode => ({
-    kind: 'directory',
-    name: dirName,
-    files: new Map(),
-    dirs: new Map(),
-    writeCounts: new Map(),
-  })
-
-  const wrapDir = (node: MockDirNode): FsDirectoryHandleLike => ({
-    kind: 'directory',
-    name: node.name,
-    async getFileHandle(fileName, options) {
-      if (!node.files.has(fileName)) {
-        if (!options?.create) throw createNotFoundError(fileName)
-        node.files.set(fileName, new Uint8Array())
-      }
-      const handle: FsFileHandleLike = {
-        kind: 'file',
-        name: fileName,
-        async getFile() {
-          const data = node.files.get(fileName) ?? new Uint8Array()
-          const blob = new Blob([data as BlobPart])
-          return Object.assign(blob, {
-            text: async () => new TextDecoder().decode(data),
-            arrayBuffer: async () => data.slice().buffer,
-          })
-        },
-        async createWritable() {
-          const chunks: Uint8Array[] = []
-          return {
-            async write(data) {
-              if (typeof data === 'string') {
-                chunks.push(new TextEncoder().encode(data))
-              } else if (data instanceof Uint8Array) {
-                chunks.push(new Uint8Array(data))
-              } else if (data instanceof ArrayBuffer) {
-                chunks.push(new Uint8Array(data))
-              } else {
-                chunks.push(new Uint8Array(await data.arrayBuffer()))
-              }
-            },
-            async close() {
-              const total = chunks.reduce((s, c) => s + c.byteLength, 0)
-              const merged = new Uint8Array(total)
-              let offset = 0
-              for (const c of chunks) {
-                merged.set(c, offset)
-                offset += c.byteLength
-              }
-              node.files.set(fileName, merged)
-              node.writeCounts.set(fileName, (node.writeCounts.get(fileName) ?? 0) + 1)
-            },
-          }
-        },
-      }
-      return handle
-    },
-    async getDirectoryHandle(dirName, options) {
-      let child = node.dirs.get(dirName)
-      if (!child) {
-        if (!options?.create) throw createNotFoundError(dirName)
-        child = makeNode(dirName)
-        node.dirs.set(dirName, child)
-      }
-      return wrapDir(child)
-    },
-  })
-
-  const root = makeNode(name)
-  return { handle: wrapDir(root), node: root }
 }
 
 const SAMPLE_PNG_DATA_URL =
@@ -283,5 +193,107 @@ describe('FileSystemWorkspaceAdapter (Unpacked Folder + Safe LWW)', () => {
       const diskBoardText = new TextDecoder().decode(node.files.get(FOLDER_BOARD_FILENAME)!)
       expect(diskBoardText).toContain('Edited on iPad via iCloud')
     }
+  })
+
+  describe('with a board file that cannot be read', () => {
+    // Bytes that are no valid UTF-8, as after an interrupted sync: a copy made as text would differ.
+    const DAMAGED = new Uint8Array([...new TextEncoder().encode('<<<<<<< HEAD\n{"title": "Mine'), 0xff, 0xc3])
+
+    async function linkFolderThenDamageBoard() {
+      const { handle, node } = createMockDirectory('git-folder')
+      const adapter = new FileSystemWorkspaceAdapter(
+        handle,
+        new IndexedDBAssetStore(createMemoryKv()),
+      )
+      const init = await adapter.openOrInitialize(createEmptyStoryboard('fs-1', { title: 'Original' }))
+      node.files.set(FOLDER_BOARD_FILENAME, DAMAGED)
+      return { adapter, node, init }
+    }
+    const boardText = (node: MockDirNode) =>
+      new TextDecoder().decode(node.files.get(FOLDER_BOARD_FILENAME)!)
+
+    it('keeps an exact copy of it before saving, and saves normally afterwards', async () => {
+      const { adapter, node, init } = await linkFolderThenDamageBoard()
+      const edit = { ...init.doc, title: 'Edited here' }
+      const res = await adapter.saveProject(edit, init.revision.rev)
+
+      expect(res.status).toBe('saved')
+      if (res.status !== 'saved') return
+      expect(res.unreadableCopyPath).toMatch(/^board\.unreadable-.*\.auf\.json$/)
+      expect([...node.files.get(res.unreadableCopyPath!)!]).toEqual([...DAMAGED])
+      expect(boardText(node)).toContain('Edited here')
+
+      const again = await adapter.saveProject({ ...edit, title: 'Edited again' }, res.revision.rev)
+      expect(again).toMatchObject({ status: 'saved' })
+      expect(again).not.toHaveProperty('unreadableCopyPath')
+      expect(node.files.size).toBe(2)
+    })
+
+    it('keeps every damaged version, even within the same second', async () => {
+      const { adapter, node, init } = await linkFolderThenDamageBoard()
+      const first = await adapter.saveProject(init.doc, init.revision.rev)
+      node.files.set(FOLDER_BOARD_FILENAME, new Uint8Array([1, 2, 3]))
+      const second = await adapter.saveProject(init.doc, first.status === 'saved' ? first.revision.rev : '')
+      const copies = [...node.files].filter(([name]) => name.startsWith('board.unreadable-'))
+      expect(second.status).toBe('saved')
+      expect(copies.map(([, bytes]) => bytes.byteLength).sort()).toEqual([3, DAMAGED.byteLength].sort())
+    })
+
+    it('leaves the file alone when the copy cannot be written', async () => {
+      const { adapter, node, init } = await linkFolderThenDamageBoard()
+      node.failWrites = (name) => name.startsWith('board.unreadable-')
+      await expect(adapter.saveProject(init.doc, init.revision.rev)).rejects.toThrow('Disk full')
+      expect([...node.files.get(FOLDER_BOARD_FILENAME)!]).toEqual([...DAMAGED])
+      expect([...node.files.keys()]).toEqual([FOLDER_BOARD_FILENAME])
+    })
+
+    it('does not link the folder and does not change the file', async () => {
+      const { adapter, node } = await linkFolderThenDamageBoard()
+      const before = new Map(node.files)
+      await expect(adapter.openOrInitialize(createEmptyStoryboard('other'))).rejects.toBeInstanceOf(
+        UnreadableBoardFileError,
+      )
+      expect(node.files).toEqual(before)
+    })
+  })
+
+  it('does not take over a readable board it knows nothing about', async () => {
+    const { handle, node } = createMockDirectory('someone-elses-folder')
+    const adapter = new FileSystemWorkspaceAdapter(handle, new IndexedDBAssetStore(createMemoryKv()))
+    const theirs = serializeStoryboardDocument(createEmptyStoryboard('theirs', { title: 'Theirs' }))
+    node.files.set(FOLDER_BOARD_FILENAME, new TextEncoder().encode(theirs))
+    const res = await adapter.saveProject(createEmptyStoryboard('mine', { title: 'Mine' }))
+    expect(res.status).toBe('conflict_copied')
+    expect(new TextDecoder().decode(node.files.get(FOLDER_BOARD_FILENAME)!)).toBe(theirs)
+  })
+
+  it('stores an image whose earlier write failed', async () => {
+    const { handle, node } = createMockDirectory('full-disk')
+    const adapter = new FileSystemWorkspaceAdapter(handle, new IndexedDBAssetStore(createMemoryKv()))
+    const doc = createEmptyStoryboard('fs-img', { title: 'With image' })
+    doc.cuts = [
+      createEmptyCut(0, {
+        visuals: {
+          candidates: [
+            { id: 'c', kind: 'image', url: SAMPLE_PNG_DATA_URL, source: 'upload', createdAt: 1 },
+          ],
+          overlays: [],
+        },
+      }),
+    ]
+    const first = await adapter.saveProject(doc)
+    const images = node.dirs.get(FOLDER_ASSETS_DIR)!
+    const [[name, bytes]] = images.files
+    if (first.status !== 'saved') throw new Error('not saved')
+
+    images.files.delete(name)
+    images.failWrites = () => true
+    await expect(adapter.saveProject(doc, first.revision.rev)).rejects.toThrow('Disk full')
+    expect(images.files.size).toBe(0)
+
+    images.failWrites = undefined
+    images.files.set(name, new Uint8Array()) // left behind by an older version of the app
+    await adapter.saveProject(doc, first.revision.rev)
+    expect(images.files.get(name)).toEqual(bytes)
   })
 })

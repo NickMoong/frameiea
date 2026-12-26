@@ -86,3 +86,15 @@ npm run build
 ```
 
 Verify that `dist/CNAME`, `dist/robots.txt`, `dist/sitemap.xml`, `dist/manifest.webmanifest`, and `dist/og-image.png` are present in `dist/`, then push to `main` to trigger `.github/workflows/deploy.yml`.
+
+---
+
+## Base Path
+
+Builds expect to be served from the root of a domain. When the site lives under a sub-path (for example `https://user.github.io/frameiea/`), set `FRAMEIEA_BASE_PATH` at build time:
+
+```bash
+FRAMEIEA_BASE_PATH=/frameiea/ npm run build
+```
+
+The GitHub Pages workflow reads the right value from the repository's Pages settings, so it needs no change when you add or remove a custom domain. Redeploy after changing the domain.

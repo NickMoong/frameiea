@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, CheckCircle2, MessageSquarePlus, Send, Trash2, X } from 'lucide-react'
+import { isImeKey } from '@/core/keyboard'
 import { getReviewComments, type ReviewPinComment } from '@/core/review'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -70,7 +71,7 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
       }`}
     >
       {reviewPinMode && !draftPos && (
-        <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-indigo-600/90 px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+        <div className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-indigo-600/90 px-2 py-0.5 text-[11px] font-semibold text-white shadow">
           <MessageSquarePlus className="h-3 w-3" />
           <span>{t('review.dropPinHint')}</span>
         </div>
@@ -92,7 +93,7 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
             style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             title={`${pin.author}: ${pin.text}`}
             aria-label={`Review pin #${idx + 1}: ${pin.author}`}
-            className={`pointer-events-auto absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[10px] font-bold text-white shadow-md transition hover:scale-110 ${
+            className={`pointer-events-auto absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow-md transition hover:scale-110 ${
               pin.resolved ? 'bg-emerald-500' : 'bg-indigo-600'
             }`}
           >
@@ -115,7 +116,8 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
             <button
               type="button"
               onClick={() => setDraftPos(null)}
-              className="rounded p-0.5 text-zinc-400 hover:text-zinc-700"
+              aria-label={t('script.cancel')}
+              className="rounded p-0.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700"
             >
               <X className="h-3 w-3" />
             </button>
@@ -133,13 +135,15 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
               }
             }}
             placeholder={t('review.commentPlaceholder')}
+            aria-label={t('review.commentPlaceholder')}
             className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent p-1.5 text-[11px] focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
           />
           <div className="mt-1.5 flex justify-end gap-1">
             <button
               type="button"
               onClick={() => setDraftPos(null)}
-              className="rounded-md px-2 py-0.5 text-[10px] text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              aria-label={t('script.cancel')}
+              className="rounded-md px-2 py-0.5 text-[11px] text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
               {t('script.cancel')}
             </button>
@@ -148,7 +152,7 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
               data-testid="pin-draft-submit-btn"
               disabled={!draftText.trim()}
               onClick={handleSaveDraft}
-              className="rounded-md bg-indigo-600 px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40"
+              className="rounded-md bg-indigo-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-indigo-500 disabled:opacity-40"
             >
               {t('review.postBtn')}
             </button>
@@ -177,8 +181,8 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
                 title={activePin.resolved ? t('review.reopenBtn') : t('review.resolveBtn')}
                 className={`rounded p-1 transition ${
                   activePin.resolved
-                    ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                    : 'text-zinc-400 hover:bg-emerald-50 hover:text-emerald-600'
+                    ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:bg-emerald-50 hover:text-emerald-600'
                 }`}
               >
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -190,14 +194,14 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
                   setOpenPinId(null)
                 }}
                 title={t('review.deleteBtn')}
-                className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500"
+                className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-red-50 hover:text-red-500"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
               <button
                 type="button"
                 onClick={() => setOpenPinId(null)}
-                className="rounded p-1 text-zinc-400 hover:text-zinc-700"
+                className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -223,14 +227,15 @@ export function ReviewPinsLayer({ cutId }: ReviewPinsLayerProps) {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && replyText.trim()) {
+                if (e.key === 'Enter' && !isImeKey(e.nativeEvent) && replyText.trim()) {
                   e.preventDefault()
                   replyReviewComment(activePin.id, replyText)
                   setReplyText('')
                 }
               }}
               placeholder={t('review.replyPlaceholder')}
-              className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-transparent px-1.5 py-1 text-[10px] focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
+              aria-label={t('review.replyPlaceholder')}
+              className="min-w-0 flex-1 rounded-md border border-zinc-200 bg-transparent px-1.5 py-1 text-[11px] focus:border-indigo-500 focus:outline-none dark:border-zinc-700"
             />
             <button
               type="button"

@@ -137,8 +137,17 @@ self.addEventListener('fetch', (event) => {
   }
 }
 
+/**
+ * Assets are linked from the site root by default so nested routes (`/s/<shareId>`, `/app/...`) can
+ * load them. Set FRAMEIEA_BASE_PATH (e.g. `/frameiea/`) when hosting under a sub-path.
+ */
+const basePath = `/${(process.env.FRAMEIEA_BASE_PATH ?? '').replace(/^\/+|\/+$/g, '')}/`.replace(
+  '//',
+  '/',
+)
+
 export default defineConfig({
-  base: './',
+  base: basePath,
   plugins: [react(), frameieaOfflinePwaPlugin()],
   resolve: {
     alias: {

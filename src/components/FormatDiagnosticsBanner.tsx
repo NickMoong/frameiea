@@ -51,7 +51,7 @@ export function FormatDiagnosticsBanner() {
     return (
       <span
         title={`${t('diag.bannerTitle')}: ${t('diag.healthy')}`}
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"
       >
         <CheckCircle2 className="h-3 w-3" />
         <span className="font-mono">{projection.meta.shortBadge}</span>
@@ -67,7 +67,7 @@ export function FormatDiagnosticsBanner() {
         aria-expanded={expanded}
         aria-label={t('diag.bannerTitle')}
         title={t('diag.bannerTitle')}
-        className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+        className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-500/25 dark:text-amber-300"
       >
         <AlertTriangle className="h-3 w-3 shrink-0" />
         <span>{t('diag.warningsCount', { count: warnings.length })}</span>
@@ -78,7 +78,7 @@ export function FormatDiagnosticsBanner() {
         <div className="absolute right-0 top-full z-40 mt-1.5 w-80 overflow-hidden rounded-xl border border-amber-200 bg-white shadow-xl dark:border-amber-900/60 dark:bg-zinc-900 sm:w-96">
           <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2 text-[11px] font-semibold text-zinc-700 dark:border-zinc-800 dark:text-zinc-200">
             <span>{t('diag.bannerTitle')}</span>
-            <span className="font-mono text-[10px] text-zinc-400">
+            <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
               {projection.meta.shortBadge}
             </span>
           </div>
@@ -93,7 +93,7 @@ export function FormatDiagnosticsBanner() {
                     onClick={() => jumpToCut(d.cutId)}
                     className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] text-amber-800 transition hover:bg-amber-50 dark:text-amber-200 dark:hover:bg-amber-950/40"
                   >
-                    <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold">
+                    <span className="shrink-0 rounded bg-amber-500/20 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
                       {t('diag.cutRef', { num: d.cutIndex + 1 })}
                     </span>
                     <span className="leading-snug">{msg}</span>

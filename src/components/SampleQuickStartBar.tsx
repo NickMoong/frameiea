@@ -19,8 +19,8 @@ export function SampleQuickStartBar({
   const { t } = useT()
 
   const handleStartBlank = () => {
-    void createProject(activeFormat).then(() => {
-      showToast(t('quickstart.blankCreatedToast'))
+    void createProject(activeFormat).then((created) => {
+      if (created) showToast(t('quickstart.blankCreatedToast'))
     })
   }
 
@@ -30,7 +30,7 @@ export function SampleQuickStartBar({
       className="no-print flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-indigo-200/70 bg-indigo-50/70 px-3 py-1.5 text-xs dark:border-indigo-900/50 dark:bg-indigo-950/30 sm:px-4"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span className="shrink-0 rounded-full bg-indigo-600/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
+        <span className="shrink-0 rounded-full bg-indigo-600/10 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300">
           {t('quickstart.badge')}
         </span>
         <span className="truncate text-[11px] font-medium text-zinc-700 dark:text-zinc-200">
@@ -78,7 +78,7 @@ export function SampleQuickStartBar({
           onClick={onDismiss}
           title={t('quickstart.dismiss')}
           aria-label={t('quickstart.dismiss')}
-          className="rounded-lg p-1 text-zinc-400 transition hover:bg-indigo-100/80 hover:text-zinc-700 dark:hover:bg-indigo-900/50 dark:hover:text-zinc-200"
+          className="tap rounded-lg p-1 text-zinc-500 dark:text-zinc-400 transition hover:bg-indigo-100/80 hover:text-zinc-700 dark:hover:bg-indigo-900/50 dark:hover:text-zinc-200"
         >
           <X className="h-3.5 w-3.5" />
         </button>

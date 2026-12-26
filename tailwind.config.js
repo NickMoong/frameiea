@@ -14,7 +14,18 @@ export default {
           'BlinkMacSystemFont',
           'sans-serif',
         ],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        // Pretendard before the generic font: Korean has no glyphs in the ones above, and the
+        // system fallback for monospaced Korean is a bitmap-like typeface.
+        mono: [
+          '"JetBrains Mono"',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Consolas',
+          '"Pretendard Variable"',
+          'Pretendard',
+          'monospace',
+        ],
       },
       colors: {
         surface: {
@@ -33,6 +44,9 @@ export default {
           DEFAULT: 'var(--brand)',
           hover: 'var(--brand-hover)',
           subtle: 'var(--brand-subtle)',
+          /* Backgrounds under white text; the plain brand color is too light for that in dark mode. */
+          solid: 'var(--brand-solid)',
+          'solid-hover': 'var(--brand-solid-hover)',
         },
       },
     },

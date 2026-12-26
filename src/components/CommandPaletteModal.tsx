@@ -22,7 +22,9 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react'
+import { Dialog } from '@/components/Dialog'
 import { FRAMEIEA_FORMATS, getFormatDisplay } from '@/core/formats'
+import { isImeKey } from '@/core/keyboard'
 import { getStampLabel, STORY_STAMPS } from '@/core/stamps'
 import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import type { MessageKey } from '@/i18n'
@@ -85,6 +87,7 @@ export function CommandPaletteModal({
     setOnionSkin,
     insertStampToCut,
     showToast,
+    showUndoToast,
   } = useFrameieaStore()
 
   const { t, lang } = useT()
@@ -176,7 +179,7 @@ export function CommandPaletteModal({
               icon: Scissors,
               run: () => {
                 splitCut(targetCutId)
-                showToast(t('inspector.splitDone'))
+                showUndoToast(t('inspector.splitDone'))
               },
             },
             ...(canMergeNext
@@ -189,7 +192,7 @@ export function CommandPaletteModal({
                     icon: Merge,
                     run: () => {
                       mergeWithNextCut(targetCutId)
-                      showToast(t('inspector.mergeDone'))
+                      showUndoToast(t('inspector.mergeDone'))
                     },
                   },
                 ]
@@ -415,6 +418,7 @@ export function CommandPaletteModal({
     setOnionSkin,
     setTool,
     showToast,
+    showUndoToast,
     splitCut,
     t,
     targetCutId,
@@ -449,20 +453,6 @@ export function CommandPaletteModal({
     }
   }, [activeIndex, filtered.length])
 
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [onClose, open])
-
   if (!open) return null
 
   const execute = (item?: CommandItem) => {
@@ -472,97 +462,92 @@ export function CommandPaletteModal({
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-3 pt-[10vh] backdrop-blur-sm sm:p-4 sm:pt-[12vh]"
+    <Dialog
+      label={t('topbar.cmdPalette')}
+      onClose={onClose}
+      overlayClassName="z-50 items-start bg-black/50 p-3 pt-[10vh] sm:p-4 sm:pt-[12vh]"
+      className="w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-      >
-        <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-          <Search className="h-4 w-4 shrink-0 text-zinc-400" />
-          <input
-            autoFocus
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                onClose()
-              } else if (e.key === 'ArrowDown') {
-                e.preventDefault()
-                setActiveIndex((i) => Math.min(Math.max(0, filtered.length - 1), i + 1))
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault()
-                setActiveIndex((i) => Math.max(0, i - 1))
-              } else if (e.key === 'Enter') {
-                e.preventDefault()
-                execute(filtered[activeIndex])
-              }
-            }}
-            placeholder={t('cmd.placeholder')}
-            className="min-w-0 w-full bg-transparent text-sm focus:outline-none"
-          />
-          <kbd className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800">
-            ESC
-          </kbd>
-        </div>
+      <div className="flex items-center gap-2.5 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
+        <Search className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" />
+        <input
+          autoFocus
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (isImeKey(e.nativeEvent)) return
+            if (e.key === 'ArrowDown') {
+              e.preventDefault()
+              setActiveIndex((i) => Math.min(Math.max(0, filtered.length - 1), i + 1))
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault()
+              setActiveIndex((i) => Math.max(0, i - 1))
+            } else if (e.key === 'Enter') {
+              e.preventDefault()
+              execute(filtered[activeIndex])
+            }
+          }}
+          placeholder={t('cmd.placeholder')}
+          aria-label={t('cmd.placeholder')}
+          className="min-w-0 w-full bg-transparent text-sm focus:outline-none"
+        />
+        <kbd className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-600 dark:text-zinc-400 dark:bg-zinc-800">
+          ESC
+        </kbd>
+      </div>
 
-        <div className="max-h-80 overflow-y-auto p-2">
-          {filtered.length === 0 ? (
-            <p className="py-8 text-center text-xs text-zinc-400">{t('cmd.empty')}</p>
-          ) : (
-            filtered.map((item, idx) => {
-              const Icon = item.icon
-              const active = idx === activeIndex
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => execute(item)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
-                    active
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <Icon
-                      className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-zinc-400'}`}
-                    />
-                    <div className="min-w-0">
-                      <span className="block truncate font-medium">{item.title}</span>
-                    </div>
+      <div className="max-h-80 overflow-y-auto p-2">
+        {filtered.length === 0 ? (
+          <p className="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400">{t('cmd.empty')}</p>
+        ) : (
+          filtered.map((item, idx) => {
+            const Icon = item.icon
+            const active = idx === activeIndex
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onMouseEnter={() => setActiveIndex(idx)}
+                onClick={() => execute(item)}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
+                  active
+                    ? 'bg-indigo-600 text-white'
+                    : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Icon
+                    className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-white' : 'text-zinc-500 dark:text-zinc-400'}`}
+                  />
+                  <div className="min-w-0">
+                    <span className="block truncate font-medium">{item.title}</span>
                   </div>
-                  <div className="ml-2 flex shrink-0 items-center gap-2">
-                    <span
-                      className={`hidden text-[10px] sm:inline ${
-                        active ? 'text-indigo-100' : 'text-zinc-400'
+                </div>
+                <div className="ml-2 flex shrink-0 items-center gap-2">
+                  <span
+                    className={`hidden text-[11px] sm:inline ${
+                      active ? 'text-indigo-100' : 'text-zinc-500 dark:text-zinc-400'
+                    }`}
+                  >
+                    {item.group}
+                  </span>
+                  {item.shortcut && (
+                    <kbd
+                      className={`rounded px-1.5 py-0.5 text-[11px] ${
+                        active
+                          ? 'bg-indigo-500 text-white'
+                          : 'bg-zinc-100 text-zinc-600 dark:text-zinc-400 dark:bg-zinc-800'
                       }`}
                     >
-                      {item.group}
-                    </span>
-                    {item.shortcut && (
-                      <kbd
-                        className={`rounded px-1.5 py-0.5 text-[10px] ${
-                          active
-                            ? 'bg-indigo-500 text-white'
-                            : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'
-                        }`}
-                      >
-                        {item.shortcut}
-                      </kbd>
-                    )}
-                  </div>
-                </button>
-              )
-            })
-          )}
-        </div>
+                      {item.shortcut}
+                    </kbd>
+                  )}
+                </div>
+              </button>
+            )
+          })
+        )}
       </div>
-    </div>
+    </Dialog>
   )
 }

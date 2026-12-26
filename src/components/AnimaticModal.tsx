@@ -34,8 +34,10 @@ import {
   projectStoryForFormat,
 } from '@/core/formats'
 import { getActiveCutVisual } from '@/core/schema'
+import { spaceBelongsToControl } from '@/core/keyboard'
 import { ACT_META, getActLabel } from '@/core/storyArc'
 import { useAssetUrl } from '@/hooks/useAssetUrl'
+import { useDialog } from '@/hooks/useDialog'
 import type { Lang, MessageKey } from '@/i18n'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
@@ -89,8 +91,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null)
   const cutAudioRef = useRef<HTMLAudioElement | null>(null)
   const wasOpenRef = useRef(false)
-  const onCloseRef = useRef(onClose)
-  onCloseRef.current = onClose
+  const dialogRef = useDialog(onClose)
 
   const projection = useMemo(
     () => projectStoryForFormat(doc, activeFormat),
@@ -184,12 +185,9 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        e.stopImmediatePropagation()
-        onCloseRef.current()
-      } else if (e.code === 'Space') {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.code === 'Space') {
+        if (spaceBelongsToControl(e.target)) return
         e.preventDefault()
         setPlaying((p) => !p)
       } else if (e.key === 'ArrowRight') {
@@ -356,7 +354,14 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-white backdrop-blur-md">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('topbar.animatic')}
+      tabIndex={-1}
+      className="dark fixed inset-0 z-50 flex flex-col bg-zinc-950/95 text-white backdrop-blur-md focus:outline-none"
+    >
       {bgmUrl && <audio ref={bgmAudioRef} src={bgmUrl} loop preload="auto" className="hidden" />}
       {cutAudioUrl && <audio ref={cutAudioRef} src={cutAudioUrl} preload="auto" className="hidden" />}
 
@@ -388,7 +393,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
           {rhythmSummary.cutCount > 0 && (
             <span
               data-testid="animatic-rhythm-coach"
-              className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium md:inline-flex ${
+              className={`hidden items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium md:inline-flex ${
                 rhythmSummary.hookStatus === 'warn' || !rhythmSummary.healthy
                   ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
                   : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-200'
@@ -443,7 +448,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
             type="button"
             onClick={onClose}
             aria-label={t('animatic.close')}
-            className="shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="tap shrink-0 rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
             title={t('animatic.close')}
           >
             <X className="h-4 w-4" />
@@ -508,7 +513,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                   </div>
                 ))}
                 {projectedCut?.slideBadge && (
-                  <span className="absolute right-2.5 top-2.5 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
                     {projectedCut.slideBadge}
                   </span>
                 )}
@@ -521,7 +526,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 data-testid="animatic-take-switcher"
                 className="flex w-full max-w-xl flex-wrap items-center justify-center gap-1.5"
               >
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   <Film className="h-3 w-3 text-indigo-400" />
                   {t('animatic.takesLabel')}:
                 </span>
@@ -543,7 +548,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                           : 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500 hover:text-white'
                       }`}
                     >
-                      <span className="font-mono text-[10px]">
+                      <span className="font-mono text-[11px]">
                         {cand.kind === 'video' ? `V${candIdx + 1}` : `T${candIdx + 1}`}
                       </span>
                       <span className="max-w-[9rem] truncate">{tag}</span>
@@ -558,7 +563,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
               <div className="mb-1 flex flex-wrap items-center justify-center gap-2 text-[11px] text-zinc-400">
                 {cut.narrative.act && (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${ACT_META[cut.narrative.act].badgeClass}`}
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${ACT_META[cut.narrative.act].badgeClass}`}
                   >
                     {getActLabel(cut.narrative.act, lang)}
                   </span>
@@ -573,7 +578,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                     onClick={() => handleNudgeCurrentCutDuration(-500)}
                     title={t('animatic.shorterCut')}
                     aria-label={t('animatic.shorterCut')}
-                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                    className="tap rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
                   >
                     <Minus className="h-3 w-3" />
                   </button>
@@ -589,13 +594,13 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                     onClick={() => handleNudgeCurrentCutDuration(500)}
                     title={t('animatic.longerCut')}
                     aria-label={t('animatic.longerCut')}
-                    className="rounded p-0.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                    className="tap rounded p-1 text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
                   >
                     <Plus className="h-3 w-3" />
                   </button>
                 </span>
                 {projectedCut && (
-                  <span className="font-mono text-zinc-500">
+                  <span className="font-mono text-zinc-400">
                     ({formatTimecode(projectedCut.timecodeStartMs)})
                   </span>
                 )}
@@ -615,7 +620,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                 <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{cut.narrative.action}</p>
               )}
               {cut.narrative.sfx && (
-                <p className="mt-1 text-[11px] italic text-zinc-500">SFX: {cut.narrative.sfx}</p>
+                <p className="mt-1 text-[11px] italic text-zinc-400">SFX: {cut.narrative.sfx}</p>
               )}
             </div>
           </div>
@@ -637,18 +642,24 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                     type="button"
                     onClick={() => setIndex(i)}
                     style={{ flexGrow: Math.max(0.6, view.effectiveDurationMs / 1000) }}
-                    className={`h-2 rounded-full transition ${
-                      i === index
-                        ? 'bg-indigo-500'
-                        : i < index
-                          ? 'bg-indigo-900 hover:bg-indigo-800'
-                          : 'bg-zinc-800 hover:bg-zinc-700'
-                    }`}
+                    className="group flex h-6 min-w-[4px] basis-0 items-center"
                     title={`CUT ${i + 1} (${formatTimecode(view.timecodeStartMs)})`}
-                  />
+                    aria-label={`CUT ${i + 1} (${formatTimecode(view.timecodeStartMs)})`}
+                    aria-current={i === index}
+                  >
+                    <span
+                      className={`h-2 w-full rounded-full transition ${
+                        i === index
+                          ? 'bg-indigo-500'
+                          : i < index
+                            ? 'bg-indigo-900 group-hover:bg-indigo-800'
+                            : 'bg-zinc-700 group-hover:bg-zinc-600'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-400">
+              <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
                 <span className="w-12 shrink-0">
                   {formatTimecode(projectedCut?.timecodeStartMs ?? 0)}
                 </span>
@@ -684,7 +695,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                       onClick={() => toggleAudioTrackMute(bgmTrack.id)}
                       title={bgmTrack.muted ? t('animatic.unmuteTrack') : t('animatic.muteTrack')}
                       aria-label={bgmTrack.muted ? t('animatic.unmuteTrack') : t('animatic.muteTrack')}
-                      className="rounded p-0.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                      className="tap rounded p-0.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
                     >
                       {bgmTrack.muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
                     </button>
@@ -693,7 +704,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                       onClick={() => removeAudioClip(bgmClip.id)}
                       title={t('animatic.removeAudio')}
                       aria-label={t('animatic.removeAudio')}
-                      className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                      className="tap rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -727,7 +738,7 @@ export function AnimaticModal({ open, onClose }: AnimaticModalProps) {
                         onClick={() => removeAudioClip(cutAudioInfo.clip.id)}
                         title={t('animatic.removeAudio')}
                         aria-label={t('animatic.removeAudio')}
-                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
+                        className="tap rounded p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-red-400"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

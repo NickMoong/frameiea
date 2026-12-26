@@ -1,7 +1,9 @@
 import { addCellRef, resolveCellRefs, type CellRef, type EncyRefSource } from '@/core/cellRefs'
 import { stripOuterDialogueQuotes } from '@/core/dialogue'
 import { formatTimecode, getFormatMeta, inferFormatFromDoc, projectStoryForFormat } from '@/core/formats'
+import { sceneLocation } from '@/core/scriptSplit'
 import type {
+  AufScene,
   FrameieaFormatId,
   StoryboardAct,
   StoryboardAspectRatio,
@@ -204,6 +206,8 @@ export interface FormatExternalCutOptions {
   defaultAspectRatio?: StoryboardAspectRatio
   styleBible?: StoryStyleBible
   characterAnchors?: CellRef[]
+  /** Scene headings; the place and time of a cut's scene go into its prompt. */
+  scenes?: AufScene[]
   formatId?: FrameieaFormatId
   fps?: number
   mode?: PromptOutputMode
@@ -544,7 +548,12 @@ function buildCutContext(cut: StoryboardCut, cutIndex: number, opts: FormatExter
   const angleProse = mapAngleToCinematography(cut.direction.cameraAngle)
   const moveProse = mapCameraMoveToCinematography(cut.direction.cameraMove)
   const hailuoBracket = mapCameraMoveToHailuoBrackets(cut.direction.cameraMove)
-  const sceneCore = cut.externalBrief?.trim() || cut.narrative.action.trim() || '(No scene description)'
+  const action = cut.narrative.action.trim()
+  const location = sceneLocation(opts.scenes?.find((s) => s.id === cut.sceneId)?.heading ?? '')
+  const sceneCore =
+    cut.externalBrief?.trim() ||
+    [action.includes(location) ? '' : location, action].filter(Boolean).join(' — ') ||
+    '(No scene description)'
   const durationMs = resolveCutDurationMs(cut, opts)
   const durationSec = (durationMs / 1000).toFixed(1)
   const visualStyle = opts.styleBible?.visualStyle?.trim() || ''
@@ -936,6 +945,7 @@ export function groupCutsIntoMultiShotPasses(
     defaultAspectRatio: doc.defaultAspectRatio,
     styleBible: doc.styleBible,
     characterAnchors: doc.characterAnchors,
+    scenes: doc.scenes,
     formatId,
     fps: doc.fps,
   }
@@ -1131,6 +1141,7 @@ export function formatAllCutsForExternalTool(
     defaultAspectRatio: doc.defaultAspectRatio,
     styleBible: doc.styleBible,
     characterAnchors: doc.characterAnchors,
+    scenes: doc.scenes,
     formatId,
     fps: doc.fps,
     mode,
@@ -1193,6 +1204,7 @@ export function compileUniversalAiVideoManifest(
     defaultAspectRatio: doc.defaultAspectRatio,
     styleBible: doc.styleBible,
     characterAnchors: doc.characterAnchors,
+    scenes: doc.scenes,
     formatId,
     fps: doc.fps,
   }

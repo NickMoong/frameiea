@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { buildAufDocument, encodeFrameieaShareUrl, splitScriptToCuts } from '../../mcp/lib.mjs'
+import { buildAufDocument, buildAufDocumentFromScript, encodeFrameieaShareUrl } from '../../mcp/lib.mjs'
 import { getChannelCredentialStatus, loadSocialEnv } from './env.mjs'
 import { PATHS } from './paths.mjs'
 
@@ -58,21 +58,17 @@ export function buildUtmUrl(rawUrl, { source, medium = 'social', campaign = 'org
  */
 export function mintPromoStoryboardUrl(spec, utmOptions = null) {
   if (!spec) return null
-  const cuts = Array.isArray(spec.cuts) && spec.cuts.length > 0
-    ? spec.cuts
-    : spec.script
-      ? splitScriptToCuts(spec.script, spec.format || 'shorts')
-      : []
-
-  if (cuts.length === 0) return null
-
-  const doc = buildAufDocument({
+  const input = {
     title: spec.title || 'Frameiea Demo Storyboard',
     format: spec.format || 'shorts',
     styleBible: spec.styleBible,
     characterAnchors: spec.characterAnchors,
-    cuts,
-  })
+  }
+  const doc = Array.isArray(spec.cuts) && spec.cuts.length > 0
+    ? buildAufDocument({ ...input, cuts: spec.cuts })
+    : buildAufDocumentFromScript({ ...input, script: spec.script })
+  if (doc.cuts.length === 0) return null
+
   const share = encodeFrameieaShareUrl(doc)
   const url = utmOptions ? buildUtmUrl(share.url, utmOptions) : share.url
   return {

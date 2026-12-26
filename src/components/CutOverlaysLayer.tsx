@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Captions, MessageSquare, Repeat2, Square, StickyNote, Trash2 } from 'lucide-react'
+import { isImeKey } from '@/core/keyboard'
 import { useT } from '@/i18n/useT'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { CutOverlay, CutOverlayType } from '@/types/storyboard'
@@ -224,10 +225,12 @@ export function CutOverlaysLayer({ cutId, overlays, compact = false }: CutOverla
               <textarea
                 autoFocus
                 value={draftText}
+                aria-label={t('overlay.doubleClickEdit')}
                 rows={Math.max(1, draftText.split('\n').length)}
                 onChange={(e) => setDraftText(e.target.value)}
                 onBlur={() => commitEdit(ov.id)}
                 onKeyDown={(e) => {
+                  if (isImeKey(e.nativeEvent)) return
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
                     e.stopPropagation()

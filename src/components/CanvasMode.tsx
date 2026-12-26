@@ -108,23 +108,23 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
           >
             <div className={`h-1 w-full ${actMeta ? actMeta.barClass : 'bg-zinc-200 dark:bg-zinc-800'}`} />
             <div className="p-3">
-              <div className="mb-2 flex items-center justify-between gap-1 text-[11px] font-semibold text-zinc-500">
+              <div className="mb-2 flex items-center justify-between gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span>CUT {String(idx + 1).padStart(2, '0')}</span>
                   {actMeta && act && (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${actMeta.badgeClass}`}>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] ${actMeta.badgeClass}`}>
                       {getActLabel(act, lang)}
                     </span>
                   )}
                   {projected?.slideBadge && (
-                    <span className="rounded bg-indigo-500/15 px-1 font-mono text-[10px] text-indigo-600 dark:text-indigo-300">
+                    <span className="rounded bg-indigo-500/15 px-1 font-mono text-[11px] text-indigo-600 dark:text-indigo-300">
                       {projected.slideBadge}
                     </span>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <span>{cut.direction.shotSize || 'MS'}</span>
-                  <span className="font-mono text-[10px] text-zinc-400">· {durSec}s</span>
+                  <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">· {durSec}s</span>
                   <button
                     type="button"
                     onClick={(e) => {
@@ -132,8 +132,9 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
                       selectCut(cut.id)
                       setFocusCutId(cut.id)
                     }}
-                    className="nodrag rounded p-0.5 text-zinc-400 opacity-0 transition hover:bg-indigo-50 hover:text-indigo-600 group-hover:opacity-100 dark:hover:bg-indigo-950/40"
+                    className="tap reveal-on-hover nodrag rounded p-0.5 text-zinc-500 dark:text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40"
                     title={t('board.focusStage')}
+                    aria-label={t('board.focusStage')}
                   >
                     <Maximize2 className="h-3 w-3" />
                   </button>
@@ -187,7 +188,7 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
                         </span>
                       )}
                       {cut.narrative.sfx.trim() && (
-                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] italic text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700">
+                        <span className="rounded bg-white px-1.5 py-0.5 text-[11px] italic text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:ring-zinc-700">
                           {cut.narrative.sfx}
                         </span>
                       )}
@@ -237,9 +238,12 @@ export function CanvasMode({ onOpenScriptImport }: CanvasModeProps = {}) {
           })
         }}
         fitView
+        fitViewOptions={{ padding: 0.15, minZoom: 0.25 }}
+        minZoom={0.1}
       >
         <Background gap={20} size={1} />
-        <Controls />
+        {/* On phones the toolbar covers this corner, and pinching zooms there anyway. */}
+        <Controls className="!hidden md:!flex" />
       </ReactFlow>
 
       {/* Top-Left Canvas Controls */}

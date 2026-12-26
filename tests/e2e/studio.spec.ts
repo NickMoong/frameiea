@@ -64,7 +64,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await expect(page.getByTestId('landing-launch-studio')).toBeVisible()
     await expect(page.getByTestId('landing-preview-image')).toHaveAttribute(
       'src',
-      './previews/en/board.png',
+      '/previews/en/board.png',
     )
     await expect(page.getByTestId('landing-pillars-strip')).toContainText('Rhythm Before Render ($0)')
     await expect(page.getByTestId('landing-philosophy-section')).toContainText(
@@ -76,7 +76,7 @@ test.describe('Frameiea Studio E2E Verification', () => {
     await page.getByRole('menuitemradio', { name: /한국어/ }).click()
     await expect(page.getByTestId('landing-preview-image')).toHaveAttribute(
       'src',
-      './previews/ko/board.png',
+      '/previews/ko/board.png',
     )
     await expect(page.getByTestId('landing-pillars-strip')).toContainText('렌더링 전 0원 리듬 확정')
     await expect(page.getByTestId('landing-starters-bar')).toContainText('1클릭 니치 템플릿')

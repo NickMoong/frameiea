@@ -46,13 +46,15 @@ import {
   type ExternalHandoffTarget,
   type PromptOutputMode,
 } from '@/core/handoff'
+import { isImeKey } from '@/core/keyboard'
 import { makeStoryboardId } from '@/core/schema'
+import { shotSizeOptions } from '@/core/shotSize'
 import { ACT_META, getActLabel, STORY_ACT_ORDER } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
+import { SecondsInput } from '@/components/SecondsInput'
 import { useFrameieaStore } from '@/store/useFrameieaStore'
 import type { FrameieaFormatId, StoryboardAspectRatio } from '@/types/storyboard'
 
-const SHOT_OPTIONS = ['EWS', 'WS', 'MS', 'CU', 'ECU']
 const ANGLE_OPTIONS = ['Eye', 'High', 'Low', 'Dutch', "Bird's Eye"]
 const MOVE_OPTIONS: readonly string[] = CAMERA_MOVE_OPTIONS
 const AI_TARGETS: { value: ExternalHandoffTarget; label: string }[] = [
@@ -118,6 +120,8 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
     applyLibraryItem,
     removeLibraryItem,
     showToast,
+    showUndoToast,
+    askConfirm,
   } = useFrameieaStore()
 
   const { lang, t } = useT()
@@ -166,6 +170,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
         defaultAspectRatio: doc.defaultAspectRatio,
         styleBible: doc.styleBible,
         characterAnchors: doc.characterAnchors,
+        scenes: doc.scenes,
         formatId: activeFormat,
         fps: doc.fps,
         mode: isAiVideoEngine(aiTarget) ? promptMode : 'structured',
@@ -210,6 +215,15 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('inspector.uploadError'), 'error')
     }
+  }
+
+  const handleRemoveLibraryItem = async (itemId: string, title: string) => {
+    const accepted = await askConfirm({
+      title: t('confirm.deleteLibraryTitle', { title }),
+      body: t('confirm.deleteLibraryBody'),
+      confirmLabel: t('confirm.delete'),
+    })
+    if (accepted) await removeLibraryItem(itemId)
   }
 
   const handleAddAnchor = () => {
@@ -274,7 +288,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
           {cut ? (
             <>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                   {t('inspector.header')}
                 </span>
                 <h2 className="text-sm font-semibold">CUT {String(cutIdx + 1).padStart(2, '0')}</h2>
@@ -283,7 +297,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 <button
                   type="button"
                   onClick={() => setFocusCutId(cut.id)}
-                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-400"
+                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-400"
                   title={t('board.focusStage')}
                   aria-label={t('board.focusStage')}
                 >
@@ -292,7 +306,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 <button
                   type="button"
                   onClick={() => duplicateCut(cut.id)}
-                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   title={t('board.duplicateCut')}
                   aria-label={t('board.duplicateCut')}
                 >
@@ -301,7 +315,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 <button
                   type="button"
                   onClick={() => removeCut(cut.id)}
-                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                   title={t('board.deleteCut')}
                   aria-label={t('board.deleteCut')}
                 >
@@ -310,7 +324,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 <button
                   type="button"
                   onClick={() => setInspectorOpen(false)}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                   title={`${t('inspector.closePanel')} (])`}
                   aria-label={t('inspector.closePanel')}
                 >
@@ -321,7 +335,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
           ) : (
             <>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   {t('inspector.docHeader')}
                 </span>
                 <h2 className="text-sm font-semibold">{t('inspector.docFormatTitle')}</h2>
@@ -331,7 +345,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 onClick={() => setInspectorOpen(false)}
                 title={`${t('inspector.closePanel')} (])`}
                 aria-label={t('inspector.closePanel')}
-                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="rounded-lg p-1.5 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -342,14 +356,15 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
         {/* 4-Tab Switcher when a cut is selected */}
         {cut && (
           <div className="border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
-            <div className="grid grid-cols-4 gap-1 rounded-xl bg-zinc-100 p-1 text-[11px] font-medium dark:bg-zinc-900">
+            <div className="flex flex-wrap gap-0.5 rounded-xl bg-zinc-100 p-1 text-[11px] font-medium dark:bg-zinc-900">
               <button
                 type="button"
                 onClick={() => setTab('story')}
-                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
+                aria-pressed={tab === 'story'}
+                className={`flex-auto whitespace-nowrap rounded-lg px-1 py-1.5 transition ${
                   tab === 'story'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
               >
                 {t('inspector.tabStory')}
@@ -357,10 +372,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
               <button
                 type="button"
                 onClick={() => setTab('visual')}
-                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
+                aria-pressed={tab === 'visual'}
+                className={`flex-auto whitespace-nowrap rounded-lg px-1 py-1.5 transition ${
                   tab === 'visual'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
               >
                 {t('inspector.tabVisual', { count: cut.visuals.candidates.length })}
@@ -369,10 +385,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 type="button"
                 data-testid="inspector-library-tab"
                 onClick={() => setTab('library')}
-                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
+                aria-pressed={tab === 'library'}
+                className={`flex-auto whitespace-nowrap rounded-lg px-1 py-1.5 transition ${
                   tab === 'library'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
               >
                 {t('library.tabLabel')}
@@ -380,13 +397,16 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
               <button
                 type="button"
                 onClick={() => setTab('doc')}
-                className={`rounded-lg px-1 py-1.5 leading-tight transition ${
+                aria-pressed={tab === 'doc'}
+                className={`flex-auto whitespace-nowrap rounded-lg px-1 py-1.5 transition ${
                   tab === 'doc'
                     ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                    : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 }`}
+                aria-label={t('inspector.docHeader')}
+                title={t('inspector.docHeader')}
               >
-                {t('inspector.docHeader')}
+                {t('inspector.tabDoc')}
               </button>
             </div>
           </div>
@@ -402,10 +422,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   {t('inspector.docFormatTitle')}
                 </span>
                 <div>
-                  <label className="mb-1 block font-medium text-zinc-500">
+                  <label className="mb-1 block font-medium text-zinc-500 dark:text-zinc-400">
                     {t('inspector.presetLabel')}
                   </label>
                   <select
+                    aria-label={t('inspector.presetLabel')}
                     value={activeFormat}
                     onChange={(e) => {
                       const nextFmt = e.target.value as FrameieaFormatId
@@ -439,10 +460,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 </button>
 
                 <div>
-                  <label className="mb-1 block font-medium text-zinc-500">
+                  <label className="mb-1 block font-medium text-zinc-500 dark:text-zinc-400">
                     {t('inspector.defaultRatioLabel')}
                   </label>
                   <select
+                    aria-label={t('inspector.defaultRatioLabel')}
                     value={doc.defaultAspectRatio}
                     onChange={(e) =>
                       updateDocMeta({ defaultAspectRatio: e.target.value as StoryboardAspectRatio })
@@ -459,8 +481,9 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block font-medium text-zinc-500">FPS</label>
+                    <label className="mb-1 block font-medium text-zinc-500 dark:text-zinc-400">FPS</label>
                     <input
+                      aria-label="FPS"
                       type="number"
                       min={1}
                       max={60}
@@ -472,10 +495,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium text-zinc-500">
+                    <label className="mb-1 block font-medium text-zinc-500 dark:text-zinc-400">
                       {t('inspector.defaultGutterLabel')}
                     </label>
                     <input
+                      aria-label={t('inspector.defaultGutterLabel')}
                       type="number"
                       min={0}
                       max={200}
@@ -498,10 +522,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   {t('inspector.styleBibleTitle')}
                 </span>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.visualStyle')}
                   </label>
                   <textarea
+                    aria-label={t('inspector.visualStyle')}
                     rows={2}
                     value={doc.styleBible?.visualStyle ?? ''}
                     onChange={(e) => updateStyleBible({ visualStyle: e.target.value })}
@@ -510,10 +535,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.genre')}
                   </label>
                   <input
+                    aria-label={t('inspector.genre')}
                     value={doc.styleBible?.genre ?? ''}
                     onChange={(e) => updateStyleBible({ genre: e.target.value })}
                     placeholder={t('inspector.genrePlaceholder')}
@@ -521,10 +547,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.negativePrompt')}
                   </label>
                   <input
+                    aria-label={t('inspector.negativePrompt')}
                     value={doc.styleBible?.negativePrompt ?? ''}
                     onChange={(e) => updateStyleBible({ negativePrompt: e.target.value })}
                     placeholder={t('inspector.negativePromptPlaceholder')}
@@ -532,10 +559,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.continuityNotes')}
                   </label>
                   <textarea
+                    aria-label={t('inspector.continuityNotes')}
                     rows={2}
                     value={doc.styleBible?.continuityNotes ?? ''}
                     onChange={(e) => updateStyleBible({ continuityNotes: e.target.value })}
@@ -578,7 +606,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                                 showToast(t('library.savedToast', { title: anchor.title }))
                               })
                             }}
-                            className="rounded p-1 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+                            className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
                             title={t('library.saveAnchorTitle')}
                             aria-label={t('library.saveAnchorTitle')}
                           >
@@ -586,10 +614,13 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           </button>
                           <button
                             type="button"
-                            onClick={() => removeCharacterAnchor(anchor.id)}
-                            className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
-                            title={t('board.deleteCut')}
-                            aria-label={anchor.title}
+                            onClick={() => {
+                              removeCharacterAnchor(anchor.id)
+                              showUndoToast(t('store.itemDeleted', { title: anchor.title }))
+                            }}
+                            className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                            title={t('library.deleteItem')}
+                            aria-label={`${t('library.deleteItem')} · ${anchor.title}`}
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -604,24 +635,26 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     value={anchorName}
                     onChange={(e) => setAnchorName(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !isImeKey(e.nativeEvent)) {
                         e.preventDefault()
                         handleAddAnchor()
                       }
                     }}
                     placeholder={t('inspector.anchorNamePlaceholder')}
+                    aria-label={t('inspector.anchorNamePlaceholder')}
                     className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
                   />
                   <input
                     value={anchorSummary}
                     onChange={(e) => setAnchorSummary(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !isImeKey(e.nativeEvent)) {
                         e.preventDefault()
                         handleAddAnchor()
                       }
                     }}
                     placeholder={t('inspector.anchorSummaryPlaceholder')}
+                    aria-label={t('inspector.anchorSummaryPlaceholder')}
                     className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
                   />
                   <button
@@ -644,7 +677,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   type="button"
                   onClick={() => {
                     splitCut(cut.id)
-                    showToast(t('inspector.splitDone'))
+                    showUndoToast(t('inspector.splitDone'))
                   }}
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   title={t('inspector.splitBeat')}
@@ -657,7 +690,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   disabled={cutIdx >= doc.cuts.length - 1}
                   onClick={() => {
                     mergeWithNextCut(cut.id)
-                    showToast(t('inspector.mergeDone'))
+                    showUndoToast(t('inspector.mergeDone'))
                   }}
                   className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-200 px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-35 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   title={t('inspector.mergeNext')}
@@ -685,7 +718,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           className={`rounded-lg border px-1.5 py-1 text-[11px] font-medium transition ${
                             active
                               ? `${meta.badgeClass} ${meta.borderClass}`
-                              : 'border-zinc-200 text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900'
+                              : 'border-zinc-200 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900'
                           }`}
                         >
                           {getActLabel(act, lang)}
@@ -696,10 +729,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.actionLabel')}
                   </label>
                   <textarea
+                    aria-label={t('inspector.actionLabel')}
                     rows={2}
                     value={cut.narrative.action}
                     onChange={(e) => updateNarrative(cut.id, { action: e.target.value })}
@@ -708,10 +742,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] text-zinc-500">
+                  <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                     {t('inspector.dialogueLabel')}
                   </label>
                   <input
+                    aria-label={t('inspector.dialogueLabel')}
                     value={cut.narrative.dialogue}
                     onChange={(e) => updateNarrative(cut.id, { dialogue: e.target.value })}
                     placeholder={t('inspector.dialoguePlaceholder')}
@@ -720,10 +755,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
+                    <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                       {t('inspector.narrationLabel')}
                     </label>
                     <input
+                      aria-label={t('inspector.narrationLabel')}
                       value={cut.narrative.narration}
                       onChange={(e) => updateNarrative(cut.id, { narration: e.target.value })}
                       placeholder={t('inspector.narrationPlaceholder')}
@@ -731,10 +767,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
+                    <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                       {t('inspector.sfxLabel')}
                     </label>
                     <input
+                      aria-label={t('inspector.sfxLabel')}
                       value={cut.narrative.sfx}
                       onChange={(e) => updateNarrative(cut.id, { sfx: e.target.value })}
                       placeholder={t('inspector.sfxPlaceholder')}
@@ -748,16 +785,17 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
               <section className="space-y-2.5 border-t border-zinc-100 pt-3 dark:border-zinc-800">
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
+                    <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                       {t('inspector.shotSize')}
                     </label>
                     <select
+                      aria-label={t('inspector.shotSize')}
                       data-testid="inspector-shot-size"
                       value={cut.direction.shotSize || 'MS'}
                       onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
                       className={selectCls}
                     >
-                      {SHOT_OPTIONS.map((s) => (
+                      {shotSizeOptions(cut.direction.shotSize).map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
@@ -765,23 +803,19 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] text-zinc-500">
+                    <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                       {t('inspector.durationSec')}
                     </label>
-                    <input
-                      type="number"
-                      min={0.3}
-                      max={30}
+                    <SecondsInput
+                      key={cut.id}
+                      label={t('inspector.durationSec')}
                       step={0.5}
-                      value={(
-                        (projectedCut?.effectiveDurationMs ??
-                          cut.direction.durationMs ??
-                          formatMeta.defaultDurationMs) / 1000
-                      ).toFixed(1)}
-                      onChange={(e) => {
-                        const sec = Math.max(0.3, Number.parseFloat(e.target.value) || 2.5)
-                        updateDirection(cut.id, { durationMs: Math.round(sec * 1000) })
-                      }}
+                      valueMs={
+                        projectedCut?.effectiveDurationMs ??
+                        cut.direction.durationMs ??
+                        formatMeta.defaultDurationMs
+                      }
+                      onChange={(ms) => updateDirection(cut.id, { durationMs: ms })}
                       className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1.5 dark:border-zinc-800"
                     />
                   </div>
@@ -804,7 +838,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     )}
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                    className={`h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 transition-transform ${
                       notesSectionOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -812,10 +846,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 {notesSectionOpen && (
                   <div className="mt-2 grid grid-cols-2 gap-2">
                     <div>
-                      <label className="mb-1 block text-[11px] text-zinc-500">
+                      <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                         {t('inspector.captionLabel')}
                       </label>
                       <input
+                        aria-label={t('inspector.captionLabel')}
                         value={cut.narrative.caption}
                         onChange={(e) => updateNarrative(cut.id, { caption: e.target.value })}
                         placeholder={t('inspector.captionPlaceholder')}
@@ -823,10 +858,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-zinc-500">
+                      <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                         {t('inspector.notesLabel')}
                       </label>
                       <input
+                        aria-label={t('inspector.notesLabel')}
                         value={cut.narrative.notes ?? ''}
                         onChange={(e) => updateNarrative(cut.id, { notes: e.target.value })}
                         placeholder={t('inspector.notesPlaceholder')}
@@ -848,11 +884,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 >
                   <span>{t('inspector.cameraAdvanced')}</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-normal text-zinc-400">
+                    <span className="font-mono text-[11px] font-normal text-zinc-500 dark:text-zinc-400">
                       {cut.direction.cameraAngle || 'Eye'} · {cut.direction.cameraMove || 'Static'}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                      className={`h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 transition-transform ${
                         cameraAdvancedOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -862,10 +898,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   <div className="mt-2 space-y-2.5">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="mb-1 block text-[11px] text-zinc-500">
+                        <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('inspector.aspectRatio')}
                         </label>
                         <select
+                          aria-label={t('inspector.aspectRatio')}
                           value={ratioOverrideValue}
                           onChange={(e) =>
                             updateDirection(cut.id, {
@@ -887,10 +924,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-zinc-500">
+                        <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('inspector.cameraAngle')}
                         </label>
                         <select
+                          aria-label={t('inspector.cameraAngle')}
                           value={cut.direction.cameraAngle || 'Eye'}
                           onChange={(e) => updateDirection(cut.id, { cameraAngle: e.target.value })}
                           className={selectCls}
@@ -903,10 +941,11 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-zinc-500">
+                        <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('inspector.cameraMove')}
                         </label>
                         <select
+                          aria-label={t('inspector.cameraMove')}
                           value={cut.direction.cameraMove || 'Static'}
                           onChange={(e) => updateDirection(cut.id, { cameraMove: e.target.value })}
                           className={selectCls}
@@ -925,7 +964,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-zinc-500">
+                        <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('inspector.cutGutter', {
                             px:
                               projectedCut?.effectiveGutterPx ??
@@ -934,6 +973,12 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           })}
                         </label>
                         <input
+                          aria-label={t('inspector.cutGutter', {
+                            px:
+                              projectedCut?.effectiveGutterPx ??
+                              cut.direction.gutterAfterPx ??
+                              formatMeta.defaultGutterPx,
+                          })}
                           type="range"
                           min={0}
                           max={240}
@@ -961,7 +1006,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                   <Library className="h-3.5 w-3.5 text-indigo-500" />
                   <span>{t('library.header')}</span>
                 </div>
-                <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[10px] dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] dark:border-zinc-800 dark:bg-zinc-900">
                   <button
                     type="button"
                     onClick={() => setLibraryScope('series')}
@@ -1061,7 +1106,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
               </div>
 
               {scopedLibraryItems.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+                <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400 dark:border-zinc-800">
                   {t('library.empty')}
                 </p>
               ) : (
@@ -1095,17 +1140,17 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           <span className="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-100">
                             {item.title}
                           </span>
-                          <span className="shrink-0 rounded bg-zinc-200/70 px-1 py-0.5 text-[9px] font-semibold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
+                          <span className="shrink-0 rounded bg-zinc-200/70 px-1 py-0.5 text-[10px] font-semibold uppercase text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                             {item.kind}
                           </span>
                         </div>
                         {item.kind === 'style' && item.styleBible.visualStyle && (
-                          <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                          <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                             {item.styleBible.visualStyle}
                           </p>
                         )}
                         {item.kind === 'character' && item.ref.summary && (
-                          <p className="mt-0.5 truncate text-[10px] text-zinc-500">
+                          <p className="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400">
                             {item.ref.summary}
                           </p>
                         )}
@@ -1120,15 +1165,16 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                               showToast(t('library.appliedToast', { title: item.title }))
                             }
                           }}
-                          className="rounded-lg bg-indigo-600 px-2 py-1 text-[10px] font-semibold text-white transition hover:bg-indigo-500"
+                          className="rounded-lg bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo-500"
                         >
                           {t('library.applyBtn')}
                         </button>
                         <button
                           type="button"
-                          onClick={() => void removeLibraryItem(item.id)}
-                          aria-label={t('board.deleteCut')}
-                          className="rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                          onClick={() => void handleRemoveLibraryItem(item.id, item.title)}
+                          aria-label={t('library.deleteItem')}
+                          title={t('library.deleteItem')}
+                          className="rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -1149,7 +1195,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                       type="button"
                       data-testid="library-open-hub-btn"
                       onClick={() => onOpenCommunityHub('stamps')}
-                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2 py-1 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                      className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50/60 px-2 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
                     >
                       <PackagePlus className="h-3 w-3" />
                       <span>{t('hub.browseCommunityBtn')}</span>
@@ -1170,7 +1216,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                             insertCommunityStampToCut(cut.id, cs)
                             showToast(t('toolbar.stampAdded', { label }))
                           }}
-                          className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[10px] font-medium text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                          className="rounded-lg border border-zinc-200 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
                         >
                           {label}
                         </button>
@@ -1194,7 +1240,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         type="button"
                         onClick={() => setFocusCutId(cut.id)}
                         title={t('take.compareAb')}
-                        className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50/60 px-1.5 py-1 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                        className="flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50/60 px-1.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
                       >
                         <Columns2 className="h-3 w-3" />
                         <span>{t('take.compareAb')}</span>
@@ -1210,7 +1256,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         }}
                         title={t('library.saveActiveTake')}
                         aria-label={t('library.saveActiveTake')}
-                        className="rounded-md border border-zinc-200 p-1 text-zinc-500 hover:bg-indigo-50 hover:text-indigo-600 dark:border-zinc-700 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+                        className="rounded-md border border-zinc-200 p-1 text-zinc-500 dark:text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:border-zinc-700 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
                       >
                         <BookmarkPlus className="h-3 w-3" />
                       </button>
@@ -1253,7 +1299,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                               previewMode="hover"
                               showBadge={false}
                             />
-                            <span className="absolute bottom-0.5 left-0.5 max-w-[calc(100%-0.25rem)] truncate rounded bg-black/75 px-1 font-mono text-[9px] font-medium text-white">
+                            <span className="absolute bottom-0.5 left-0.5 max-w-[calc(100%-0.25rem)] truncate rounded bg-black/75 px-1 font-mono text-[10px] font-medium text-white">
                               {cand.kind === 'video' ? `V${idx + 1}` : `T${idx + 1}`}
                               {engineTag ? ` · ${engineTag}` : ''}
                             </span>
@@ -1262,8 +1308,9 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                               onClick={(e) => {
                                 e.stopPropagation()
                                 removeCandidate(cut.id, cand.id)
+                                showUndoToast(t('store.takeDeleted'))
                               }}
-                              className="absolute right-0.5 top-0.5 hidden rounded bg-black/70 p-0.5 text-white hover:bg-red-600 group-hover:block"
+                              className="tap reveal-on-hover absolute right-0.5 top-0.5 rounded bg-black/70 p-0.5 text-white hover:bg-red-600"
                               title={t('inspector.deleteTake')}
                               aria-label={t('inspector.deleteTake')}
                             >
@@ -1286,12 +1333,12 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           <div className="flex flex-wrap items-center justify-between gap-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {gen && (
-                                <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
                                   {gen}
                                 </span>
                               )}
                               {typeof usedSeed === 'number' && (
-                                <span className="font-mono text-[10px] text-zinc-500">
+                                <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                                   #{usedSeed}
                                 </span>
                               )}
@@ -1307,7 +1354,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                                     )
                                     .catch(() => {})
                                 }}
-                                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                               >
                                 <Copy className="h-2.5 w-2.5" />
                                 {t('take.provenancePrompt')}
@@ -1315,7 +1362,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                             )}
                           </div>
                           {usedPrompt && (
-                            <p className="line-clamp-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                            <p className="line-clamp-2 font-mono text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-400">
                               {usedPrompt}
                             </p>
                           )}
@@ -1324,7 +1371,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     })()}
                   </>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-400 dark:border-zinc-800">
+                  <p className="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400 dark:border-zinc-800">
                     {t('inspector.dropHint')}
                   </p>
                 )}
@@ -1344,7 +1391,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     <span>{t('ai.panelTitle')}</span>
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                    className={`h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 transition-transform ${
                       aiGenOpen || aiGeneratingCutId === cut.id ? 'rotate-180' : ''
                     }`}
                   />
@@ -1360,7 +1407,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           onClick={onOpenAiSettings}
                           aria-label={t('ai.settingsTitle')}
                           title={t('ai.settingsTitle')}
-                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300"
+                          className="inline-flex items-center gap-1 rounded-md border border-zinc-200 px-1.5 py-0.5 text-[11px] font-medium text-zinc-600 hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-700 dark:text-zinc-300"
                         >
                           <Settings2 className="h-3 w-3" />
                           <span>{t('ai.keysBtn')}</span>
@@ -1430,7 +1477,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         </>
                       )}
                     </button>
-                    <p className="text-[10px] leading-snug text-zinc-400">
+                    <p className="text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
                       {t('ai.autoInjectHint')}
                     </p>
                   </section>
@@ -1454,7 +1501,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     )}
                   </span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                    className={`h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 transition-transform ${
                       formatOverrideOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -1471,7 +1518,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                             clearCutFormatOverride(cut.id, activeFormat)
                             showToast(t('override.resetToast', { format: formatDisplay.badge }))
                           }}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
                         >
                           <RotateCcw className="h-2.5 w-2.5" />
                           {t('override.resetBtn')}
@@ -1481,9 +1528,9 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
 
                     {/* Interactive Focal Point Pad */}
                     <div>
-                      <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                      <div className="mb-1 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                         <span>{t('override.focalPoint')}</span>
-                        <span className="font-mono text-[10px]">
+                        <span className="font-mono text-[11px]">
                           {Math.round(activeFocalX * 100)}%, {Math.round(activeFocalY * 100)}%
                         </span>
                       </div>
@@ -1520,12 +1567,13 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     {/* Crop Zoom & Per-Format Timing */}
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="mb-1 flex items-center justify-between text-[11px] text-zinc-500">
+                        <label className="mb-1 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
                           <span>{t('override.cropZoom')}</span>
-                          <span className="font-mono text-[10px]">{activeCropZoom.toFixed(2)}x</span>
+                          <span className="font-mono text-[11px]">{activeCropZoom.toFixed(2)}x</span>
                         </label>
                         <input
                           type="range"
+                          aria-label={t('override.cropZoom')}
                           data-testid="format-crop-zoom-slider"
                           min={1}
                           max={2.5}
@@ -1540,23 +1588,17 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] text-zinc-500">
+                        <label className="mb-1 block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('override.durationSec')}
                         </label>
-                        <input
-                          type="number"
-                          min={0.3}
-                          max={30}
+                        <SecondsInput
+                          key={`${cut.id}:${activeFormat}`}
+                          label={t('override.durationSec')}
                           step={0.1}
-                          value={((activeFmtOverride?.durationMs ?? effectiveDurationMs) / 1000).toFixed(1)}
-                          onChange={(e) => {
-                            const sec = Number(e.target.value)
-                            if (Number.isFinite(sec) && sec >= 0.3) {
-                              setCutFormatOverride(cut.id, activeFormat, {
-                                durationMs: Math.round(sec * 1000),
-                              })
-                            }
-                          }}
+                          valueMs={activeFmtOverride?.durationMs ?? effectiveDurationMs}
+                          onChange={(ms) =>
+                            setCutFormatOverride(cut.id, activeFormat, { durationMs: ms })
+                          }
                           className="w-full rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
                         />
                       </div>
@@ -1565,7 +1607,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                     {/* Per-Format Overlay Visibility Toggles */}
                     {cut.visuals.overlays.length > 0 && (
                       <div className="space-y-1">
-                        <span className="block text-[11px] text-zinc-500">
+                        <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
                           {t('override.overlayVisibility')}
                         </span>
                         <div className="space-y-1">
@@ -1581,7 +1623,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                                 }
                                 className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2 py-1 text-left text-[11px] transition ${
                                   isHidden
-                                    ? 'border-zinc-200 bg-zinc-100/70 text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900/70'
+                                    ? 'border-zinc-200 bg-zinc-100/70 text-zinc-500 dark:text-zinc-400 line-through dark:border-zinc-800 dark:bg-zinc-900/70'
                                     : 'border-zinc-200 bg-white text-zinc-700 hover:border-indigo-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200'
                                 }`}
                               >
@@ -1589,7 +1631,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                                   {ov.text?.trim() || `${ov.type} #${ovIdx + 1}`}
                                 </span>
                                 {isHidden ? (
-                                  <EyeOff className="h-3 w-3 shrink-0 text-zinc-400" />
+                                  <EyeOff className="h-3 w-3 shrink-0 text-zinc-500 dark:text-zinc-400" />
                                 ) : (
                                   <Eye className="h-3 w-3 shrink-0 text-indigo-500" />
                                 )}
@@ -1614,12 +1656,12 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                 >
                   <span>{t('inspector.handoffSection')}</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] font-normal text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                    <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-normal text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">
                       {engineSpec ? engineSpec.shortName : AI_TARGETS.find((tgt) => tgt.value === aiTarget)?.label}
                       {cut.refs.length > 0 ? ` · ${cut.refs.length}` : ''}
                     </span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 text-zinc-400 transition-transform ${
+                      className={`h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 transition-transform ${
                         handoffOpen ? 'rotate-180' : ''
                       }`}
                     />
@@ -1647,7 +1689,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                                 type="button"
                                 onClick={() => removeCutRef(cut.id, ref.id)}
                                 aria-label={ref.title}
-                                className="rounded-full p-0.5 text-zinc-400 hover:text-red-500"
+                                className="rounded-full p-0.5 text-zinc-500 dark:text-zinc-400 hover:text-red-500"
                               >
                                 <X className="h-2.5 w-2.5" />
                               </button>
@@ -1661,12 +1703,13 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           value={cutRefTitle}
                           onChange={(e) => setCutRefTitle(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                            if (e.key === 'Enter' && !isImeKey(e.nativeEvent)) {
                               e.preventDefault()
                               handleAddCutRef()
                             }
                           }}
                           placeholder={t('inspector.anchorNamePlaceholder')}
+                          aria-label={t('inspector.anchorNamePlaceholder')}
                           className="min-w-0 flex-1 rounded-lg border border-zinc-200 bg-transparent px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none dark:border-zinc-800"
                         />
                         <button
@@ -1688,7 +1731,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           {t('inspector.aiHandoffTitle')}
                         </span>
                         {engineSpec && durationSnap && (
-                          <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-brand">
+                          <span className="rounded bg-brand-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-brand">
                             {durationSnap.requestedSec.toFixed(1)}s → {engineSpec.shortName}{' '}
                             {durationSnap.snappedSec}s
                           </span>
@@ -1699,12 +1742,14 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         value={cut.externalBrief ?? ''}
                         onChange={(e) => updateExternalBrief(cut.id, e.target.value)}
                         placeholder={t('inspector.aiBriefPlaceholder')}
+                        aria-label={t('inspector.aiBriefPlaceholder')}
                         className="w-full resize-none rounded-lg border border-zinc-200 bg-transparent px-2.5 py-1.5 focus:border-brand focus:outline-none dark:border-zinc-800"
                       />
                       <div className="flex items-center gap-1.5">
                         <select
                           value={aiTarget}
                           onChange={(e) => setAiTarget(e.target.value as ExternalHandoffTarget)}
+                          aria-label={t('inspector.aiHandoffTitle')}
                           className={selectCls}
                         >
                           {AI_TARGETS.map((tgt) => (
@@ -1729,9 +1774,9 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                             <button
                               type="button"
                               onClick={() => setPromptMode('paste_ready')}
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                                 promptMode === 'paste_ready'
-                                  ? 'bg-brand text-white'
+                                  ? 'bg-brand-solid text-white'
                                   : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
                               }`}
                             >
@@ -1740,9 +1785,9 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                             <button
                               type="button"
                               onClick={() => setPromptMode('structured')}
-                              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                                 promptMode === 'structured'
-                                  ? 'bg-brand text-white'
+                                  ? 'bg-brand-solid text-white'
                                   : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
                               }`}
                             >
@@ -1752,7 +1797,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                           <button
                             type="button"
                             onClick={() => void handleDownloadKeyframe()}
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[10px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
                             title={t('inspector.saveKeyframeDesc')}
                           >
                             <Download className="h-3 w-3 text-brand" />
@@ -1761,7 +1806,7 @@ export function CutInspector({ onOpenAiSettings, onOpenCommunityHub }: CutInspec
                         </div>
                       )}
 
-                      <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[10px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                      <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-2 font-mono text-[11px] leading-relaxed text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
                         {compiledCutPrompt}
                       </pre>
                     </section>

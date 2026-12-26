@@ -94,6 +94,7 @@ export function buildGenerationRequestForCut(
       defaultAspectRatio: doc.defaultAspectRatio,
       styleBible: doc.styleBible,
       characterAnchors: doc.characterAnchors,
+      scenes: doc.scenes,
       formatId,
       fps: doc.fps,
     }),

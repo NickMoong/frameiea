@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
+  KeyboardSensor,
   PointerSensor,
   closestCenter,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
+  type UniqueIdentifier,
 } from '@dnd-kit/core'
-import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
+import {
+  SortableContext,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import {
   AlertTriangle,
@@ -35,7 +43,9 @@ import {
   projectStoryForFormat,
   type ProjectedCutView,
 } from '@/core/formats'
+import { moveFocusWithArrows } from '@/core/keyboard'
 import { getActiveCutVisual } from '@/core/schema'
+import { shotSizeOptions } from '@/core/shotSize'
 import { ACT_META, STORY_ACT_ORDER, getActLabel } from '@/core/storyArc'
 import { useT } from '@/i18n/useT'
 import { CutOverlaysLayer } from '@/components/CutOverlaysLayer'
@@ -97,6 +107,7 @@ function SortableCutCard({
     duplicateCut,
     removeCut,
     showToast,
+    showUndoToast,
   } = useFrameieaStore()
   const { t, lang } = useT()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -116,6 +127,7 @@ function SortableCutCard({
         e.preventDefault()
         e.stopPropagation()
         setMenuOpen(false)
+        menuRef.current?.querySelector('button')?.focus()
       }
     }
     window.addEventListener('mousedown', onPointerDown)
@@ -136,6 +148,7 @@ function SortableCutCard({
     zIndex: isDragging || menuOpen ? 30 : undefined,
   }
 
+  const cutName = `CUT ${String(idx + 1).padStart(2, '0')}`
   const visual = getActiveCutVisual(cut)
   const effectiveRatio = projected?.effectiveAspectRatio ?? cut.direction.aspectRatio ?? doc.defaultAspectRatio
   const ratioClass = getAspectRatioClass(effectiveRatio)
@@ -209,18 +222,19 @@ function SortableCutCard({
     >
       {/* Card Header */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-t-2xl border-b border-zinc-100 px-3 py-2 dark:border-zinc-800">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-zinc-500">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400">
           <button
             type="button"
             {...attributes}
             {...listeners}
             onClick={(e) => e.stopPropagation()}
-            className="cursor-grab rounded p-0.5 hover:bg-zinc-100 active:cursor-grabbing dark:hover:bg-zinc-800"
+            className="tap cursor-grab touch-none rounded p-0.5 hover:bg-zinc-100 active:cursor-grabbing dark:hover:bg-zinc-800"
             title={t('board.dragReorder')}
+            aria-label={`${t('board.dragReorder')} · ${cutName}`}
           >
             <GripVertical className="h-3.5 w-3.5" />
           </button>
-          <span className="shrink-0">CUT {String(idx + 1).padStart(2, '0')}</span>
+          <span className="shrink-0">{cutName}</span>
           <button
             type="button"
             onClick={(e) => {
@@ -228,17 +242,17 @@ function SortableCutCard({
               updateNarrative(cut.id, { act: getNextAct(cut.narrative.act) })
             }}
             title={t('inspector.storyAct')}
-            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium transition ${
+            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-medium transition ${
               cut.narrative.act
                 ? ACT_META[cut.narrative.act].badgeClass
-                : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400'
+                : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-400'
             }`}
           >
             {cut.narrative.act ? getActLabel(cut.narrative.act, lang) : t('arc.unassigned')}
           </button>
           {projected && projected.warnings.length > 0 && (
             <span
-              className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400"
+              className="inline-flex items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400"
               title={projected.warnings.map((w) => t(`diag.${w}`, { detail: '' })).join(' · ')}
             >
               <AlertTriangle className="h-3 w-3" />
@@ -252,13 +266,13 @@ function SortableCutCard({
             onClick={(e) => e.stopPropagation()}
             onChange={(e) => updateDirection(cut.id, { shotSize: e.target.value })}
             aria-label={t('inspector.shotSize')}
-            className="rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
+            className="tap rounded border border-zinc-200 bg-white px-1.5 py-0.5 text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
           >
-            <option value="EWS">EWS</option>
-            <option value="WS">WS</option>
-            <option value="MS">MS</option>
-            <option value="CU">CU</option>
-            <option value="ECU">ECU</option>
+            {shotSizeOptions(cut.direction.shotSize).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
 
           {editingDuration ? (
@@ -281,7 +295,7 @@ function SortableCutCard({
                   setEditingDuration(false)
                 }
               }}
-              className="w-14 rounded border border-indigo-500 bg-white px-1 py-0.5 font-mono text-[10px] text-zinc-900 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
+              className="w-14 rounded border border-indigo-500 bg-white px-1 py-0.5 font-mono text-[11px] text-zinc-900 focus:outline-none dark:bg-zinc-900 dark:text-zinc-100"
             />
           ) : (
             <button
@@ -293,16 +307,14 @@ function SortableCutCard({
                 setDurationDraft((effectiveDurationMs / 1000).toFixed(1))
                 setEditingDuration(true)
               }}
-              className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-600 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+              className="tap rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600 transition hover:bg-indigo-50 hover:text-indigo-600 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
             >
               {(effectiveDurationMs / 1000).toFixed(1)}s
             </button>
           )}
 
           <div
-            className={`flex items-center gap-0.5 transition ${
-              menuOpen ? 'opacity-100' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
-            }`}
+            className={`flex items-center gap-0.5 ${menuOpen ? '' : 'reveal-on-hover'}`}
           >
             <button
               type="button"
@@ -311,13 +323,14 @@ function SortableCutCard({
                 selectCut(cut.id)
                 setFocusCutId(cut.id)
               }}
-              className="rounded p-1 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
+              className="tap rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
               title={t('board.focusStage')}
+              aria-label={t('board.focusStage')}
             >
               <Maximize2 className="h-3.5 w-3.5" />
             </button>
 
-            <div ref={menuRef} className="relative">
+            <div ref={menuRef} onKeyDown={moveFocusWithArrows} className="relative">
               <button
                 type="button"
                 data-testid="cut-card-more-btn"
@@ -328,7 +341,7 @@ function SortableCutCard({
                   e.stopPropagation()
                   setMenuOpen((v) => !v)
                 }}
-                className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="tap rounded p-1 text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               >
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
@@ -351,7 +364,7 @@ function SortableCutCard({
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-400" />
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                     <span>{t('board.details')}</span>
                   </button>
                   <button
@@ -362,11 +375,11 @@ function SortableCutCard({
                       e.stopPropagation()
                       setMenuOpen(false)
                       splitCut(cut.id)
-                      showToast(t('inspector.splitDone'))
+                      showUndoToast(t('inspector.splitDone'))
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   >
-                    <Scissors className="h-3.5 w-3.5 text-zinc-400" />
+                    <Scissors className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                     <span>{t('board.splitBeat')}</span>
                   </button>
                   {!isLast && (
@@ -378,11 +391,11 @@ function SortableCutCard({
                         e.stopPropagation()
                         setMenuOpen(false)
                         mergeWithNextCut(cut.id)
-                        showToast(t('inspector.mergeDone'))
+                        showUndoToast(t('inspector.mergeDone'))
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
                     >
-                      <GitMerge className="h-3.5 w-3.5 text-zinc-400" />
+                      <GitMerge className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                       <span>{t('board.mergeNext')}</span>
                     </button>
                   )}
@@ -397,7 +410,7 @@ function SortableCutCard({
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   >
-                    <CopyPlus className="h-3.5 w-3.5 text-zinc-400" />
+                    <CopyPlus className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
                     <span>{t('board.duplicateCut')}</span>
                   </button>
                   <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
@@ -487,14 +500,14 @@ function SortableCutCard({
             <button
               type="button"
               onClick={handleCycleTake}
-              className="no-print absolute left-1.5 top-1.5 z-20 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-indigo-600"
+              className="no-print absolute left-1.5 top-1.5 z-20 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white transition hover:bg-indigo-600"
             >
               {t('board.takeBadge', { current: activeTakeIdx + 1, total: takeCount })}
             </button>
           )}
 
           {projected?.slideBadge && visual?.url && (
-            <span className="no-print absolute right-1.5 top-1.5 z-20 rounded-md bg-indigo-600/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+            <span className="no-print absolute right-1.5 top-1.5 z-20 rounded-md bg-indigo-600/85 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
               {projected.slideBadge}
             </span>
           )}
@@ -503,13 +516,14 @@ function SortableCutCard({
         </div>
 
         {/* Frame Floating Actions */}
-        <div className="no-print absolute bottom-2 right-2 z-20 flex items-center gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
+        <div className="no-print absolute bottom-2 right-2 z-20 reveal-on-hover flex items-center gap-1">
           {cut.visuals.sketch && cut.visuals.sketch.strokes.length > 0 && (
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation()
                 updateSketch(cut.id, { viewBox: cut.visuals.sketch!.viewBox, strokes: [] })
+                showUndoToast(t('toolbar.sketchCleared'))
               }}
               className="flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] text-white hover:bg-black/85"
               title={t('board.clearSketchTitle')}
@@ -520,14 +534,14 @@ function SortableCutCard({
           )}
           <label
             onClick={(e) => e.stopPropagation()}
-            className="flex cursor-pointer items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] text-white hover:bg-black/85"
+            className="relative flex cursor-pointer items-center gap-1 rounded-lg bg-black/70 px-2 py-1 text-[11px] text-white focus-within:ring-2 focus-within:ring-indigo-400 hover:bg-black/85"
           >
             <ImagePlus className="h-3 w-3" />
             {t('board.image')}
             <input
               type="file"
               accept="image/*,video/mp4,video/webm,video/quicktime"
-              className="hidden"
+              className="sr-only"
               onChange={(e) => {
                 onUpload(cut.id, e.target.files?.[0])
                 e.target.value = ''
@@ -542,14 +556,18 @@ function SortableCutCard({
         <textarea
           value={cut.narrative.action}
           onChange={(e) => updateNarrative(cut.id, { action: e.target.value })}
+          onFocus={() => selectCut(cut.id)}
           placeholder={t('board.actionPlaceholder')}
+          aria-label={`${cutName} · ${t('inspector.actionLabel')}`}
           rows={3}
           className="w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs leading-[1.45] transition hover:border-zinc-200 focus:border-indigo-500 focus:bg-zinc-50/50 focus:outline-none dark:hover:border-zinc-800 dark:focus:bg-zinc-950/50"
         />
         <input
           value={cut.narrative.dialogue}
           onChange={(e) => updateNarrative(cut.id, { dialogue: e.target.value })}
+          onFocus={() => selectCut(cut.id)}
           placeholder={t('board.dialoguePlaceholder')}
+          aria-label={`${cutName} · ${t('inspector.dialogueLabel')}`}
           className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-200 focus:border-indigo-500 focus:bg-zinc-50/50 focus:outline-none dark:text-zinc-200 dark:hover:border-zinc-800 dark:focus:bg-zinc-950/50"
         />
       </div>
@@ -580,7 +598,29 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
     }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+
+  const lastOverRef = useRef<UniqueIdentifier | null>(null)
+  const positionOf = (id: UniqueIdentifier) => doc.cuts.findIndex((c) => c.id === id) + 1
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      lastOverRef.current = null
+      return t('board.dragStarted', { num: positionOf(active.id) })
+    },
+    onDragOver: ({ active, over }) => {
+      // Reported right after picking a cut up as well, which would cut off that announcement.
+      const pickedUpJustNow = lastOverRef.current === null && over?.id === active.id
+      lastOverRef.current = over?.id ?? null
+      if (!over || pickedUpJustNow) return undefined
+      return t('board.dragOver', { num: positionOf(active.id), pos: positionOf(over.id) })
+    },
+    onDragEnd: ({ active, over }) =>
+      over
+        ? t('board.dragEnded', { num: positionOf(active.id), pos: positionOf(over.id) })
+        : t('board.dragCancelled'),
+    onDragCancel: () => t('board.dragCancelled'),
+  }
 
   const handleUpload = async (cutId: string, file?: File) => {
     if (!file) return
@@ -622,6 +662,10 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
     <div className={`mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-5 ${dragActive ? 'select-none' : ''}`}>
       <DndContext
         sensors={sensors}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: { draggable: t('board.dragInstructions') },
+        }}
         collisionDetection={closestCenter}
         onDragStart={() => setDragActive(true)}
         onDragCancel={() => setDragActive(false)}
@@ -645,7 +689,7 @@ export function BoardMode({ onOpenScriptImport }: BoardModeProps = {}) {
             <button
               type="button"
               onClick={addCut}
-              className="no-print flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-200 bg-transparent p-6 text-xs font-medium text-zinc-400 transition hover:border-indigo-400 hover:bg-indigo-50/30 hover:text-indigo-600 dark:border-zinc-800 dark:hover:border-indigo-500/60 dark:hover:bg-indigo-950/20 dark:hover:text-indigo-400"
+              className="no-print flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-200 bg-transparent p-6 text-xs font-medium text-zinc-500 dark:text-zinc-400 transition hover:border-indigo-400 hover:bg-indigo-50/30 hover:text-indigo-600 dark:border-zinc-800 dark:hover:border-indigo-500/60 dark:hover:bg-indigo-950/20 dark:hover:text-indigo-400"
             >
               <PlusSquare className="h-6 w-6" />
               <span>{t('tool.cut')} (C)</span>

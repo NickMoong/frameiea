@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { assetStore } from '@/adapters/assetStore'
+import { resolvePublicUrl } from '@/config/publicUrl'
 import { isAufAssetUri } from '@/core/canvasView'
 
 /**
@@ -9,7 +10,7 @@ import { isAufAssetUri } from '@/core/canvasView'
 export function useAssetUrl(url: string | undefined): string | undefined {
   const [resolved, setResolved] = useState<string | undefined>(() => {
     if (!url) return undefined
-    if (!isAufAssetUri(url)) return url
+    if (!isAufAssetUri(url)) return resolvePublicUrl(url)
     return assetStore.peekObjectUrl(url) ?? undefined
   })
 
@@ -19,7 +20,7 @@ export function useAssetUrl(url: string | undefined): string | undefined {
       return
     }
     if (!isAufAssetUri(url)) {
-      setResolved(url)
+      setResolved(resolvePublicUrl(url))
       return
     }
 
@@ -30,11 +31,14 @@ export function useAssetUrl(url: string | undefined): string | undefined {
     }
 
     let cancelled = false
-    void assetStore.resolveObjectUrl(url).then((objectUrl) => {
-      if (!cancelled) {
-        setResolved(objectUrl ?? undefined)
-      }
-    })
+    void assetStore
+      .resolveObjectUrl(url)
+      .catch(() => null)
+      .then((objectUrl) => {
+        if (!cancelled) {
+          setResolved(objectUrl ?? undefined)
+        }
+      })
 
     const unsubscribe = assetStore.subscribe((cachedUri, objectUrl) => {
       if (!cancelled && cachedUri === url) {
